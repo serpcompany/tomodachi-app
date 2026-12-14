@@ -39,7 +39,7 @@ For testing: `TOMO_TARGET=en TOMO_LEARNER=ja` (the Japanese interface, learning 
 | `age` | Age label format: `{n}さい`, `{n} año` / `{n} años` |
 | `labels`, `lines` | Tomo's own words: "again", "listening…", wrong, ouch, grew up, level up, resting ("let's play later"), bye, "say it in my language", "I don't understand" |
 | `calendar` | The language's year, as days ([TomoCalendar](../TomoCore/Sources/TomoCore/TomoCalendar.swift)): each entry a yearly range (`from`, `until`, "MM-DD", which may run across New Year) or, for a day that moves, a table by year (`years`), and what it brings: `weather` in Tomo's card (`petals`, `snow`) or the `dance` Tomo dances to music (`bonOdori`). Japanese: 桜 Mar 20 to Apr 15, snow Dec 15 to Feb 28, the 盆踊り during お盆 (Aug 13 to 16); English: blossom in April, the same snow. No calendar: no weather, and Tomo's own bounce. Holiday outfits can add their days here ([#130](https://github.com/serpcompany/tomodachi-app/issues/130)) |
-| `postcard` | Tomo's words on its weekly postcard ([stats.md](stats.md)): a level-up (やったー！), signing off (またね！) and a week it slept through (Zz… またね！), each with what it means |
+| `postcard` | Tomo's words on its weekly postcard ([stats.md](stats.md)): a level-up (やったー！), signing off (またね！) and a week it slept through (Zz… またね！), each with what it means. A sign-off of more than one word joins them with a no-break space (`See\u00a0ya!`), and the sleepy line ends with the sign-off as it is |
 | `diary` | Tomo's words in its diary ([stats.md](stats.md)), by age (`fromAge`): after days apart (まってた！ もう！), on a run of days, on a hard day and at a birthday, each with what it means |
 | `ai` | Persona (`"a {age}-year-old child from Spain"`) and language-specific rules (script, register), placed into a shared prompt template. `ai.rulesByAge` replaces the rules from an age on. Reply length and style follow Tomo's age |
 | `levels` | Tomo's levels, in order. Each has an `age` and either `rounds` or `starters` (conversation openers with example answers). A round is a **picture** round (`answer` emoji + 3 `choices`), a **need** round (`need`: eat / sleep / hug), or, with neither, a **meaning** round: the learner picks its meaning out of three, the other two taken from other words (a different `category` first, never a word that sounds the same). Every item has an `id` like `ja:wanwan` or `ja:talk-onaka-suita`. A level whose `age` is higher than the one before is a birthday. Japanese levels are generated: see below |
@@ -91,7 +91,8 @@ English is for learners who speak Japanese, so every English word needs a Japane
   inside a word.
 - **The Tomo screen's lines and the Today line mark their phrases the same way** (「今日は まだ これから」, #233).
   Where a phrase starts or ends with a number or a time, the mark is a zero-width space (`\u200b`, as in
-  「{needed}語中\u200b{known}語わかる」), and a number stays with its word through a no-break space (`Lv\u00a0{next}`).
+  「{needed}語中\u200b{known}語わかる」), and a number stays with its word through a no-break space (`Lv\u00a0{next}`),
+  as the postcard's sign-off stays one piece (`See\u00a0ya!`, also at the end of the sleepy line: `TomoPostcardCheck`).
   A line that never wraps (the card, the iPhone header, the Lock Screen) shows them without the marks
   (`TomoGame.whatsLeft`, `timeText`, checked by `restLinesSelfTest`). The Tomo screen's days line has a marked key of
   its own (`growth.days`), since the diary and the postcards draw `words.days` as it is. The self-test

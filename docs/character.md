@@ -11,7 +11,8 @@ be rendered offline. It's driven by notifications (`.botGrow`, `.botLevelUp`, `.
 `TomoSignals.swift`) and Tomo's state (`TomoGame.onBotState`), never called directly, so any screen can host it:
 `TomoBlobView` on the iPhone, `TomoLiveAvatar` on the screens, `TomoCharacterView` in the island. TomoBlobView and the
 island draw on a canvas wider than their frame, so ears and toppers that reach past Tomo's sides (a droopy Tomo's flop
-out) are never cut off; `TomoBlob.feelingSelfTest` renders every age to check they fit (`TomoBlobView.sideRoom`).
+out) are never cut off; `TomoBlob.feelingSelfTest` renders every age to check they fit (`TomoBlobView.sideRoom`). On the
+iPhone's Play screen the canvas is taller than the frame too, so a moment's leap isn't cut flat (`TomoBlobView.Stage`).
 
 ## Its look
 
@@ -61,8 +62,16 @@ for any change of shape. The morph is Tomo's, not the script's: a newer script d
   (`badgeRoom`, `TomoBlob.badgeFrame`). The badge is what Tomo is doing (`badge`): a "…" thought bubble while it checks
   an answer (`.thinking`), a tiny Zz while it dozes or sleeps; none while a script plays or Tomo is away. Wearing them,
   its z's don't drift. Elsewhere (the card, the peek, the iPhone) its face and drifting z's say it.
-- A ceiling (`ceiling`): the island without a notch sets its top edge, a point inside. A form too tall to stand under
-  it, with its topper, its idle stretch and a hop, is drawn smaller, standing and moving as it does.
+- A ceiling (`ceiling`): the island without a notch sets its top edge, a point inside, and the iPhone's Play screen
+  its frame's top (`TomoBlobView.Stage.playTab`, the one place the Play tab and its check both stand Tomo). A form too
+  tall to stand under it, with its topper, its idle stretch and a hop, is drawn smaller, standing and moving as it
+  does. Through a birthday the size moves from the old form's to the new one's with the morph, never in one frame.
+- On the Play screen, each look has one size for every age (`oneFitForEveryAge`): the fit its tallest age needs. So
+  every birthday still makes Tomo a bit bigger, and its oldest form still fits. Tomo stands 0.08 of its frame lower
+  than the middle (`standLower`), into the empty space under its feet, so a tall look loses less. Above the frame the
+  canvas reaches at most 38 pt: a moment's leap and particles may cover the what's-left line and the level bar for a
+  moment, but never the header's row. Particles thin away before the canvas's top (`particleTop`), and the hello
+  drops from the frame's top (`strandAnchor`). At rest nothing covers anything.
 - The season's weather (`weather`, from the target language's calendar, `TomoCalendar.weatherToday`): the island
   passes it only to Tomo's card (`TomoCharacterView.weather`), and the Mac's Tomo screen to its Tomo. A few flakes or
   petals fall behind Tomo, worked out from the clock, so nothing is emitted; under Reduce Motion, a third, slower.
@@ -119,7 +128,11 @@ for any change of shape. The morph is Tomo's, not the script's: a newer script d
 - No material moves Tomo under Reduce Motion (`TomoBlob.motionSelfTest` runs every material).
 - A badge says what Tomo is doing, never how many of anything (`TomoBlob.Badge`).
 - Under a ceiling, nothing it draws at rest or in its idle moves reaches past it (`TomoBlob.ceilingSelfTest`, rendered on
-  macOS, where the island is).
+  macOS, where the island is). On the iPhone's Play screen that holds for every variety at every age, in every
+  feeling, in its egg, puzzled and asleep, and nothing it draws reaches below its frame. Each look is drawn bigger at
+  each age, and nothing any moment draws reaches the top of its canvas (`TomoBlob.phoneSelfTest`). The sides and the
+  bottom aren't checked yet: at 6さい a birthday's sparkles and drops can reach them
+  ([#314](https://github.com/serpcompany/tomodachi-app/issues/314)).
 - Nothing emits at rest: particles come only with moments, and the weather never reaches the resting island
   (`TomoBlob.particleSelfTest`).
 - A feeling never changes who Tomo is: its seed, age and form stay, it emits nothing (its sweat drop, moss and Zz are

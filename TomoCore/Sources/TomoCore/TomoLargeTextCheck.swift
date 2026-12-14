@@ -275,13 +275,11 @@ public enum TomoLargeTextCheck {
 
     /// How wide `s` is on one line at `size` pt, measured by SwiftUI's own text layout.
     static func width(_ s: String, size: CGFloat, weight: Font.Weight, design: Font.Design = .default) -> CGFloat {
-        width(Text(s), size: size, weight: weight, design: design)
+        TomoCheck.textWidth(s, size: size, weight: weight, design: design, scale: 1)
     }
 
     /// How wide `text` draws on one line at `size` pt: a view's own Text, measured as the view draws it.
     static func width(_ text: Text, size: CGFloat, weight: Font.Weight, design: Font.Design = .default) -> CGFloat {
-        let r = ImageRenderer(content: text.font(.system(size: size, weight: weight, design: design)).lineLimit(1).fixedSize())
-        r.scale = 1
-        return r.cgImage.map { CGFloat($0.width) } ?? .infinity
+        TomoCheck.textWidth(text, size: size, weight: weight, design: design, scale: 1)
     }
 }
