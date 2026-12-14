@@ -55,9 +55,10 @@ extension TomoZenbuAccount {
         let refusals: [(String, Int, String)] = [
             ("invalid_otp", 400, "zenbu.error.wrongCode"), ("otp_expired", 400, "zenbu.error.codeExpired"),
             ("too_many_attempts", 403, "zenbu.error.tooManyTries"), ("email_unavailable", 503, "zenbu.error.noEmail"),
-            ("account_not_linked", 403, "zenbu.error.otherWay"), ("oauth_link_error", 400, "zenbu.error.otherWay"),
+            ("account_not_linked", 403, "zenbu.error.otherWay"), ("oauth_link_error", 401, "zenbu.error.otherWay"),
             ("invalid_email", 400, "zenbu.error.badEmail"), ("validation_error", 400, "zenbu.error.badEmail"),
-            ("http_429", 429, "zenbu.error.wait"), ("internal_error", 500, "zenbu.error.other"),
+            ("http_429", 429, "zenbu.error.wait"), ("internal", 500, "zenbu.error.other"),
+            ("unknown_client", 400, "zenbu.error.other"),
         ]
         let wrong = refusals.filter {
             message(for: TomoZenbuAPI.Failure.refused(status: $0.1, code: $0.0)) != $0.2

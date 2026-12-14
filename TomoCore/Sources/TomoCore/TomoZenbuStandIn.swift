@@ -16,7 +16,8 @@ import Foundation
 //   nosync    the account doesn't include sync: /v1/sync answers 402 subscription_required
 //   ended     starts signed out by Zenbu ("Signed out of Zenbu")
 //   offline   no connection: every request fails as it does with no network
-// An address starting "linked" gets 403 account_not_linked: it signs in another way.
+// An address starting "linked" gets 403 account_not_linked: it signs in another way. A sign-in that doesn't name the
+// app in `X-Zenbu-Client: tomodachi` gets 400 unknown_client, as the service's does.
 
 public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
     /// The stand-in's address: `.invalid` never resolves.
@@ -215,6 +216,7 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
             if !TomoZenbuAccount.isEmail(email) { return refusal(400, "invalid_email") }
             return Answer(200, #"{"success":true}"#)
         case ("POST", "/v1/auth/sign-in/email-otp"):
+            if request.headers["x-zenbu-client"] != "tomodachi" { return refusal(400, "unknown_client") }
             if email.hasPrefix("linked") { return refusal(403, "account_not_linked") }
             let code = body["otp"] as? String ?? ""
             guard code == Self.code else { return refusal(400, "invalid_otp") }

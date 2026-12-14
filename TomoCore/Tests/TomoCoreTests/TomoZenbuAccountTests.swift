@@ -191,15 +191,32 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         XCTAssertNotNil(account.saved.account, "still signed in")
     }
 
+    /// The last account had no sync; the next one's first question about sync goes unanswered (the service fails), so
+    /// only starting its own sync state keeps the last account's answer off its card.
     func testAnotherAccountStartsItsOwnSyncState() async {
         let last = TomoZenbuAccount.Saved.Sync(userID: "stand-in-learner@example.com", included: false, checked: Date())
+        TomoZenbuStandIn.record(sync, TomoZenbuStandIn.refusal(500, "internal"))
         let account = make(saved: .init(sync: last))
         account.connect()
         await account.sendCode(to: "other@example.com")
         await account.submit(code: "123456")
-        XCTAssertEqual(account.saved.sync?.userID, "stand-in-other@example.com")
-        XCTAssertEqual(account.saved.sync?.included, true)
-        XCTAssertEqual(account.card, .connected)
+        XCTAssertEqual(TomoZenbuStandIn.requests.map(route).last, sync, "sync was asked, and failed")
+        XCTAssertEqual(account.saved.sync, .init(userID: "stand-in-other@example.com"), "not asked yet, as far as it knows")
+        XCTAssertEqual(account.card, .connected, "never the last account's no-sync")
+        XCTAssertEqual(account.moment.kind, .linked)
+    }
+
+    /// The service refuses a sign-in that doesn't name its app (`unknown_client`); the stand-in does too, so every
+    /// sign-in here also checks Tomodachi names itself.
+    func testASignInThatDoesntNameTheAppIsRefused() async throws {
+        var request = URLRequest(url: TomoZenbuStandIn.url.appendingPathComponent("/v1/auth/sign-in/email-otp"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data(#"{"email":"learner@example.com","otp":"123456"}"#.utf8)
+        let (data, response) = try await TomoZenbuStandIn.session().data(for: request)
+        let failure = TomoZenbuAPI.read(status: (response as? HTTPURLResponse)?.statusCode ?? 0, body: data)
+        XCTAssertEqual(failure, .refused(status: 400, code: "unknown_client"))
+        XCTAssertEqual(failure.map(TomoZenbuAccount.message(for:)), "zenbu.error.other", "a sign-in this app can't make")
     }
 
     // MARK: Sync, tokens, and the session ending
