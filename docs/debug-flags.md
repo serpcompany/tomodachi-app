@@ -81,7 +81,9 @@ Set these in the app's environment (run the binary in `Tomodachi.app/Contents/Ma
   circular and inline, drawn by their own faces (`TomoWidgetFace`), and `widgets-unread.png`, what they show when
   the saved glance won't decode, then quit. Run it from the checkout's root, so
   the mascot's frames (the widget's fonts) draw Tomo. Not WidgetKit's drawing: the Lock Screen's tint and the
-  gallery's chrome aren't there, and the rectangular one's gauge is a plain bar.
+  gallery's chrome aren't there, and the rectangular one's gauge is a plain bar. And `resting-<ui>.png`: resting,
+  the rectangular widget's line beside the inline one's own short line (#301), back later today on a 24- and a
+  12-hour clock, tomorrow, and in 3 days.
 - `TOMO_SEED=<text>`: the seed Tomo's look is made from, in place of the saved Tomo's.
 - `TOMO_SHORTCUT=<saved JSON>`: the shortcut to play, whatever Settings says, without saving it (a test run never
   registers a hot key). `TOMO_SHORTCUT_PRESS=<seconds,…>`: the shortcut pressed at those times after launch.

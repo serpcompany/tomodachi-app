@@ -675,9 +675,37 @@ enum TomoIconRenderer {
                 let glance = TomoGlance.newTomo(ui, age: target.age, lines: target.lines)
                 write(widgetSheet(glance), to: out.appendingPathComponent("widgets-\(ui.id)-\(target.id).png"), scale: 3)
             }
+            // Resting (#301): the rectangular widget's line beside the inline widget's own short one, back later today
+            // on a 24- and a 12-hour clock, tomorrow, and in 3 days.
+            guard let target = lang.targets.first(where: { TomoLanguages.allows(learner: ui.id, target: $0.id) }) else { continue }
+            let base = TomoGlance.newTomo(ui, age: target.age, lines: target.lines)
+            let rests = [(Locale.HourCycle.zeroToTwentyThree, 22, 0), (.oneToTwelve, 12, 0), (.zeroToTwentyThree, 4, 1),
+                         (.zeroToTwentyThree, 22, 3)].map { hourCycle, hour, days in
+                let day = Calendar.current.date(byAdding: .day, value: days, to: Date()) ?? Date()
+                let wall = Calendar.current.date(bySettingHour: hour, minute: 58, second: 0, of: day) ?? day
+                var g = base
+                g.set(counts: false, until: wall.addingTimeInterval(TomoClock.now.timeIntervalSince(Date())), ui,
+                      hourCycle: hourCycle)
+                return g
+            }
+            write(restingSheet(rests), to: out.appendingPathComponent("resting-\(ui.id).png"), scale: 3)
         }
         write(widgetSheet(TomoGlance.shown(saved: Data("{}".utf8))), to: out.appendingPathComponent("widgets-unread.png"),
               scale: 3)
+    }
+
+    private static func restingSheet(_ glances: [TomoGlance]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(Array(glances.enumerated()), id: \.offset) { _, g in
+                HStack(alignment: .center, spacing: 18) {
+                    TomoWidgetFace(glance: g, family: .rectangular).asOnTheIPhone
+                    TomoWidgetFace(glance: g, family: .inline).asOnTheIPhone
+                }
+            }
+        }
+        .padding(24)
+        .background(LinearGradient(colors: [Color(red: 0.16, green: 0.2, blue: 0.3), Color(red: 0.08, green: 0.09, blue: 0.14)],
+                                   startPoint: .top, endPoint: .bottom))
     }
 
     private static func widgetSheet(_ glance: TomoGlance) -> some View {
