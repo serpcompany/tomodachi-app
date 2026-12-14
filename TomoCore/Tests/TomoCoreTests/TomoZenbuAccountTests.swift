@@ -379,6 +379,26 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         XCTAssertEqual(users(), [name], "but the name it gave is kept for the next try")
     }
 
+    /// The name kept from a refused sign-in belongs to the Apple account that gave it: another Apple account signing in
+    /// next on the same device never gets it.
+    func testApplesKeptNameGoesOnlyWithTheAppleAccountThatGaveIt() async throws {
+        TomoZenbuStandIn.record(social, TomoZenbuStandIn.refusal(500, "internal"))
+        let account = make(apple: .button)
+        account.connect()
+        await account.signInWithApple(authorize: TomoZenbuStandIn.apple)
+        XCTAssertEqual(account.flow, .init(error: "zenbu.error.other"))
+        await account.signInWithApple { hashed in
+            (TomoZenbuStandIn.idToken(issuer: "https://appleid.apple.com", audience: "com.zenbujapanese.tomo",
+                                      email: "someone-else@privaterelay.appleid.com", nonce: hashed), nil)
+        }
+        XCTAssertEqual(account.card, .connected)
+        let users = TomoZenbuStandIn.requests.filter { route($0) == social }.map {
+            ($0.json["idToken"] as? [String: Any])?["user"] as? NSDictionary
+        }
+        XCTAssertEqual(users.count, 2)
+        XCTAssertNil(users.last ?? nil, "another Apple account's sign-in carries no one else's name")
+    }
+
     /// Sign in with Apple's button is the iPhone's, in a build with the product's bundle ID; the Mac's (Developer ID)
     /// shows its note, and a Debug build its own.
     func testApplesButtonIsOnlyOnTheIPhonesProductBuild() {

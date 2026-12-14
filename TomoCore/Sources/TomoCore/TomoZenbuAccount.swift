@@ -407,14 +407,17 @@ public final class TomoZenbuAccount: ObservableObject {
         await signIn(with: .apple) { [weak self] nonce, _ in
             let given = try await authorize(Self.hashed(nonce))
             // Kept before the sheet is checked, so an answer dropped for a closed sheet keeps it too.
-            if let name = given.name { self?.applesName = name }
-            return (given.token, given.name ?? self?.applesName)
+            let user = TomoZenbuAPI.claims(ofJWT: given.token)["sub"] as? String
+            if let name = given.name, let user { self?.applesName = (user, name) }
+            let kept = self?.applesName.flatMap { $0.user == user ? $0.name : nil }
+            return (given.token, given.name ?? kept)
         }
     }
 
-    /// The name Apple gave, which it gives only on the learner's first sign-in to the app: kept in memory, never on
-    /// disk, until Zenbu has taken an Apple sign-in, so a refused or interrupted one doesn't lose it for good.
-    private var applesName: TomoZenbuAPI.Name?
+    /// The name Apple gave, which it gives only on the learner's first sign-in to the app, with the Apple account it
+    /// belongs to (the identity token's `sub`): kept in memory, never on disk, and sent only with that account's token,
+    /// until someone signs in or out, so a refused or interrupted sign-in doesn't lose it for good.
+    private var applesName: (user: String, name: TomoZenbuAPI.Name)?
 
     /// Apple's nonce: the SHA-256 of Zenbu's, in lower-case hex, which Apple puts in its token for Zenbu to check.
     public nonisolated static func hashed(_ nonce: String) -> String {
@@ -458,9 +461,8 @@ public final class TomoZenbuAccount: ObservableObject {
             guard current() else { return }
             let given = try await token(nonce, checking)
             try checking()
-            let answer = try await api.signIn(provider: provider, idToken: given.token, nonce: nonce, name: given.name)
-            if method == .apple { applesName = nil }
-            await finish(answer, method: method)
+            await finish(try await api.signIn(provider: provider, idToken: given.token, nonce: nonce, name: given.name),
+                         method: method)
         } catch {
             guard current() else { return }
             var back = Flow(email: f.email)
@@ -521,6 +523,7 @@ public final class TomoZenbuAccount: ObservableObject {
         }
         sessionToken = token
         access = nil
+        applesName = nil
         farewell = false
         saved = Self.signingIn(saved, user: user, method: method)
         save()
@@ -551,6 +554,7 @@ public final class TomoZenbuAccount: ObservableObject {
     /// Signs out on this device first, whatever the service says, then tells the service. Tomo waves.
     public func signOut() async {
         confirmingSignOut = false
+        applesName = nil
         guard saved.account != nil else { return }
         if let sessionToken { waitingToSignOut.append(sessionToken) }
         forget()

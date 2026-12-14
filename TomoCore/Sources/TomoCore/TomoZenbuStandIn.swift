@@ -226,12 +226,7 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
 
     /// An ID token's claims, read without checking a signature.
     public static func claims(of token: String) -> [String: Any] {
-        let parts = token.split(separator: ".")
-        guard parts.count == 3 else { return [:] }
-        var base64 = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
-        base64 += String(repeating: "=", count: (4 - base64.count % 4) % 4)
-        guard let data = Data(base64Encoded: base64) else { return [:] }
-        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        TomoZenbuAPI.claims(ofJWT: token)
     }
 
     private static func part(_ data: Data) -> String { TomoZenbuGoogle.base64URL(data) }

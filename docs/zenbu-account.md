@@ -40,7 +40,8 @@ includes sync.
   (not always Tomodachi's). Zenbu's nonce (`/v1/auth/sign-in/nonce`), its SHA-256 to Apple,
   then Apple's identity token to `/v1/auth/sign-in/social` with the nonce itself, and the learner's
   name when Apple gives it (the first sign-in only). That name is kept in memory, never on disk,
-  until Zenbu takes an Apple sign-in, so a refused or interrupted one doesn't lose it. A private
+  with the Apple account it came from, and goes only with that account's token, until someone signs
+  in or out, so a refused or interrupted sign-in doesn't lose it. A private
   relay address is the account's email, shown as it is.
 - **Google** (iPhone and Mac): Zenbu's nonce, Google's page in the system's web sign-in sheet (PKCE,
   the nonce, a fresh state), its code exchanged for Google's ID token, and that token to Zenbu.
