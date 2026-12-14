@@ -2,6 +2,17 @@
 
 Newest first. Add an entry when a direction is chosen. Keep the reason, so later sessions don't reopen it by accident. The first days' decisions are in [decisions-2026-10-03.md](decisions-2026-10-03.md), [decisions-2026-10-05.md](decisions-2026-10-05.md), [decisions-2026-10-06.md](decisions-2026-10-06.md) and [decisions-2026-10-07.md](decisions-2026-10-07.md), and the ones about what Tomo teaches (the content source, word lists, levels and rounds) in [decisions-content.md](decisions-content.md).
 
+### 2026-12-14: The Lock Screen's inline widget says when Tomo's back in its own short line
+Resting, the inline widget beside the date says "Back 10:58 PM" / "午後10:58にもどる" later today and "Back
+tomorrow" / "あしたもどる" the next day, with no time; from that day's midnight on, once the date beside it is that
+day, it gives the time as later today does ("Back tomorrow" beside that date was wrong,
+[#309](https://github.com/serpcompany/tomodachi-app/pull/309)'s review). Further off, "Tomo is resting": the decided
+wording had no line for that, so the session that built it chose this one (a line that far off would need a date and
+run as long as the lines that were cut off). Every other place keeps the app's line ("Back tomorrow, 10:58 PM"). Each
+line keeps to 160 pt, under the 188 pt an SE leaves ([#301](https://github.com/serpcompany/tomodachi-app/issues/301)). **Why:** the app's lines for a Japanese 12-hour
+clock and for tomorrow were cut off there. The date is right beside it, so "tomorrow" without the time is enough, and
+the app and the rectangular widget still say when. The owner handed the call to the #290 session.
+
 ### 2026-10-27: At a birthday, Tomo's old shape flows into its new one
 A birthday morphs Tomo's outline from its old form to its new one over 1.2 s, springing past it and settling (the
 states lab's Flubber option), in place of the 0.6 s squeeze-and-pop; under Reduce Motion the new form crossfades in

@@ -28,11 +28,17 @@ through `forWidgets`), which the self-test checks and `check-swift-text.mjs` hol
 saved glance it can't read is logged and says that new Tomo's line with no age or level. What each family draws is TomoCore's `TomoWidgetFace`, so the Mac renders the
 widgets headless (`TOMO_RENDER_WIDGETS`, [debug-flags.md](debug-flags.md)). Each
 widget says what Tomo's doing in the glance's one line (`TomoGlance.line`: "Tomo wants to play", or
-when it's back), and the Lock Screen's inline widget draws exactly `TomoGlance.inline`, that line
-alone, never Tomo's call before it, so it fits beside the date on an SE
-([#247](https://github.com/serpcompany/tomodachi-app/issues/247); `TomoGlance.selfTest` measures
-it, `check-swift-text.mjs` holds the widget to it, and the lines still too wide wait on
-[#301](https://github.com/serpcompany/tomodachi-app/issues/301)). The same
+when it's back), and the Lock Screen's inline widget draws exactly `TomoGlance.inline`, the text of
+`TomoGlance.inlineLine`: never Tomo's call before it
+([#247](https://github.com/serpcompany/tomodachi-app/issues/247)), and resting, its own short line
+(`backInline`, written beside `back` and cleared when the words come due), "Back 10:58 PM" later
+today and "Back tomorrow" with no time (the date is beside it), else "Tomo is resting" (so does a
+glance saved before it) ([#301](https://github.com/serpcompany/tomodachi-app/issues/301)). The widget's timeline
+(`TomoGlance.timeline`) turns "Back tomorrow" into the time at midnight, once the date beside it is
+that day (`pastMidnight`: the app writes that line too, so the widget never formats a time), and has
+Tomo want to play when its words come due (`cameDue`). Every line
+it can say is 160 pt or less at the Lock Screen's font, under the 188 pt an SE leaves beside the
+date (`TomoGlance.selfTest` measures them; `check-swift-text.mjs` holds the widget to it). The same
 glance drives Tomo's Lock Screen card, a Live Activity (`TomoLiveVisit` in the app,
 `TomoVisitLiveActivity` in the extension), once the learner said yes to it; it takes the app's rule,
 time and words (`TomoGlance.follow`, times via `tomoClockLocale`), and its stale date is when
