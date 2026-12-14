@@ -60,6 +60,10 @@ public struct TomoTogetherScreen: View {
     @State private var exportFile: TomoLogFile?
     @State private var exporting = false
     private static let replayLength = 6.0
+    /// The screen's side padding on the iPhone, and the widest the Mac draws the postcard (TomoPostcardCheck lays the
+    /// card out at both).
+    static let phonePadding: CGFloat = 16
+    static let macPostcardWidth: CGFloat = 460
 
     @State private var loaded = Loaded()
     @State private var selected: Date?
@@ -94,7 +98,7 @@ public struct TomoTogetherScreen: View {
                 TomoDiarySection(progress: progress, look: look, material: material, pages: loaded.diary, copy: copy)
                     .id("diary")
             }
-            .padding(.horizontal, phone ? 16 : 24)
+            .padding(.horizontal, phone ? Self.phonePadding : 24)
             .padding(.vertical, phone ? 12 : 16)
             .frame(maxWidth: 680, alignment: .leading)
             .frame(maxWidth: .infinity)
@@ -440,7 +444,7 @@ public struct TomoTogetherScreen: View {
             }
             if let card = shown {
                 TomoPostcardView(card: card, look: look, material: material, portrait: phone, flipped: $flipped)
-                    .frame(maxWidth: phone ? .infinity : 460)
+                    .frame(maxWidth: phone ? .infinity : Self.macPostcardWidth)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 4)
                     .id("postcard")

@@ -39,7 +39,8 @@ public struct TomoPostcardView: View {
     }
 
     /// A postcard is 148 × 100; the iPhone stands it up a little shorter, so it fits above the tab bar with its buttons.
-    private var ratio: CGFloat { portrait ? 100 / 132 : 148 / 100 }
+    static func ratio(portrait: Bool) -> CGFloat { portrait ? 100 / 132 : 148 / 100 }
+    private var ratio: CGFloat { Self.ratio(portrait: portrait) }
 
     public var body: some View {
         ZStack {
@@ -552,15 +553,18 @@ public struct TomoPostcardFile: Transferable, Sendable {
 
 @MainActor
 public enum TomoPostcardImage {
+    /// The picture's width in points, and its margin around each side of the card.
+    static let width: CGFloat = 720, margin: CGFloat = 32
+
     /// Both sides of the card, front over back, still and in light colours, at 2× (1440 pt wide): a PNG to share, and
     /// its picture for the share preview. TOMO_SNAPSHOT_DIR keeps a copy (`postcard-share-<day>.png`) for checks.
     public static func render(_ card: TomoPostcard, look: TomoLook, material: TomoMaterial) -> (file: TomoPostcardFile, preview: Image)? {
         let sheet = VStack(spacing: 24) {
             TomoPostcardView(card: card, look: look, material: material, portrait: false, still: true)
-            TomoPostcardBack(card: card, portrait: false).aspectRatio(148 / 100, contentMode: .fit)
+            TomoPostcardBack(card: card, portrait: false).aspectRatio(TomoPostcardView.ratio(portrait: false), contentMode: .fit)
         }
-        .padding(32)
-        .frame(width: 720)
+        .padding(margin)
+        .frame(width: width)
         .background(LinearGradient(colors: [Color(hex: "#EEF3FB"), Color(hex: "#FBF1F5")], startPoint: .top, endPoint: .bottom))
         .environment(\.colorScheme, .light)
         let renderer = ImageRenderer(content: sheet)

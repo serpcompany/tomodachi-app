@@ -12,14 +12,23 @@ import SwiftUI
 
 @MainActor
 public enum TomoPostcardCheck {
-    /// The cards the checks lay out: the iPhone's, 16 pt in from each side of an SE and a Pro Max (100 × 132), and
-    /// the Mac's window and the picture to share (148 × 100).
-    static let cards: [(name: String, size: CGSize, portrait: Bool)] = [
-        ("an SE", CGSize(width: 343, height: 343 * 1.32), true),
-        ("a Pro Max", CGSize(width: 408, height: 408 * 1.32), true),
-        ("the Mac", CGSize(width: 460, height: 460 / 1.48), false),
-        ("the picture to share", CGSize(width: 656, height: 656 / 1.48), false),
-    ]
+    /// The cards the checks lay out. Standing up, the iPhone's, inside Together's side padding: on an SE with Display
+    /// Zoom (320 pt, the narrowest iPhone), an SE and a Pro Max (440 pt). Lying down, the Mac's window at its widest, the
+    /// picture to share, and a narrow card (300 pt), below anything the Mac shows.
+    static var cards: [(name: String, size: CGSize, portrait: Bool)] {
+        func card(_ name: String, _ width: CGFloat, portrait: Bool) -> (name: String, size: CGSize, portrait: Bool) {
+            (name, CGSize(width: width, height: width / TomoPostcardView.ratio(portrait: portrait)), portrait)
+        }
+        let inside = { (phone: CGFloat) in phone - 2 * TomoTogetherScreen.phonePadding }
+        return [
+            card("an SE with Display Zoom", inside(320), portrait: true),
+            card("an SE", inside(TomoLargeTextCheck.phone), portrait: true),
+            card("a Pro Max", inside(440), portrait: true),
+            card("a narrow card", 300, portrait: false),
+            card("the Mac", TomoTogetherScreen.macPostcardWidth, portrait: false),
+            card("the picture to share", TomoPostcardImage.width - 2 * TomoPostcardImage.margin, portrait: false),
+        ]
+    }
 
     public static func selfTest(_ check: (Bool, String) -> Void) {
         facts(check)
