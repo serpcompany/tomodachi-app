@@ -20,9 +20,10 @@ SHOTS = [
     ("1-hatch.png",          "Hatch a Tomo\nall your own",    "It speaks Japanese, one baby word at a time"),
     ("2-round.png",          "Show Tomo\nyou understood",     "Tap the picture: nothing to type or say"),
     ("3-win.png",            "Get it right,\nwatch Tomo grow", "Words come back over hours and days"),
-    ("4-tomo.png",           "Watch it\ngrow up",             "A new shape at every birthday"),
+    ("4-tomo.png",           "Watch it\ngrow up",             "Its age, its level and days together"),
     ("5-words.png",          "Every word\nin one place",      "What Tomo knows, and when it comes back"),
     ("6-comes-to-you.png",   "Tomo comes\nto you",            "A reminder when words are ready, quiet at night"),
+    ("7-together.png",       "Grow a garden\nof words",       "And a postcard from Tomo every Monday"),
 ]
 
 def gradient():
