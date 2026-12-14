@@ -29,7 +29,7 @@ Every agent gets its own simulator, `tomodachi--<scope>`, from `scripts/simulato
 
 ## App Store
 
-The listing is for version 1.1 (the rejected 1.0 becomes 1.1 in App Store Connect) and lives in `ios-demo/metadata/`: `app-info/en-US.json` (name, subtitle, category, privacy) and `version/1.1/en-US.json` (description, keywords, promotional text, URLs, review notes), in the same shape as the Zenbu iOS app's. Screenshots (`screenshots/6.9/`, `6.3/`) are real screens from a headless simulator under a headline: `ios-demo/scripts/make-screenshots.py`. What the listing may say, and how each screenshot is captured: [app-store.md](app-store.md).
+The listing is for version 1.2, the first submitted (in App Store Connect, the version waiting for review becomes 1.2; build 1.1 was never submitted), and lives in `ios-demo/metadata/`: `app-info/en-US.json` (name, subtitle, category, privacy label) and `version/1.2/en-US.json` (description, keywords, promotional text, URLs, review notes), in the same shape as the Zenbu iOS app's. Screenshots (`screenshots/6.9/`, `6.3/`) are real screens from a headless simulator under a headline: `ios-demo/scripts/make-screenshots.py`. What the listing may say, and how each screenshot is captured: [app-store.md](app-store.md).
 
 ## Debug flags
 

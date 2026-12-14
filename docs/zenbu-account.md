@@ -136,12 +136,13 @@ never logged, only a refusal's code.
   Tomodachi in Japanese never sees the card.
 - **Release builds sign in to Zenbu's production service, Debug builds to staging.** A Release
   build (TestFlight, the App Store, the Mac's betas and the owner's copy) uses
-  `https://api.zenbujapanese.com` ([#297](https://github.com/serpcompany/tomodachi-app/issues/297));
-  a Debug build uses staging, so a test build never touches a real account. The one exception is a
-  test-only TestFlight build from `testflight.sh --zenbu-staging`
-  ([ios-demo/README.md](../ios-demo/README.md)), on staging and never for App Review. The URL is a build setting (`TOMO_ZENBU_SERVICE_URL` in each `project.yml`),
-  written into Info.plist; `TomoZenbuAccountTests` pins each configuration's value in both Xcode
-  projects, `testflight.sh` checks the archive's, and the self-test checks which one a build has
+  `https://api.zenbujapanese.com` from 1.2, the first App Store version
+  ([#297](https://github.com/serpcompany/tomodachi-app/issues/297)); a Debug build uses staging, so
+  a test build never touches a real account. The one exception is a test-only TestFlight build from
+  `testflight.sh --zenbu-staging` ([ios-demo/README.md](../ios-demo/README.md)), on staging and
+  never for App Review. The URL is a build setting (`TOMO_ZENBU_SERVICE_URL` in each `project.yml`), written into
+  Info.plist; `TomoZenbuAccountTests` pins each configuration's value in both Xcode projects,
+  `testflight.sh` checks the archive's, and the self-test checks which one a build has
   (`TomoIdentity`). A Debug build may point elsewhere with the environment.
 - **Apple's button only where Apple signs in.** Sign in with Apple needs the product's bundle ID
   (`com.zenbujapanese.tomo`, the one Zenbu accepts from Tomodachi) and its entitlement, which
@@ -187,6 +188,12 @@ never logged, only a refusal's code.
 - **Nothing is sold.** A 402 `subscription_required` means the account doesn't include sync: the
   card says so plainly, with no price and no link, and Tomodachi carries on. Progress stays in
   iCloud.
+- **What the account keeps is declared.** The app's and the Mac's privacy manifests, and the App
+  Store's privacy label, list the five types Zenbu's doc gives for Tomodachi: email, name, user IDs,
+  the Known marks, and each session's IP address and user agent
+  ([ios-demo/app-store.md](../ios-demo/app-store.md), The privacy label;
+  [#296](https://github.com/serpcompany/tomodachi-app/issues/296)). Signed out, nothing is collected.
+  Sending Zenbu anything new changes all three, and Zenbu's `app-store-privacy-labels.md` first.
 
 ## Testing it
 
@@ -208,6 +215,5 @@ sign in to production; checking them there end to end, with the owner's own acco
 
 ## Planned
 
-The privacy manifest and the App Store's privacy answers for the account:
-[#296](https://github.com/serpcompany/tomodachi-app/issues/296). The end-to-end check on production
-before 1.2 is submitted: [#297](https://github.com/serpcompany/tomodachi-app/issues/297).
+The end-to-end check on production, before 1.2 is submitted:
+[#297](https://github.com/serpcompany/tomodachi-app/issues/297).
