@@ -245,7 +245,8 @@ public struct TomoGlance: Codable, Sendable, Hashable {
     /// may learn, 1さい at Lv 1 with an empty bar, wanting to play, lit amber, and every word a widget draws is real (none
     /// empty, none a key the pack lacks). It's what the app writes for a new Tomo: the app's rule, followed on a new
     /// Tomo's words, changes nothing. The widget's own (`neverOpened`, read from the packs' files alone) is the first
-    /// pair's, and it's what a widget shows while nothing is saved.
+    /// pair's, and it's what a widget shows while nothing is saved (`shown`); once the app has saved a glance, the
+    /// widget shows that one.
     @MainActor private static func beforeTheApp(_ check: (Bool, String) -> Void) {
         let lang = TomoLanguages.shared
         var said: [String] = [], wrong: [String] = []
@@ -283,10 +284,14 @@ public struct TomoGlance: Codable, Sendable, Hashable {
             lang.targets.first { $0.id == first.target }.map { newTomo(ui, age: $0.age, lines: $0.lines) }
         }
         widget.updated = .distantPast; expected?.updated = .distantPast
-        check(widget == expected && (savedData != nil || forWidgets == neverOpened),
+        var saved = made(growth: 2, age: "-", level: 7, progress: 0.5, lang.learner, invite: "-")
+        saved.updated = Date(timeIntervalSinceReferenceDate: 0)
+        let kept = (try? JSONEncoder().encode(saved)).map { shown(saved: $0) }
+        check(widget == expected && shown(saved: nil) == neverOpened && saved != neverOpened && kept == saved,
               "the widget's own new Tomo, read from the packs' files alone, is the \(first.learner) learning "
-              + "\(first.target) one, and a widget shows it while nothing is saved: \"\(neverOpened.age) · "
-              + "\(neverOpened.level) · \(neverOpened.line)\", gallery text \"\(neverOpened.about)\"")
+              + "\(first.target) one; a widget shows it while nothing is saved (\"\(neverOpened.age) · "
+              + "\(neverOpened.level) · \(neverOpened.line)\", gallery text \"\(neverOpened.about)\"), and the app's "
+              + "glance as saved once there's one")
     }
 
     /// The Lock Screen card, the Dynamic Island and the widgets say what the app says (#192), on a testing Tomo in a
