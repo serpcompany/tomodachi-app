@@ -188,8 +188,9 @@ public enum TomoPostcardCheck {
 
     /// The least a piece of the front's label may shrink to fit it: below this it stops reading as the label's size.
     static let readable: CGFloat = 0.8
-    /// The target packs the iPhone app leaves out of its bundle (`ios-demo/scripts/strip-packs.sh`, the same list): on
-    /// an iPhone's card, the check reports how far their label shrinks instead of holding it to `readable`.
+    /// The target packs the iPhone app leaves out of its bundle: on an iPhone's card, the check reports how far their
+    /// label shrinks instead of holding it to `readable`. The same packs as ios-demo/scripts/strip-packs.sh strips;
+    /// change both.
     static let notOnThePhone: Set<String> = ["es"]
 
     /// Tomo's sign-off never wraps inside itself, and the sleepy line ends with it; on the front as drawn, each piece
