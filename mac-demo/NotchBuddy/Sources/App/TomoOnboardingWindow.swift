@@ -21,7 +21,7 @@ enum TomoOnboardingWindow {
     private static var timers: [Timer] = []
     private static let closer = Closer()
     private static var copyWatch: Any?
-    static let size = NSSize(width: 460, height: 690)
+    static let size = NSSize(width: TomoOnboardingView.macWindow.width, height: TomoOnboardingView.macWindow.height)
 
     /// The "Let Tomo find you" step's login item. A test run (TOMO_HEADLESS) never changes the owner's: it only says
     /// what it would have done. A Debug build has none (TomoLoginItem.allowed, #54): the step shows why, not a switch.

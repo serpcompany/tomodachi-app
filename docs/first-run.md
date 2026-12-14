@@ -27,7 +27,8 @@ Dynamic Type up to a cap (`TomoOnboardingView.textGrowth`, the size of accessibi
 controls in it; headings grow less, so each phrase fits an SE's line), its buttons stay pinned under a step's text,
 which scrolls when it doesn't fit, and the Mac's fixed window never scales (#246); the ready step's first words
 (`FirstWordChips`) each show whole at the size the others use, in chips as wide as their words that wrap to another
-row, never shrunk or cut, and an age in a step's text never breaks inside (「1さい」, "age 1") nor away from its
-"Lv N" (`TomoOnboardingView.ageArgs`, `TomoLineBreaks.whole` and the packs' no-break spaces); `TomoFirstRunCheck`
-holds both (#322). Planned: the reference's
+row on the iPhone (one row in the Mac's window, which can't scroll), never shrunk or cut, and an age in a step's
+text never breaks inside (「1さい」, "age 1") nor away from its "Lv N" (every such text goes through
+`TomoOnboardingView.ageText`: `TomoLineBreaks.whole` and the packs' no-break spaces); `TomoFirstRunCheck` holds both,
+on the real steps too (#322). Planned: the reference's
 trial and plan screens go before `ready` once pricing is decided.
