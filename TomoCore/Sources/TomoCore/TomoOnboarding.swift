@@ -190,6 +190,14 @@ public final class TomoOnboarding: ObservableObject {
               "every first-run heading in every ui pack (\(found.first?.count ?? 0) each, the same keys) wraps between "
               + "phrases that fit an iPhone SE's line at its size: \(tooLong.count) too long"
               + (tooLong.isEmpty ? "" : ": " + Set(tooLong).sorted().joined(separator: ", ")))
+
+        // On the iPhone a step's page sits in a scroll view, which cuts off what's outside it, so it reaches into the
+        // side padding as far as a wrong answer's tile swings as it shakes: the far tile's red outline stays whole.
+        let reach = OnboardingChoice.shakeReach, inset = TomoOnboardingView.pageInset
+        check(max(reach.left, reach.right) <= inset && inset <= TomoOnboardingView.phonePadding,
+              "a wrong answer's tile shakes " + String(format: "%.1f pt out and %.1f pt back", reach.right, reach.left)
+              + ", inside the \(Int(inset)) pt a step's scroll view reaches past the page (of its "
+              + "\(Int(TomoOnboardingView.phonePadding)) pt side padding), so it's never cut off")
     }
 
     // MARK: The flow

@@ -101,8 +101,9 @@ public struct TomoOnboardingView: View {
 
     /// iPhone: a step's text in a scroll view, so text that grows past the space above the buttons scrolls under the
     /// hero instead of pushing the buttons off the screen; it only moves when it doesn't fit, and its scroll bar shows
-    /// once when it doesn't. The page's own inset keeps a selected row's outline from being cut at the sides. The Mac's
-    /// fixed window shows the page as it is.
+    /// once when it doesn't. A scroll view cuts off what's outside it, so it reaches `pageInset` into the side padding:
+    /// a selected row's outline, and a wrong answer's tile at the far side as it shakes, stay whole. The Mac's fixed
+    /// window shows the page as it is.
     @ViewBuilder private func scrolling(_ page: some View) -> some View {
         if isPhone { ScrollingPage(page: page) } else { page }
     }
@@ -505,6 +506,10 @@ public struct TomoOnboardingView: View {
 
     /// The first run's side padding on the iPhone; its heading check measures an iPhone SE's line with it.
     static let phonePadding: CGFloat = 24
+    /// How far a step's scroll view reaches into that padding on each side (`scrolling`), so nothing the page draws
+    /// past its edge is cut off: a wrong answer's shake swings a tile about 11 pt out (`OnboardingChoice.shakeReach`,
+    /// checked by TomoOnboarding.selfTest).
+    static let pageInset: CGFloat = 12
 
     /// The size a step's heading is drawn at, at the default text size: 28 pt, the result's (under the word just
     /// answered) 25; on the iPhone it grows with the text up to `headingGrowth`. A step's heading is its
@@ -588,9 +593,9 @@ private struct ScrollingPage<Page: View>: View {
 
     var body: some View {
         ScrollView(.vertical) {
-            page.padding(.horizontal, 4)
+            page.padding(.horizontal, TomoOnboardingView.pageInset)
         }
-        .padding(.horizontal, -4)
+        .padding(.horizontal, -TomoOnboardingView.pageInset)
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicatorsFlash(onAppear: true)
         .onScrollGeometryChange(for: Bool.self) { g in
@@ -667,7 +672,7 @@ struct PrimaryButton: View {
     }
 }
 
-private struct OnboardingChoice: View {
+struct OnboardingChoice: View {
     let choice: TomoChoice
     let phase: TomoPhase
     let isAnswer: Bool
@@ -676,6 +681,29 @@ private struct OnboardingChoice: View {
     let action: () -> Void
     @State private var hovered = false
     @State private var shake: CGFloat = 0
+
+    /// A wrong answer's shake: toward `shakeBy` on a lively spring, then back after `shakeTurn` s on a calmer one.
+    static let shakeBy: CGFloat = 7
+    static let shakeOut = Spring(response: 0.08, dampingRatio: 0.2)
+    static let shakeTurn: TimeInterval = 0.15
+    static let shakeBack = Spring(response: 0.25, dampingRatio: 0.4)
+
+    /// How far the shake swings the tile each way from its place, its springs' overshoot included, sampled every
+    /// millisecond as SwiftUI runs them (the second spring starts where the first is, at its speed). A step's scroll
+    /// view must hold it (`TomoOnboardingView.pageInset`, TomoOnboarding.selfTest).
+    static var shakeReach: (left: CGFloat, right: CGFloat) {
+        let turn = shakeOut.value(target: shakeBy, time: shakeTurn)
+        let speed = shakeOut.velocity(target: shakeBy, time: shakeTurn)
+        var left: CGFloat = 0, right: CGFloat = 0
+        for ms in 0...2000 {
+            let t = Double(ms) / 1000
+            let x = t <= shakeTurn ? shakeOut.value(target: shakeBy, time: t)
+                : turn + shakeBack.value(target: -turn, initialVelocity: speed, time: t - shakeTurn)
+            left = max(left, -x)
+            right = max(right, x)
+        }
+        return (left, right)
+    }
 
     private var border: Color {
         switch phase {
@@ -719,9 +747,9 @@ private struct OnboardingChoice: View {
         .animation(.spring(response: 0.25, dampingFraction: 0.7), value: hovered)
         .onChange(of: phase) { _, p in
             guard case .wrong(let e) = p, e == choice.id else { return }
-            withAnimation(.spring(response: 0.08, dampingFraction: 0.2)) { shake = 7 }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                withAnimation(.spring(response: 0.25, dampingFraction: 0.4)) { shake = 0 }
+            withAnimation(.spring(Self.shakeOut)) { shake = Self.shakeBy }
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.shakeTurn) {
+                withAnimation(.spring(Self.shakeBack)) { shake = 0 }
             }
         }
     }
