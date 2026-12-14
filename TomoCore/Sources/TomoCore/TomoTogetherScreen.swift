@@ -12,8 +12,8 @@ import UniformTypeIdentifiers
 // TomoStats, for the Tomo passed in (its progress, look and material), so a friend could have its own; the screen
 // decides nothing. Test runs: TOMO_GARDEN=today|week|all picks the range, TOMO_GARDEN_REPLAY=<seconds> starts the
 // replay that long after it shows, TOMO_GARDEN_WORD=newest shows the newest word's card; TOMO_POSTCARD=<n> shows the
-// postcard n weeks before the newest, TOMO_POSTCARD_TURN=<seconds> turns it over (either scrolls to it); TOMO_SNAPSHOT_DIR
-// keeps the exports.
+// postcard n weeks before the newest, TOMO_POSTCARD_TURN=<seconds> turns it over (on the iPhone, either scrolls to
+// it); TOMO_SNAPSHOT_DIR keeps the exports.
 
 public struct TomoTogetherScreen: View {
     private let progress: TomoProgress
@@ -104,10 +104,11 @@ public struct TomoTogetherScreen: View {
             .frame(maxWidth: .infinity)
         }
         .task {
-            // Test runs that look at the diary (TOMO_DIARY) scroll to it, and those that look at the postcard
-            // (TOMO_POSTCARD, TOMO_POSTCARD_TURN) to the postcard, which the largest text pushes off an iPhone's screen.
+            // Test runs that look at the diary (TOMO_DIARY) scroll to it, and on the iPhone those that look at the
+            // postcard (TOMO_POSTCARD, TOMO_POSTCARD_TURN) to the postcard, which the largest text pushes off its screen.
+            // The Mac's window shows it as it is, header and all.
             let env = ProcessInfo.processInfo.environment
-            let postcard = env["TOMO_POSTCARD"] != nil || env["TOMO_POSTCARD_TURN"] != nil
+            let postcard = phone && (env["TOMO_POSTCARD"] != nil || env["TOMO_POSTCARD_TURN"] != nil)
             let to: String? = env["TOMO_DIARY"] != nil ? "diary" : postcard ? "postcard" : nil
             guard let to else { return }
             try? await Task.sleep(for: .seconds(1.2))
