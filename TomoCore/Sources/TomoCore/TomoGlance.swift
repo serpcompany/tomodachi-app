@@ -195,6 +195,13 @@ public struct TomoGlance: Codable, Sendable, Hashable {
         check(came.waiting && came.light == .waiting && came.status == placeholder.statusLater && came.back == nil
               && came.backInline == nil && came.inlineLine == came.status,
               "when its next words come due, a widget's later entry has Tomo want to play, lit amber")
+        var playing = placeholder
+        playing.status = "+"; playing.backInline = "-"; playing.waiting = true
+        var rested = playing
+        rested.waiting = false
+        check(playing.inlineLine == "+" && rested.inlineLine == "-",
+              "beside the date, Tomo wanting to play says so, never a time it's back left in its glance; resting, it "
+              + "says when it's back")
         check(TomoReminders.statusKey(due: 1) == TomoReminders.statusKey(due: 40)
               && TomoReminders.statusKey(due: 1) != TomoReminders.statusKey(due: 0),
               "a reminder says some words are back, the same words for one or forty: never how many")
