@@ -269,17 +269,14 @@ public final class TomoLanguages: ObservableObject {
     public var targetName: String { target.name(learner.id) }
 
     private init() {
-        let urls = Bundle.module.urls(forResourcesWithExtension: "json", subdirectory: "languages") ?? []
-        let decoder = JSONDecoder()
-        var targets: [TargetPack] = [], learners: [LearnerPack] = []
-        for url in urls.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
-            guard let data = try? Data(contentsOf: url) else { continue }
-            if url.lastPathComponent.hasPrefix("ui.") {
-                if let l = try? decoder.decode(LearnerPack.self, from: data) { learners.append(l) }
-            } else {
-                do { targets.append(try decoder.decode(TargetPack.self, from: data)) }
-                catch { NSLog("Tomo: couldn't load language pack \(url.lastPathComponent): \(error)") }
-            }
+        let files = Self.packFiles(), decoder = JSONDecoder()
+        let learners = files.learners.compactMap { file in
+            (try? Data(contentsOf: file.url)).flatMap { try? decoder.decode(LearnerPack.self, from: $0) }
+        }
+        let targets = files.targets.compactMap { file -> TargetPack? in
+            guard let data = try? Data(contentsOf: file.url) else { return nil }
+            do { return try decoder.decode(TargetPack.self, from: data) }
+            catch { NSLog("Tomo: couldn't load language pack \(file.url.lastPathComponent): \(error)"); return nil }
         }
         precondition(!targets.isEmpty && !learners.isEmpty, "No language packs in Resources/languages")
         self.targets = targets
@@ -337,21 +334,31 @@ public final class TomoLanguages: ObservableObject {
         return (learnerID(wanting: firstLearner, target: target, among: learners), target)
     }
 
+    /// The packs' files in this build, each list in file-name order, by the one naming rule: `ui.<id>.json` is an
+    /// interface (LearnerPack) and any other `<id>.json` a target, named by its id. Read by `init` and `firstWords`.
+    nonisolated static func packFiles() -> (targets: [(id: String, url: URL)], learners: [(id: String, url: URL)]) {
+        let urls = (Bundle.module.urls(forResourcesWithExtension: "json", subdirectory: "languages") ?? [])
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        var targets: [(id: String, url: URL)] = [], learners: [(id: String, url: URL)] = []
+        for url in urls {
+            let name = url.deletingPathExtension().lastPathComponent
+            if name.hasPrefix("ui.") { learners.append((String(name.dropFirst(3)), url)) } else { targets.append((name, url)) }
+        }
+        return (targets, learners)
+    }
+
     /// The first pair's words, for a widget that runs before the app ever has (#249). Read from the packs' files alone,
     /// not `shared` (the app's, on the main actor): the interface pack whole, and from the target only how it says an
-    /// age and Tomo's lines, so a widget never decodes a whole target pack (Japanese is some 770 KB of words). A pack's
-    /// file is named by its id (`ja.json`, `ui.en.json`). Nil only if this build has no packs for it.
+    /// age and Tomo's lines, so a widget never decodes a whole target pack (Japanese is some 770 KB of words). Nil
+    /// only if this build has no packs for it.
     nonisolated static func firstWords() -> (ui: LearnerPack, age: TargetPack.AgeFormat, lines: TargetPack.Lines)? {
         struct Greeting: Decodable { let age: TargetPack.AgeFormat; let lines: TargetPack.Lines }
-        let urls = Bundle.module.urls(forResourcesWithExtension: "json", subdirectory: "languages") ?? []
-        func id(_ url: URL) -> String { url.deletingPathExtension().lastPathComponent }
-        let uis = urls.filter { id($0).hasPrefix("ui.") }, targets = urls.filter { !id($0).hasPrefix("ui.") }
-        let pair = firstPair(targets: targets.map(id).sorted(), learners: uis.map { String(id($0).dropFirst(3)) }.sorted())
-        let decoder = JSONDecoder()
-        guard let ui = uis.first(where: { id($0) == "ui." + pair.learner }),
-              let target = targets.first(where: { id($0) == pair.target }),
-              let learner = try? decoder.decode(LearnerPack.self, from: Data(contentsOf: ui)),
-              let words = try? decoder.decode(Greeting.self, from: Data(contentsOf: target)) else { return nil }
+        let files = packFiles(), decoder = JSONDecoder()
+        let pair = firstPair(targets: files.targets.map(\.id), learners: files.learners.map(\.id))
+        guard let ui = files.learners.first(where: { $0.id == pair.learner }),
+              let target = files.targets.first(where: { $0.id == pair.target }),
+              let learner = try? decoder.decode(LearnerPack.self, from: Data(contentsOf: ui.url)),
+              let words = try? decoder.decode(Greeting.self, from: Data(contentsOf: target.url)) else { return nil }
         return (learner, words.age, words.lines)
     }
 
