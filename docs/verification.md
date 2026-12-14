@@ -100,6 +100,8 @@ passes: [hand-checks.md](hand-checks.md).
   every age, Reduce Motion on and off. A change to the egg or the brush-off needs `TOMO_RENDER_MOSS_EGG`, and the card
   and small Tomo with `TOMO_EGG` and `TOMO_HATCH` (and `TOMO_FEELING=mossy` with `TOMO_WELL`), Reduce Motion on and
   off.
+  A change to how the iPhone's Play tab stands Tomo (`TomoBlobView.Stage`) needs those renders again with
+  `TOMO_RENDER_PHONE=1`, and the Play tab on a regular iPhone and an SE.
 - **Sounds:** `TOMO_RENDER_SOUNDS`, and listen. An agent can't listen: check each file with ffmpeg (`astats` or
   `volumedetect`: peaks at -3 dBFS or lower; `ebur128`: about the same loudness at every age) and look at a
   `showspectrumpic` sheet.
