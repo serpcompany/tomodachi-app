@@ -33,7 +33,8 @@ repo follows the
   [docs/decisions-content.md](docs/decisions-content.md) for what Tomo teaches. Read them before
   reopening a settled question.
 - **Checking a change:** [docs/verification.md](docs/verification.md) covers the evidence and the
-  self-test; [docs/debug-flags.md](docs/debug-flags.md) the flags and seeding. Read both first.
+  self-test; [docs/automated-tests.md](docs/automated-tests.md) the automated checks;
+  [docs/debug-flags.md](docs/debug-flags.md) the flags and seeding. Read them first.
 - **Running the demo app:** [mac-demo/README.md](mac-demo/README.md) covers running, rebuilding,
   beta builds and icons. The iPhone app: [ios-demo/README.md](ios-demo/README.md).
 - **The Coucou fork:** [docs/coucou-fork.md](docs/coucou-fork.md) says what we may ship, which

@@ -3,7 +3,7 @@
 What test runs can't check, because they need real pointer, trackpad, keyboard or music: a headless run
 (`TOMO_HEADLESS=1`) is invisible and click-through, and it never registers a hot key. Each check here says how
 to set it up, what to do and what passes. Everything else is checked automatically
-([verification.md](verification.md): the self-test, `swift test`, the iPhone UI journeys and CI).
+([verification.md](verification.md): the self-test; [automated-tests.md](automated-tests.md): `swift test`, the iPhone UI journeys and CI).
 
 Who runs them: the owner, or an agent driving the owner's screen with their go-ahead (it moves the real
 pointer and can play music out loud). Which ones have passed lately is tracked as tick boxes in

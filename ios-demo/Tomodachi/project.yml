@@ -52,7 +52,7 @@ schemes:
         Tomodachi: all
     run:
       config: Debug
-    # Test plans (#55; docs/verification.md): Unit is TomoCore's tests; Pull Request adds the UI journeys.
+    # Test plans (#55; docs/automated-tests.md): Unit is TomoCore's tests; Pull Request adds the UI journeys.
     test:
       config: Debug
       testPlans:
