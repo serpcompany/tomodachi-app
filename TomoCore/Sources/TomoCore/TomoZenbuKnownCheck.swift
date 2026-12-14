@@ -24,9 +24,10 @@ extension TomoZenbuKnown {
         check(decide(later, entry(.learning, 3)) == .settle && decide(later, entry(.learning, 3, before)) == .settle,
               "a word that's Learning in Zenbu stays Learning: never marked (rule 4)")
         check(decide(later, entry(.known, 2)) == .settle, "a word Known in Zenbu needs no mark")
-        check(decide(later, entry(.unknown, 4, before)) == .mark(base: 4)
-              && decide(before, entry(.unknown, 4, later)) == .settle && decide(later, entry(.unknown, 4)) == .settle,
+        check(decide(later, entry(.unknown, 4, before)) == .mark(base: 4) && decide(before, entry(.unknown, 4, later)) == .settle,
               "a word set back to Unknown is marked only by a moment after it, at its version")
+        check(decide(later, entry(.unknown, 4)) == .mark(base: 4),
+              "a word Unknown with no time (null stateChangedAt: before Zenbu kept it) is marked, at its version")
 
         var s = Saved(userID: "u", linkedAt: linked)
         func word(_ id: String, _ stage: Int, _ at: Date?) -> Word {

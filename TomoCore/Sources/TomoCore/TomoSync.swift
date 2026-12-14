@@ -56,6 +56,8 @@ public final class TomoSync {
     private var retryLater: Set<CKRecord.ID> = []
     /// Words of a newer start over whose Tomo record hasn't arrived yet (a fetch can come in several parts).
     private var waiting: [CKRecord] = []
+    /// Whether word records carry `knowsAt` this run, and whether some went without it (`KnowsAtField`).
+    private var knowsAt = KnowsAtField(heldBack: false)
 
     /// The CloudKit environment this build signs for (Info.plist TomoICloudEnvironment); nil without iCloud.
     static var environment: String? {
@@ -80,6 +82,7 @@ public final class TomoSync {
         fileStore = file
         TomoStore.didChange = { [weak self] change in self?.changed(change) }
 
+        knowsAt = KnowsAtField(heldBack: FileManager.default.fileExists(atPath: knowsAtHeldURL.path))
         let saved = loadState()
         var config = CKSyncEngine.Configuration(
             database: CKContainer(identifier: containerID).privateCloudDatabase,
@@ -94,6 +97,7 @@ public final class TomoSync {
             queueEverything()
         }
         try? FileManager.default.removeItem(at: resendURL)
+        if knowsAt.heldBack { probeKnowsAt() }
         registerForPushes?()
         // Pushes can be late or dropped: look now and then too, and when asked (the app comes to the front).
         fetchTimer = Timer.scheduledTimer(withTimeInterval: Self.fetchEvery, repeats: true) { [weak self] _ in
@@ -197,7 +201,7 @@ public final class TomoSync {
                 return nil
             }
             record["life"] = tomo.resetAt
-            Self.write(row, into: record, knowsAt: Self.sendsKnowsAt)
+            Self.write(row, into: record, knowsAt: knowsAt.sends)
         } else {
             record["metAt"] = tomo.row.metAt
             record["level"] = tomo.row.level
@@ -239,8 +243,8 @@ public final class TomoSync {
     }
 
     /// A word's fields on its record. `knowsAt` (when it last reached "knows it", #295) is a field older builds don't
-    /// know: they read the rest and never write it, so it stays as the last build that knew it left it. It goes only
-    /// where the iCloud schema has it (`sendsKnowsAt`); a record without it reads as nil.
+    /// know: they read the rest and never write it, so it stays as the last build that knew it left it. It goes unless
+    /// iCloud refused it this run (`KnowsAtField`); a record without it reads as nil.
     static func write(_ row: TomoStore.ItemRow, into record: CKRecord, knowsAt: Bool) {
         record["item"] = row.id
         record["stage"] = row.stage
@@ -253,12 +257,57 @@ public final class TomoSync {
         if knowsAt, let at = row.knowsAt { record["knowsAt"] = at }
     }
 
-    /// Whether word records carry `knowsAt`. CloudKit's Production environment refuses a save with a field its schema
-    /// doesn't have, until the owner deploys the schema from Development (docs/verification.md), and a refused save
-    /// would hold back the word's progress with it. So until then only Development builds (Debug, which create the
-    /// field) send it; Production builds keep it on the device. Deploying the schema before 1.2 (#297) turns it on
-    /// everywhere.
-    static var sendsKnowsAt: Bool { environment == "Development" }
+    /// Whether word records carry `knowsAt`, in every build. CloudKit's Production environment refuses a save with a
+    /// field its schema doesn't have, until the owner deploys the schema from Development (#297), and a refused save
+    /// would hold back the word's progress with it. So each launch tries it: a word record carrying it that iCloud
+    /// refuses (for a reason the engine doesn't retry) turns it off for the run and is sent again without it, and the
+    /// `cloud-knows-at-held` file remembers that words went without it. While it's there, each launch sends one word with
+    /// it; once iCloud takes one (the schema is deployed), every word with a moment is sent again with it, and the file
+    /// goes. Deploying the schema is all it takes: no build changes.
+    struct KnowsAtField: Equatable {
+        /// Sent this run: on at every launch, off once iCloud refuses a record carrying it.
+        var sends = true
+        /// Some word went without it since iCloud last took it.
+        var heldBack: Bool
+
+        /// iCloud refused a word record carrying it: off for the run, and that word goes again without it.
+        mutating func refused() {
+            sends = false
+            heldBack = true
+        }
+
+        /// iCloud took a word record carrying it: true when the words that went without it are to be sent again.
+        mutating func accepted() -> Bool {
+            defer { heldBack = false }
+            return heldBack
+        }
+    }
+
+    private var knowsAtHeldURL: URL { directory.appendingPathComponent("cloud-knows-at-held") }
+
+    /// One word with a moment, sent with it, to see whether iCloud takes the field yet.
+    private func probeKnowsAt() {
+        guard let engine, let file = fileStore else { return }
+        for p in file.syncPairs() {
+            let pair = Pair(learner: p.learner, target: p.target)
+            if let id = store(pair)?.loadItems().values.filter({ $0.knowsAt != nil }).map(\.id).min() {
+                return engine.state.add(pendingRecordZoneChanges: [.saveRecord(Self.itemID(pair, id))])
+            }
+        }
+    }
+
+    /// Every word with a moment, sent again now that iCloud takes `knowsAt`.
+    private func resendKnowsAt() {
+        guard let engine, let file = fileStore else { return }
+        var changes: [CKSyncEngine.PendingRecordZoneChange] = []
+        for p in file.syncPairs() {
+            let pair = Pair(learner: p.learner, target: p.target)
+            guard let store = store(pair) else { continue }
+            changes += store.loadItems().values.filter { $0.knowsAt != nil }.map(\.id).sorted()
+                .map { .saveRecord(Self.itemID(pair, $0)) }
+        }
+        engine.state.add(pendingRecordZoneChanges: changes)
+    }
 
     // MARK: Merge rules (they never move progress back)
 
@@ -323,16 +372,35 @@ public final class TomoSync {
             engine.state.add(pendingRecordZoneChanges: [.deleteRecord(r.recordID)])
             return nil
         }
-        let before = store.loadItems()[remote.id]
-        let m = Self.mergeItem(local: before, remote: remote)
-        if m != before { store.syncWriteItem(m) }
+        let (before, m) = Self.mergeWord(remote, into: store)
         // A word reached "knows it" on another device: a linked Zenbu account marks it from here too (#295).
-        if let at = m.knowsAt, at > before?.knowsAt ?? .distantPast { knowsItArrived = true }
-        if m != remote { engine.state.add(pendingRecordZoneChanges: [.saveRecord(r.recordID)]) }
+        if Self.bringsKnowsIt(before: before, merged: m) { knowsItArrived = true }
+        // Sent back only if it differs from iCloud's in what this run sends (not `knowsAt` while that's off, or two
+        // devices would send each other the same word without end).
+        var sending = m
+        if !knowsAt.sends { sending.knowsAt = remote.knowsAt }
+        if sending != remote { engine.state.add(pendingRecordZoneChanges: [.saveRecord(r.recordID)]) }
         return m != before ? pair : nil
     }
 
-    /// A merged word brought a later "knows it" moment than this device had (`arrived`).
+    /// Merges a word from iCloud into the store (`mergeItem`), saving it if it changed: this device's copy before, and
+    /// the merged one.
+    static func mergeWord(_ remote: TomoStore.ItemRow, into store: TomoStore)
+        -> (before: TomoStore.ItemRow?, merged: TomoStore.ItemRow) {
+        let before = store.loadItems()[remote.id]
+        let m = mergeItem(local: before, remote: remote)
+        if m != before { store.syncWriteItem(m) }
+        return (before, m)
+    }
+
+    /// Whether a merged word reached "knows it" here through iCloud: a later moment than this device had, or (from a
+    /// build that kept none) the stage itself reaching it. A linked Zenbu account then syncs (#295).
+    static func bringsKnowsIt(before: TomoStore.ItemRow?, merged: TomoStore.ItemRow) -> Bool {
+        if let at = merged.knowsAt, at > before?.knowsAt ?? .distantPast { return true }
+        return merged.stage >= TomoSRS.knows && (before?.stage ?? 0) < TomoSRS.knows
+    }
+
+    /// A merged word brought "knows it" (`arrived`).
     private var knowsItArrived = false
 
     private func arrived(_ records: [CKRecord]) {
@@ -350,6 +418,10 @@ public final class TomoSync {
     private func sent(_ e: CKSyncEngine.Event.SentRecordZoneChanges) {
         guard let engine else { return }
         e.savedRecords.forEach(remember)
+        if e.savedRecords.contains(where: { $0["knowsAt"] != nil }), knowsAt.accepted() {
+            try? FileManager.default.removeItem(at: knowsAtHeldURL)
+            resendKnowsAt()
+        }
         e.deletedRecordIDs.forEach { fileStore?.setCloudFields($0.recordName, nil) }
         var retry: [CKSyncEngine.PendingRecordZoneChange] = []
         var conflicts: [CKRecord] = []
@@ -368,6 +440,11 @@ public final class TomoSync {
             case .networkFailure, .networkUnavailable, .zoneBusy, .serviceUnavailable, .requestRateLimited,
                  .notAuthenticated, .accountTemporarilyUnavailable, .operationCancelled:
                 break                       // the engine tries again by itself
+            case _ where failure.record["knowsAt"] != nil && failure.error.code != .batchRequestFailed:
+                // Most likely a schema without `knowsAt` (Production before #297): this run sends words without it.
+                knowsAt.refused()
+                FileManager.default.createFile(atPath: knowsAtHeldURL.path, contents: nil)
+                retry.append(.saveRecord(id))
             default:
                 NSLog("Tomo sync: couldn't save \(id.recordName): \(failure.error.localizedDescription)")
                 retryLater.insert(id)
@@ -441,6 +518,26 @@ public final class TomoSync {
               "a word's record leaves knowsAt out where the schema hasn't got it, and reads back without one")
         write(knew, into: record, knowsAt: true)
         check(itemRow(record)?.knowsAt == day(-1), "a word's record carries knowsAt where the schema has it")
+        var field = KnowsAtField(heldBack: false)
+        check(field.sends && !field.accepted(), "every launch sends knowsAt; taken with nothing held back, nothing more goes")
+        field.refused()
+        check(!field.sends && field.heldBack, "iCloud refusing knowsAt turns it off for the run, and remembers words went without")
+        var relaunched = KnowsAtField(heldBack: field.heldBack)
+        check(relaunched.sends && relaunched.accepted() && !relaunched.heldBack,
+              "the next launch tries again, and once iCloud takes it the words that went without are sent again")
+        var fresh = early
+        fresh.stage = TomoSRS.knows - 1
+        var reached = fresh, reachedOld = fresh
+        reached.stage = TomoSRS.knows
+        reached.knowsAt = day(1)
+        reachedOld.stage = TomoSRS.knows
+        check(bringsKnowsIt(before: fresh, merged: reached) && bringsKnowsIt(before: nil, merged: reached)
+              && bringsKnowsIt(before: fresh, merged: reachedOld),
+              "a word arriving at knows it, with a later moment or from a build that kept none, brings knows it")
+        var higher = reached
+        higher.stage = TomoSRS.knows + 1
+        check(!bringsKnowsIt(before: reached, merged: higher) && !bringsKnowsIt(before: nil, merged: fresh),
+              "a word with no later moment, or below knows it, brings nothing")
 
         let pair = pair0
         check(parse(itemID(pair, "ja:inaiinaibaa"))?.item == "ja:inaiinaibaa" && parse(tomoID(pair))?.pair == pair,

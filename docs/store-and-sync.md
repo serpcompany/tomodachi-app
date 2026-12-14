@@ -41,6 +41,9 @@ ID and App Store builds Production. The logs and settings stay on each device fo
 
 A word's "knows it" moment is the record's `knowsAt`, a field older builds don't know: they read the
 rest and leave it as it was, and a copy without one never takes it away. Production refuses a save
-with a field its schema hasn't got, which would hold back the word with it, so only Development
-builds send it (`TomoSync.sendsKnowsAt`) until the owner deploys the schema, before 1.2 turns on the
-Zenbu account in Release ([#297](https://github.com/serpcompany/tomodachi-app/issues/297)).
+with a field its schema hasn't got, which would hold back the word with it, so every build tries it
+each launch (`TomoSync.KnowsAtField`): a refused word record turns it off for the run and goes again
+without it, and `cloud-knows-at-held` remembers that words went without. Each launch then probes with
+one word; once iCloud takes it, every word with a moment is sent again with it. So deploying the
+schema to Production, before 1.2 turns on the Zenbu account in Release, is all it takes, with no
+build change ([#297](https://github.com/serpcompany/tomodachi-app/issues/297)).

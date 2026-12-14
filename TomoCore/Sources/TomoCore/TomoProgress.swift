@@ -408,10 +408,9 @@ public final class TomoProgress {
         var row = before ?? Item(id: id, stage: 0, due: nil, introduced: now, answered: now, right: 0, wrong: 0)
         if counted {
             row.stage = TomoSRS.next(after: row.stage, wrongTries: wrongTries, hint: hint)
-            // A word the learner marked Known in their Zenbu account is still introduced, and one clean right answer
-            // takes it straight to "knows it", so its level still fills (#295).
-            if row.stage < TomoSRS.knows, wrongTries == 0, !hint,
-               let zenbu = roundIndex[id]?.zenbuId, Self.knownInZenbu?(zenbu) == true {
+            // A word the learner marked Known in their Zenbu account is still introduced, and its first Win (a right
+            // answer that counts, as here) takes it straight to "knows it", so its level still fills (#295).
+            if row.stage < TomoSRS.knows, let zenbu = roundIndex[id]?.zenbuId, Self.knownInZenbu?(zenbu) == true {
                 row.stage = TomoSRS.knows
             }
             row.due = TomoSRS.wait(after: row.stage, level: levelOfItem[id] ?? level).map { now.addingTimeInterval($0) }

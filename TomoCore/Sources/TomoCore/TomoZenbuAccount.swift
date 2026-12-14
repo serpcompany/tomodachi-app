@@ -232,12 +232,23 @@ public final class TomoZenbuAccount: ObservableObject {
         let standIn = false
         #endif
         guard TomoZenbuService.url != nil || standIn else { return }
-        TomoProgress.knownInZenbu = { shared.card == .connected && shared.known.isKnown($0, user: shared.saved.account?.userID) }
-        TomoProgress.reachedKnowsIt = { Task { await shared.reachedKnowsIt() } }
+        shared.wireProgress()
         Task {
             await shared.finishSigningOut()
             await shared.reachedKnowsIt()
         }
+    }
+
+    /// Tomo's progress asks this account whether Zenbu has a word as Known (rule 1 of TomoZenbuKnown) and tells it when
+    /// a word reaches "knows it" (here, or arriving from iCloud): `launched` wires the app's account.
+    func wireProgress() {
+        TomoProgress.knownInZenbu = { [weak self] in self?.isKnownInZenbu($0) ?? false }
+        TomoProgress.reachedKnowsIt = { [weak self] in Task { await self?.reachedKnowsIt() } }
+    }
+
+    /// Whether Zenbu has the word as Known, for the account signed in with sync.
+    func isKnownInZenbu(_ zenbuID: String) -> Bool {
+        card == .connected && known.isKnown(zenbuID, user: saved.account?.userID)
     }
 
     /// A word reached "knows it" (or the app launched): a sync, if the account includes it and a mark is owed.
@@ -631,6 +642,8 @@ public final class TomoZenbuAccount: ObservableObject {
     /// Settings showed: a sign-out Zenbu hasn't heard about is sent again, and sync is asked about if the last answer
     /// is old.
     public func settingsAppeared() async {
+        // The first-link question, while it's unanswered: asked again here after a relaunch (#295).
+        if card == .connected, let user = saved.account?.userID { known.askIfReady(user: user) }
         await finishSigningOut()
         guard Self.needsCheck(saved, now: now()) else { return }
         await check()
@@ -660,7 +673,8 @@ public final class TomoZenbuAccount: ObservableObject {
     }
 
     /// A sync (TomoZenbuKnown's), with one more after it if something asked meanwhile. Its answers count only for the
-    /// account that asked.
+    /// account that asked, and its requests go only with that account's session: each send (a 401's retry too) checks
+    /// that the account and session are still the ones it started with, so one account's marks never reach another's.
     func check() async {
         guard !syncing else {
             syncAgain = true
@@ -674,16 +688,23 @@ public final class TomoZenbuAccount: ObservableObject {
 
     private func checkOnce() async {
         guard let api, let user = saved.account?.userID else { return }
+        let session = sessionToken
         syncing = true
         defer { syncing = false }
         var included: Bool?
+        /// The access token for this sync's account and session, or CancellationError once either changed.
+        func accessForThisSync() async throws -> String {
+            let token = try await accessToken()
+            guard saved.account?.userID == user, sessionToken == session else { throw CancellationError() }
+            return token
+        }
         do {
             try await known.sync(user: user) { request in
                 do {
-                    return try await api.sync(access: try await self.accessToken(), request)
+                    return try await api.sync(access: try await accessForThisSync(), request)
                 } catch TomoZenbuAPI.Failure.refused(401, _) {
                     self.access = nil
-                    return try await api.sync(access: try await self.accessToken(), request)
+                    return try await api.sync(access: try await accessForThisSync(), request)
                 }
             }
             included = true

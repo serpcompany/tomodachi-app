@@ -8,15 +8,18 @@ import os
 // allows, naming the word by its headword and reading on Zenbu's card (`zenbuHeadword`, `zenbuReading`). The owner's
 // rules (#295), each with a test that fails without it (TomoZenbuKnownTests):
 //
-// 1. **A word already Known in Zenbu is still introduced**, and one clean right answer takes it straight to "knows it"
-//    (`TomoProgress.knownInZenbu`, asked by `answeredRight`), so its level still fills.
+// 1. **A word already Known in Zenbu is still introduced**, and its first Win (a right answer that counts) takes it
+//    straight to "knows it" (`TomoProgress.knownInZenbu`, asked by `answeredRight`), so its level still fills.
 // 2. **A word learned on a device that isn't linked still gets marked.** The moment it reached "knows it"
 //    (`ItemRow.knowsAt`) syncs through iCloud, so a linked device marks every moment since it linked, wherever it
 //    happened.
 // 3. **On first link, the learner is asked** once whether to mark the words Tomo knew before (at "knows it" now, reached
-//    before linking) that Zenbu doesn't have. Only a yes marks them; "Not now" leaves them, and the question comes back
-//    only when the learner asks for it (the account's rows in Settings). Words the learner set in Zenbu keep their state
-//    either way: the marks go at version 0, so one Zenbu has meanwhile is a conflict, and Zenbu's state stays.
+//    before linking) that Zenbu doesn't have. Only a yes marks them, and words like them that arrive later (iCloud
+//    bringing another device's) are marked too; "Not now" leaves them, and the question comes back only when the
+//    learner asks for it (the account's rows in Settings). Until it's answered it's asked whenever there's a word to ask
+//    about, after a sync and when the card shows (a relaunch too). The answer is this device's, kept for each account
+//    that linked here. Words the learner set in Zenbu keep their state either way: the marks go at version 0, so one
+//    Zenbu has meanwhile is a conflict, and Zenbu's state stays.
 // 4. **A word that's Learning in Zenbu stays Learning.** A mark goes only for a word Zenbu doesn't have, or has as
 //    Unknown since before the moment, at the version Tomodachi last read, so a change in Zenbu meanwhile (Learning
 //    included) comes back as a conflict, which Tomodachi takes and never sends again.
@@ -25,9 +28,12 @@ import os
 // marked again only if it reaches "knows it" again (the service's rule for Tomodachi). Marks wait in a queue with their
 // mutation IDs, so one sent again after a lost answer is the same change. A sync reads Zenbu's changes from the cursor
 // (keeping only the words Tomodachi teaches), then sends what's owed, by the service's rules for clients: 410 reads
-// everything again, 400 and 413 halve the batch and drop a mark refused alone, `unknown_entity` waits for a later sync,
-// anything else stops until the next one. The state is `zenbu-known.json` beside `zenbu-account.json`, for one account:
-// another account signing in starts its own. Never logged: words, tokens or the learner's address; only a refusal's code.
+// everything again; 400 and 413 halve the batch, as a 500 twice running does, and a mark refused alone is held (kept,
+// sent again at a later sync after the others); `unknown_entity` waits for a later sync; at most 16 requests a sync;
+// anything else stops until the next one. The state is `zenbu-known.json` beside `zenbu-account.json`: the account
+// signed in's cursor, states and queue (another account signing in starts its own), and each account's link here (when
+// it first linked, and its answer to the first-link question), kept through switching accounts. Never logged: words,
+// tokens or the learner's address; only a refusal's code.
 
 @MainActor
 public final class TomoZenbuKnown: ObservableObject {
@@ -36,11 +42,16 @@ public final class TomoZenbuKnown: ObservableObject {
 
     /// The learner's answer to the first-link question.
     public enum Answer: String, Codable, Sendable {
-        /// Not asked yet: Zenbu hasn't been read through once.
+        /// Not answered yet: asked whenever there's a word to ask about, once Zenbu has been read through.
         case notAsked
         case yes, notNow
-        /// Tomo knew no word Zenbu didn't have: never asked.
-        case nothingToAsk
+    }
+
+    /// An account's link on this device, kept through switching accounts (only `forget` drops it).
+    public struct Link: Codable, Equatable, Sendable {
+        /// When it first linked here: a moment from then on is marked by itself (rules 2 and 3).
+        public var linkedAt: Date
+        public var answer: Answer = .notAsked
     }
 
     /// A word as Zenbu has it: its version (0: never had), state, and when it moved to that state.
@@ -66,23 +77,30 @@ public final class TomoZenbuKnown: ObservableObject {
     /// What's kept for the account, in `zenbu-known.json`.
     public struct Saved: Codable, Equatable, Sendable {
         public var userID: String
-        /// When this account first linked on this device: a moment from then on is marked by itself (rules 2 and 3).
-        public var linkedAt: Date
+        /// Each account that linked on this device, by user ID; the one signed in has one.
+        public var links: [String: Link]
         /// The cursor of the last answer applied; nil: read everything.
         public var cursor: String?
         /// A read from no cursor is under way, and whether one has reached the end: the first-link question waits for it.
         public var readingAll = false
         public var readAll = false
-        public var answer: Answer = .notAsked
         /// Zenbu's state of the words Tomodachi teaches, by Zenbu ID.
         public var zenbu: [String: Entry] = [:]
         /// The last moment handled for each word: a moment after it is owed.
         public var settled: [String: Date] = [:]
         public var queue: [Mark] = []
 
-        public init(userID: String, linkedAt: Date) {
+        public init(userID: String, linkedAt: Date, links: [String: Link] = [:]) {
             self.userID = userID
-            self.linkedAt = linkedAt
+            self.links = links
+            self.links[userID] = links[userID] ?? Link(linkedAt: linkedAt)
+        }
+
+        /// The account signed in's link: when it first linked here, and its answer.
+        public var linkedAt: Date { links[userID]?.linkedAt ?? .distantPast }
+        public var answer: Answer {
+            get { links[userID]?.answer ?? .notAsked }
+            set { links[userID, default: Link(linkedAt: .distantPast)].answer = newValue }
         }
     }
 
@@ -106,16 +124,19 @@ public final class TomoZenbuKnown: ObservableObject {
     /// Sends one sync request with a fresh access token, and returns the answer (TomoZenbuAccount's).
     public typealias Send = @MainActor (TomoZenbuAPI.SyncRequest) async throws -> TomoZenbuAPI.SyncAnswer
 
-    /// Changes read per request (the service's most), marks sent per request (its most), and requests per sync.
+    /// Changes read per request (the service's most), marks sent per request (its most), and requests per sync (its
+    /// most: account-clients.md). A read cut short by the cap carries on from the saved cursor at the next sync.
     nonisolated static let limit = 500
     nonisolated static let batch = 50
-    nonisolated static let maxRequests = 40
+    nonisolated static let maxRequests = 16
 
     @Published public private(set) var saved: Saved?
     /// The first-link question, with how many words it's about; nil while it isn't asked.
     @Published public private(set) var asking: Int?
     /// Tomo's words now: the store in the account's data folder by default; the tests give their own.
     public var words: () -> [Word]
+    /// The wait before sending a request again after a 500 (the tests' is none).
+    var pause: @MainActor () async -> Void = { try? await Task.sleep(nanoseconds: 2_000_000_000) }
 
     private let directory: URL
     private let now: () -> Date
@@ -130,10 +151,11 @@ public final class TomoZenbuKnown: ObservableObject {
 
     // MARK: The account
 
-    /// An account signed in, or synced: the same one keeps its state, another starts its own, linked now.
+    /// An account signed in, or synced: the same one keeps its state; another starts its own cursor, states and queue,
+    /// with its link here as it was (linked now, if it never linked here).
     public func start(user: String) {
         guard saved?.userID != user else { return }
-        saved = Saved(userID: user, linkedAt: now())
+        saved = Saved(userID: user, linkedAt: now(), links: saved?.links ?? [:])
         asking = nil
         save()
     }
@@ -147,7 +169,9 @@ public final class TomoZenbuKnown: ObservableObject {
     /// Whether a sync would send something: a mark waiting, or a moment not handled yet.
     public func owes(user: String) -> Bool {
         guard let saved, saved.userID == user else { return false }
-        return !saved.queue.isEmpty || !Self.owed(words(), in: saved).isEmpty
+        if !saved.queue.isEmpty { return true }
+        let words = words()
+        return !Self.owed(words, in: saved).isEmpty || (saved.answer == .yes && !Self.earlier(words, in: saved).isEmpty)
     }
 
     // MARK: Syncing
@@ -157,7 +181,7 @@ public final class TomoZenbuKnown: ObservableObject {
     /// queue and cursor wait for the next sync. Throws CancellationError if another account signed in meanwhile.
     public func sync(user: String, send: Send) async throws {
         start(user: user)
-        var batch = Self.batch, more = true, lookedForOwed = false, holding = false
+        var batch = Self.batch, more = true, lookedForOwed = false, holding = false, failedOnce = false
         for _ in 0..<Self.maxRequests {
             guard var s = saved, s.userID == user else { throw CancellationError() }
             let marks = holding ? [] : Array(s.queue.prefix(batch))
@@ -186,24 +210,32 @@ public final class TomoZenbuKnown: ObservableObject {
                 save()
                 more = true
                 continue
-            } catch TomoZenbuAPI.Failure.refused(let status, let code) where (status == 400 || status == 413) && !marks.isEmpty {
-                // Too much at once, or a mark Zenbu can't read: halve, and drop one refused alone.
+            } catch TomoZenbuAPI.Failure.refused(let status, let code)
+                        where (status == 400 || status == 413 || status == 500) && !marks.isEmpty {
+                // Too much at once, or a mark Zenbu can't read: halve (a 500 is sent once more first, as it may have
+                // applied). A mark refused alone is held: kept, behind the others, for a later sync (account-clients.md).
                 guard saved?.userID == user else { throw CancellationError() }
+                if status == 500, !failedOnce {
+                    failedOnce = true
+                    await pause()
+                    continue
+                }
+                failedOnce = false
                 if marks.count > 1 {
                     batch = max(1, marks.count / 2)
-                } else {
-                    Self.log.error("Zenbu refused a Known mark alone: \(code, privacy: .public)")
-                    settle(marks[0])
-                    save()
+                    continue
                 }
-                continue
+                Self.log.error("Zenbu refused a Known mark alone: \(code, privacy: .public)")
+                hold(marks[0])
+                break
             }
+            failedOnce = false
             guard saved?.userID == user else { throw CancellationError() }
             if apply(answer, sent: marks) { holding = true }
             more = answer.hasMore
             save()
         }
-        askIfReady()
+        askIfReady(user: user)
     }
 
     /// Applies an answer: each mark's result, then Zenbu's changes (a word with a mark still waiting keeps this
@@ -235,7 +267,9 @@ public final class TomoZenbuKnown: ObservableObject {
         }
         for mark in done {
             s.queue.removeAll { $0.id == mark.id }
-            if let at = mark.knowsAt { s.settled[mark.zenbuID] = max(s.settled[mark.zenbuID] ?? at, at) }
+            // A word with no moment kept settles at the earliest one, so the first-link yes never sends it again.
+            let at = mark.knowsAt ?? .distantPast
+            s.settled[mark.zenbuID] = max(s.settled[mark.zenbuID] ?? at, at)
         }
         let waiting = Set(s.queue.map(\.zenbuID)), taught = Self.vocabulary
         for change in answer.changes {
@@ -253,20 +287,27 @@ public final class TomoZenbuKnown: ObservableObject {
         return !sent.isEmpty && (later || done.isEmpty)
     }
 
-    private func settle(_ mark: Mark) {
-        saved?.queue.removeAll { $0.id == mark.id }
-        if let at = mark.knowsAt { saved?.settled[mark.zenbuID] = max(saved?.settled[mark.zenbuID] ?? at, at) }
+    /// A mark refused alone: kept, with its mutation ID, behind the others, so they go first at the next sync.
+    private func hold(_ mark: Mark) {
+        guard var s = saved, let i = s.queue.firstIndex(where: { $0.id == mark.id }) else { return }
+        s.queue.append(s.queue.remove(at: i))
+        saved = s
+        save()
     }
 
     /// Queues a mark for each moment owed, and settles the ones Zenbu needs none for (Known, Learning, or cleared since).
+    /// After the first-link yes, the words like the ones it was about that arrived since (iCloud bringing another
+    /// device's) are marked too, at version 0.
     private func enqueueOwed() {
         guard var s = saved else { return }
-        for (word, decision) in Self.owed(words(), in: s) {
+        let words = words()
+        for (word, decision) in Self.owed(words, in: s) {
             switch decision {
             case .mark(let base): s.queue.append(Self.mark(word, base: base))
             case .settle: s.settled[word.zenbuID] = word.knowsAt
             }
         }
+        if s.answer == .yes { s.queue += Self.earlier(words, in: s).map { Self.mark($0, base: 0) } }
         saved = s
         save()
     }
@@ -281,12 +322,13 @@ public final class TomoZenbuKnown: ObservableObject {
 
     /// A moment `at`, against what Zenbu has: a word it doesn't have is marked (at version 0); one Known or Learning is
     /// left as it is (rule 4); one Unknown is marked only if it went back to Unknown before the moment, at its version.
+    /// An Unknown with no time (`stateChangedAt` null: before the service kept it) went back before any moment.
     public nonisolated static func decide(_ at: Date, _ entry: Entry?) -> Decision {
         guard let entry, entry.version > 0 else { return .mark(base: 0) }
         switch entry.state {
         case .known, .learning: return .settle
         case .unknown:
-            guard let changed = entry.changedAt, changed < at else { return .settle }
+            guard entry.changedAt ?? .distantPast < at else { return .settle }
             return .mark(base: entry.version)
         }
     }
@@ -303,11 +345,12 @@ public final class TomoZenbuKnown: ObservableObject {
     }
 
     /// The words the first-link question is about (rule 3): at "knows it" now, reached before linking (or before
-    /// Tomodachi kept the moment), that Zenbu has never had, with no mark waiting.
+    /// Tomodachi kept the moment), that Zenbu has never had, with no mark waiting and the moment not handled yet.
     public nonisolated static func earlier(_ words: [Word], in s: Saved) -> [Word] {
         let waiting = Set(s.queue.map(\.zenbuID))
         return words.filter { word in
-            word.stage >= TomoSRS.knows && (word.knowsAt.map { $0 < s.linkedAt } ?? true)
+            let at = word.knowsAt ?? .distantPast
+            return word.stage >= TomoSRS.knows && at < s.linkedAt && s.settled[word.zenbuID].map({ $0 < at }) ?? true
                 && (s.zenbu[word.zenbuID]?.version ?? 0) == 0 && !waiting.contains(word.zenbuID)
         }
     }
@@ -319,17 +362,13 @@ public final class TomoZenbuKnown: ObservableObject {
 
     // MARK: The first-link question (rule 3)
 
-    /// Once Zenbu has been read through, the question is asked if Tomo knew words Zenbu doesn't have; with none, it
-    /// never is.
-    private func askIfReady() {
-        guard let s = saved, s.answer == .notAsked, s.readAll else { return }
+    /// Until the learner answers, once Zenbu has been read through for `user`, the question is asked while Tomo knew
+    /// words Zenbu doesn't have; with none yet, it waits (iCloud may bring them), and nothing is kept. After a sync, and
+    /// when the card shows (`TomoZenbuAccount.settingsAppeared`), so a relaunch asks again.
+    func askIfReady(user: String) {
+        guard let s = saved, s.userID == user, s.answer == .notAsked, s.readAll else { return }
         let count = Self.earlier(words(), in: s).count
-        if count > 0 {
-            asking = count
-        } else {
-            saved?.answer = .nothingToAsk
-            save()
-        }
+        asking = count > 0 ? count : nil
     }
 
     /// Yes: a mark for each of those words, at version 0, so a word the learner set in Zenbu meanwhile keeps its state.
@@ -356,16 +395,13 @@ public final class TomoZenbuKnown: ObservableObject {
         user != nil && saved?.userID == user && saved?.answer == .notNow
     }
 
-    /// The learner asked for the question again: it shows if there's still a word to ask about.
+    /// The learner asked for the question again: it's unanswered again, and shows if there's still a word to ask about
+    /// (or once there is).
     public func askAgain() {
         guard let s = saved, s.answer == .notNow else { return }
-        let count = Self.earlier(words(), in: s).count
-        if count > 0 {
-            asking = count
-        } else {
-            saved?.answer = .nothingToAsk
-            save()
-        }
+        saved?.answer = .notAsked
+        save()
+        askIfReady(user: s.userID)
     }
 
     #if DEBUG
@@ -374,7 +410,7 @@ public final class TomoZenbuKnown: ObservableObject {
         start(user: user)
         saved?.readAll = true
         saved?.answer = .notAsked
-        askIfReady()
+        askIfReady(user: user)
     }
     #endif
 
@@ -400,7 +436,8 @@ public final class TomoZenbuKnown: ObservableObject {
     }
 
     /// The pack's words Tomo has met, one per Zenbu ID: rounds that share one (a word taught twice) count as one, at
-    /// the higher stage and the later moment.
+    /// the higher stage, and since the earliest moment among the rounds at "knows it" now: the word has known it since
+    /// then, so a second round reaching it later is no new moment.
     nonisolated static func words(pack: TargetPack, items: [String: TomoStore.ItemRow]) -> [Word] {
         var byID: [String: Word] = [:]
         for round in pack.levels.flatMap({ $0.rounds ?? [] }) {
@@ -408,7 +445,7 @@ public final class TomoZenbuKnown: ObservableObject {
             var word = byID[id] ?? Word(zenbuID: id, headword: headword, reading: round.zenbuReading ?? "", stage: 0,
                                         knowsAt: nil)
             word.stage = max(word.stage, item.stage)
-            word.knowsAt = [word.knowsAt, item.knowsAt].compactMap { $0 }.max()
+            if item.stage >= TomoSRS.knows { word.knowsAt = [word.knowsAt, item.knowsAt].compactMap { $0 }.min() }
             byID[id] = word
         }
         return byID.values.sorted { $0.zenbuID < $1.zenbuID }

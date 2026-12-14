@@ -63,15 +63,20 @@ Zenbu's card (`zenbuHeadword`, `zenbuReading`, [languages.md](languages.md)), wi
 the words Tomodachi teaches), then sends the marks owed (50 at a time). The owner's rules
 ([#295](https://github.com/serpcompany/tomodachi-app/issues/295#issuecomment-7699057044)):
 
-1. **A word already Known in Zenbu is still introduced**, and one clean right answer (no wrong try,
-   no hint) takes it to "knows it", so its level can still reach its 90% (`TomoProgress.knownInZenbu`).
+1. **A word already Known in Zenbu is still introduced**, and its first Win (a right answer that
+   counts, as Tomodachi already counts one: after a wrong try or the hint too) takes it to "knows
+   it", so its level can still reach its 90% (`TomoProgress.knownInZenbu`).
 2. **A word learned on a device that isn't linked still gets marked.** The moment it reached "knows
    it" syncs through iCloud ([store-and-sync.md](store-and-sync.md)), and a linked device marks
    every moment since it linked, wherever it happened.
 3. **On first link, the learner is asked**, once Zenbu has been read through, about the words Tomo
    knew before linking that Zenbu doesn't have: Tomo says しってる！ ("I know these!") and the card
-   asks "Tomo knows {n} words already", with Mark as Known and Not now. Only a yes marks them. After
-   Not now it comes back only from the account's rows; with no word to ask about, it's never asked.
+   asks "Tomo knows {n} words already", with Mark as Known and Not now. Only a yes marks them, and
+   words like them that iCloud brings later. After Not now it comes back only from the account's
+   rows. With no word to ask about yet, nothing is kept, so words that arrive later are asked about;
+   an unanswered question is asked again when the card shows after a relaunch. The answer is per
+   device (each device asks for the words it knew before it linked) and per account: each account
+   keeps its own link and answer on the device, through switching accounts.
 4. **A word that's Learning in Zenbu stays Learning.** A mark goes only for a word Zenbu doesn't
    have, or has as Unknown since before the moment, at the version last read, so a word the learner
    set in Zenbu meanwhile (on the first-link yes too) comes back as a conflict, and Zenbu's state
@@ -80,9 +85,15 @@ the words Tomodachi teaches), then sends the marks owed (50 at a time). The owne
 One mark per moment: once Zenbu answers it (applied, a conflict or a refusal) it's settled, and the
 word is marked again only when it reaches "knows it" again (after the learner un-marked it in Zenbu
 and it slipped, say). Marks wait in a queue with their mutation IDs, so one sent again after a lost
-answer is the same change. A 410 reads everything again, a 400 or 413 halves the batch and lets go
-of a mark refused alone, and `unknown_entity` waits for the next sync. It's kept in
-`zenbu-known.json`, for one account; words are never logged, only a refusal's code.
+answer is the same change. A 410 reads everything again; a 400 or 413 halves the batch, and so does
+a 500 twice running (it's sent once more first, as it may have applied); a mark refused alone is
+held, kept behind the others for the next sync, never dropped; `unknown_entity` waits for the next
+sync; a sync makes 16 requests at most (the monorepo's `docs/agents/account-clients.md`).
+A word Unknown in Zenbu with no time (`stateChangedAt` null) counts as Unknown since always, and
+rounds that share a Zenbu ID know it since the earliest of them now at "knows it". Each request goes
+with the session the sync started with: a sync that outlives its account (a 401's retry too) stops.
+It's kept in `zenbu-known.json`: the account synced, with each account's link and answer; words are
+never logged, only a refusal's code.
 
 ## Invariants
 

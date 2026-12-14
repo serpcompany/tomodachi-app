@@ -3,10 +3,12 @@
 Newest first. Add an entry when a direction is chosen. Keep the reason, so later sessions don't reopen it by accident. The first days' decisions are in [decisions-2026-10-03.md](decisions-2026-10-03.md), [decisions-2026-10-05.md](decisions-2026-10-05.md), [decisions-2026-10-06.md](decisions-2026-10-06.md), [decisions-2026-10-07.md](decisions-2026-10-07.md) and [decisions-2026-10-08.md](decisions-2026-10-08.md), and the ones about what Tomo teaches (the content source, word lists, levels and rounds) in [decisions-content.md](decisions-content.md).
 
 ### 2026-12-14: Words Tomo knows show as Known in Zenbu, by the owner's four rules
-Known in Zenbu: still introduced, one clean right answer knows it. Learned on an unlinked device: still
-marked. On first link: asked once, with Not now. Learning in Zenbu: stays Learning, replacing the
+Known in Zenbu: still introduced, its first Win (what Tomodachi already counts as a right answer, with
+no condition of its own) knows it. Learned on an unlinked device: still marked. On first link: asked
+once, with Not now, per device and per account. Learning in Zenbu: stays Learning, replacing the
 research's advice ([#295](https://github.com/serpcompany/tomodachi-app/issues/295#issuecomment-7699057044)).
 **Why:** levels still fill, nothing is marked by surprise, and what the learner set in Zenbu stays.
+Each device asks because each knows only the words it learned before it linked.
 
 ### 2026-12-14: No widget or the Lock Screen card says "tomorrow"
 Resting, they give the time alone before the same wall-clock time the next day as the app wrote the line ("Back at
