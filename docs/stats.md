@@ -115,14 +115,17 @@ stands beside it at its age's form, bigger through each age.
   week's picture word (the one answered most), Tomo reacting to the week, a stamp with its level and a
   postmark; the back has Tomo's message in its own words (that word and two more, やったー for a level-up,
   またね) and what you did: new words, wins, practice, misses, words that got stronger, the week's longest
-  run of days in a row, the level, days together. Nothing that's zero is listed.
+  run of days in a row, the level, days together. Nothing that's zero is listed. The facts share one size:
+  if one doesn't fit its column, they all shrink together as far as it needs (#248).
   It turns over with a tap and shares as a picture of both sides (#29), with the same recap as text.
 - **A quiet week** still gets a postcard, kept light: Tomo sleeps on the front ("Zz… またね！"), and the
   back has its level and days together.
 - **A brand-new Tomo** gets a first postcard before its first Monday: Tomo says hello and when the first
   one comes.
 - On the Monday it comes, the Tomo screen says so. No notification and no badge.
-- Tomo's words come from the target pack (`postcard`, `lines.hello`), the rest from `ui.<id>.json`.
+- Tomo's words come from the target pack (`postcard`, `lines.hello`), the rest from `ui.<id>.json`. Its sign-off
+  is one piece that never wraps inside (a no-break space, `See\u00a0ya!`), and the sleepy line ends with it, so a
+  quiet week's front breaks only after "Zz…" (`TomoPostcardCheck`).
 
 ## Checking it
 
@@ -137,5 +140,7 @@ groan exactly when they're due), the Today line and the postcards against its ow
 in English and Japanese: late in the day, just after midnight, on the nights the clocks go back and forward,
 after a flight to another time zone, and for a Tomo met at 1 am; and that the pillar dates the hatch and levels
 reached at 1:30 am as their diary pages. `TomoVisitCheck.swift` checks the visit log on the game. The growth simulations
-check each pillar's birthdays up to 3さい, and the diary's birthday lines (`TomoGrowthCheck.swift`). Snapshots: `TOMO_OPEN_WINDOW=together` with a `seed-progress.py --history`
+check each pillar's birthdays up to 3さい, and the diary's birthday lines (`TomoGrowthCheck.swift`).
+`TomoPostcardCheck.swift` lays out a big week's postcard in every interface, on an iPhone and the Mac, and measures
+each fact at the size they share against its column. Snapshots: `TOMO_OPEN_WINDOW=together` with a `seed-progress.py --history`
 folder ([debug-flags.md](debug-flags.md)).

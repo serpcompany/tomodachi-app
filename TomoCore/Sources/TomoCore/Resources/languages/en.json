@@ -74,18 +74,18 @@
       }
     },
     "bye": {
-      "say": "See ya!",
+      "say": "See\u00a0ya!",
       "romanization": null,
       "translation": {
-        "en": "See ya!",
+        "en": "See\u00a0ya!",
         "ja": "またね！"
       }
     },
     "asleep": {
-      "say": "Zz… See ya!",
+      "say": "Zz… See\u00a0ya!",
       "romanization": null,
       "translation": {
-        "en": "Zz… See ya!",
+        "en": "Zz… See\u00a0ya!",
         "ja": "Zz… またね！"
       }
     }
