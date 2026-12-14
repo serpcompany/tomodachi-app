@@ -125,8 +125,9 @@ public final class TomoBlob: ObservableObject {
     private var flash: (face: Face, until: Double)?
     private var moves: [Move] = []
     private var bits: [Bit] = []
-    /// Where the particles' random draws come from: the system's in the app; the checks seed it, so a check sees the
-    /// same burst every run (`particleSelfTest`, #203).
+    /// Where its random draws come from (particles, and its idle life: the breath's phase, blinks, glances, fidgets and
+    /// a poke's sway): the system's in the app; the checks seed it, so a check sees the same Tomo every run and a failure
+    /// repeats (`particleSelfTest`, #203; `phoneSelfTest`, #287).
     var dice = TomoDice()
     private var pose = Pose()              // this frame's moves, summed in step()
 
@@ -248,7 +249,7 @@ public final class TomoBlob: ObservableObject {
         add(.squish, 0.35)
         flash = (.squeeze, now + 0.5)
         if !reduceMotion {
-            swayVel += (Bool.random() ? 1 : -1) * 16
+            swayVel += (Bool.random(using: &dice) ? 1 : -1) * 16
             jiggleVel += 5 * material.springs.kick
         }
         pokes = pokes.filter { now - $0 < 2.5 } + [now]
@@ -346,16 +347,16 @@ public final class TomoBlob: ObservableObject {
     /// a glance, a peep, a stretch, a curious tilt, a shuffle, a little lean, or a hop.
     public func fidget() {
         let now = clock()
-        switch Int.random(in: 0..<7) {
+        switch Int.random(in: 0..<7, using: &dice) {
         case 0:
-            let side: CGFloat = Bool.random() ? 1 : -1
-            glance = (CGPoint(x: side * .random(in: 0.6...1), y: .random(in: -0.3...0.5)), now + .random(in: 0.7...1.3))
+            let side: CGFloat = Bool.random(using: &dice) ? 1 : -1
+            glance = (CGPoint(x: side * .random(in: 0.6...1, using: &dice), y: .random(in: -0.3...0.5, using: &dice)), now + .random(in: 0.7...1.3, using: &dice))
         case 1: add(.peep, 0.35)
         case 2: add(.stretch, 0.9)
-        case 3: add(.tiltHold(Bool.random() ? 0.15 : -0.15), 1.4)
+        case 3: add(.tiltHold(Bool.random(using: &dice) ? 0.15 : -0.15), 1.4)
         case 4: add(.shuffle, 0.8)
         case 5:
-            add(.lean(Bool.random() ? 1 : -1), 1.0)
+            add(.lean(Bool.random(using: &dice) ? 1 : -1), 1.0)
             flash = (.sleep, now + 0.7)
         default: add(.hop(0.12), 0.35); add(.wiggle(2), 0.35)
         }
@@ -407,14 +408,14 @@ public final class TomoBlob: ObservableObject {
         if let motion { reduceMotion = motion.reduce }
         if !started {
             started = true
-            born = now - .random(in: 0...4)
+            born = now - .random(in: 0...4, using: &dice)
             lastTime = now; lastStir = now
-            nextBlink = now + 1.5; nextFidget = now + .random(in: 2...4)
+            nextBlink = now + 1.5; nextFidget = now + .random(in: 2...4, using: &dice)
             if fixedLook == nil { look = TomoLook.current }
             feelingShown = TomoFeeling.Amounts(feeling)     // a Tomo that appears feeling something already shows it
             feelingWas = feeling
             shell = inEgg                                   // and one that appears in its egg is in it
-            nextPeek = now + .random(in: 1.5...3)
+            nextPeek = now + .random(in: 1.5...3, using: &dice)
         }
         // Real elapsed time: if macOS pauses the frame timer (screen asleep, window hidden),
         // particles and timers still catch up instead of freezing. Smoothing is stable for any step.
@@ -430,9 +431,9 @@ public final class TomoBlob: ObservableObject {
         if inEgg != shell, cue == nil {                     // into its egg, or out: once any script playing is over
             play(inEgg ? Self.intoEggCue : Self.hatchCue)
             shell = inEgg
-            if shell { nextPeek = now + (cue?.length ?? 0) + .random(in: 1.2...2.5) } else { onHatch?() }
+            if shell { nextPeek = now + (cue?.length ?? 0) + .random(in: 1.2...2.5, using: &dice) } else { onHatch?() }
         }
-        if shell, cue == nil, now > nextPeek { peekAt = now; nextPeek = now + .random(in: 4...6.5) }
+        if shell, cue == nil, now > nextPeek { peekAt = now; nextPeek = now + .random(in: 4...6.5, using: &dice) }
         stepFeeling(now, dt: dt)
 
         moves.removeAll { now > $0.start + $0.duration }
@@ -448,8 +449,8 @@ public final class TomoBlob: ObservableObject {
         }
         if isMini {
             if now > nextWander {
-                wander = CGPoint(x: .random(in: -0.9...0.9), y: .random(in: -0.5...0.5))
-                nextWander = now + .random(in: 0.6...2.0)
+                wander = CGPoint(x: .random(in: -0.9...0.9, using: &dice), y: .random(in: -0.5...0.5, using: &dice))
+                nextWander = now + .random(in: 0.6...2.0, using: &dice)
             }
             target = wander
         }
@@ -461,8 +462,8 @@ public final class TomoBlob: ObservableObject {
         }
         if drowsy { target = CGPoint(x: target.x * 0.3, y: -0.3) }
         if now > nextSaccade {
-            saccade = CGPoint(x: .random(in: -0.12...0.12), y: .random(in: -0.08...0.08))
-            nextSaccade = now + .random(in: 0.8...2.4)
+            saccade = CGPoint(x: .random(in: -0.12...0.12, using: &dice), y: .random(in: -0.08...0.08, using: &dice))
+            nextSaccade = now + .random(in: 0.8...2.4, using: &dice)
         }
         target.x += saccade.x
         target.y += saccade.y
@@ -524,9 +525,9 @@ public final class TomoBlob: ObservableObject {
         if now > nextBlink {
             if state != .sleeping && state != .dizzy {
                 blinkAt = now
-                if Double.random(in: 0...1) < 0.22 { secondBlinkAt = now + 0.26 }
+                if Double.random(in: 0...1, using: &dice) < 0.22 { secondBlinkAt = now + 0.26 }
             }
-            nextBlink = now + .random(in: 2.2...5.4) * look.blinkPace
+            nextBlink = now + .random(in: 2.2...5.4, using: &dice) * look.blinkPace
         }
         if let b = secondBlinkAt, now > b { blinkAt = now; secondBlinkAt = nil }
 
@@ -534,10 +535,10 @@ public final class TomoBlob: ObservableObject {
         let calm = cue == nil && danceShown.amount == 0 && (state == .idle || state == .question || state == .thinking)
         if calm, !drowsy, flash == nil, moves.isEmpty, glance == nil, now > nextFidget {
             switch feeling {                                // a feeling has its own, slower fidget; asleep or in its egg, none
-            case _ where shell, .mossy?: nextFidget = now + .random(in: 3...5)
-            case .droopy?: add(.sigh, 1.8); nextFidget = now + .random(in: 5...7)
-            case .sickly?: add(.shiver(0.022), 0.8); nextFidget = now + .random(in: 3.5...5.5)
-            case nil: fidget(); nextFidget = now + .random(in: 2.5...6)
+            case _ where shell, .mossy?: nextFidget = now + .random(in: 3...5, using: &dice)
+            case .droopy?: add(.sigh, 1.8); nextFidget = now + .random(in: 5...7, using: &dice)
+            case .sickly?: add(.shiver(0.022), 0.8); nextFidget = now + .random(in: 3.5...5.5, using: &dice)
+            case nil: fidget(); nextFidget = now + .random(in: 2.5...6, using: &dice)
             }
         } else if !calm {
             nextFidget = max(nextFidget, now + 2)
@@ -3807,6 +3808,7 @@ extension TomoBlob {
                 t = 100
                 let b = TomoBlob(look: look, material: .own)
                 b.clock = { t }
+                b.dice = TomoDice(seed: 196)
                 b.particleOverhang = overhang
                 b.ceiling = ceiling
                 b.feeling = feeling
@@ -3833,6 +3835,7 @@ extension TomoBlob {
                     t = 100
                     let b = TomoBlob(look: look, material: .own)
                     b.clock = { t }
+                    b.dice = TomoDice(seed: 196)
                     b.particleOverhang = overhang
                     b.ceiling = ceiling
                     b.feeling = feeling
@@ -3917,6 +3920,7 @@ extension TomoBlob {
                         var t = 100.0
                         let b = TomoBlob(look: look, material: .own)
                         b.clock = { t }
+                        b.dice = TomoDice(seed: 196)
                         b.reduceMotion = reduce
                         host.stand(b)
                         b.setGrowth(CGFloat(age - 1))
