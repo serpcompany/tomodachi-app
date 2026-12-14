@@ -125,12 +125,14 @@ Zenbu takes only from a sign-in in the last 10 minutes.
   signed in and the account's sync state. Tomo's store and its iCloud sync never see it.
 - **The file and the Keychain agree at launch.** A token with no account is signed out, as below (the
   iPhone keeps the Keychain through a reinstall); an account with no token was signed out by Zenbu.
-- **Signing out never waits on the service, and always reaches it.** The device forgets the session
-  first. Its token moves to a Keychain item of its own (`zenbu-session-signing-out`, beside the
-  session's) until Zenbu answers the sign-out with a 2xx, or refuses it with a status below 500
+- **Signing out never waits on the service, and always reaches it,** except while a deletion is
+  unsettled: then it asks Zenbu first and stays signed in without an answer. The device forgets the
+  session first. Its token moves to a Keychain item of its own (`zenbu-session-signing-out`, beside
+  the session's) until Zenbu answers the sign-out with a 2xx, or refuses it with a status below 500
   other than 429 (it would refuse it again), sent again at each launch and Settings visit, so going
-  offline never leaves the session live at Zenbu for its 60 days. A 401 from `/v1/auth/token` means Zenbu ended the session: signed out here, with the
-  card asking to sign in again. Nothing of Tomo's is lost either way.
+  offline never leaves the session live at Zenbu for its 60 days. A 401 from `/v1/auth/token` means
+  Zenbu ended the session: signed out here, with the card asking to sign in again. Nothing of Tomo's
+  is lost either way.
 - **Sync is asked, never timed.** One call to `/v1/sync` after signing in, on Sync now, and when
   Settings shows if the last answer is over 15 minutes old. An answer counts only for the account
   that asked, and a different account signing in starts its own sync state.
