@@ -427,6 +427,12 @@ public struct TomoOnboardingView: View {
         }
     }
 
+    /// A button's height when the text is `scale` times the default (its title's line grows, its margins don't): the
+    /// primary one's, or the quiet one's under it. The first run's UI journey measures the buttons against it.
+    public static func buttonHeight(quiet: Bool, scale: CGFloat) -> CGFloat {
+        quiet ? SecondaryButton.height(scale) : PrimaryButton.height(scale)
+    }
+
     private var buttonKeys: (primary: String, quiet: String?) {
         Self.buttonKeys(step, hatched: model.hatched, more: model.steps.count > 1)
     }

@@ -226,6 +226,8 @@ final class TomodachiUITests: XCTestCase {
                         (ui("onboarding.lock.title"), "onboarding.lock.no"),
                         (ui("onboarding.ready.title"), "onboarding.ready.go")]),
         ]
+        let quietButtons: Set = ["onboarding.notify.later", "onboarding.widget.later", "onboarding.lock.no"]
+        let cap = TomoOnboardingView.textGrowth.upperBound
         for walk in walks {
             launchFirstRun(at: walk.start, showing: walk.steps[0].heading ?? "", arguments: largestText)
             let window = app.windows.firstMatch.frame
@@ -241,8 +243,14 @@ final class TomodachiUITests: XCTestCase {
                 XCTAssertTrue(button.waitForExistence(timeout: 20), "\(at), its button shows")
                 XCTAssertTrue(window.contains(button.frame),
                               "\(at), its button is whole on the screen: \(button.frame) in \(window)")
-                // Its title's line grew with the text: taller than either button at the default size (46 and 40 pt).
-                XCTAssertGreaterThan(button.frame.height, 50, "\(at), its button grew with the text")
+                // Its title's line grew with the text as far as the first run's text grows (the size of AX1) and no
+                // further: as tall as that button is at the cap, never its default height, nor taller past the cap.
+                let quiet = quietButtons.contains(step.button)
+                let capped = TomoOnboardingView.buttonHeight(quiet: quiet, scale: cap)
+                let plain = TomoOnboardingView.buttonHeight(quiet: quiet, scale: 1)
+                XCTAssertEqual(button.frame.height, capped, accuracy: 1,
+                               "\(at), its button grew with the text to the first run's cap: " + String(format:
+                               "%.1f pt (%.0f at the default size)", capped, plain))
                 let wide = try wider()
                 XCTAssertNil(wide, "\(at), nothing is wider than the phone (0…\(Int(window.maxX))): \(wide ?? "")")
                 if step.heading == nil { break }
