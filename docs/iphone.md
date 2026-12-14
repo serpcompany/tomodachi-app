@@ -32,7 +32,10 @@ when it's back), and the Lock Screen's inline widget draws exactly `TomoGlance.i
 alone, never Tomo's call before it
 ([#247](https://github.com/serpcompany/tomodachi-app/issues/247)), and resting, its own short
 line, "Back 10:58 PM" later today and "Back tomorrow" with no time (the date is beside it), else
-"Tomo is resting" ([#301](https://github.com/serpcompany/tomodachi-app/issues/301)). Every line
+"Tomo is resting" ([#301](https://github.com/serpcompany/tomodachi-app/issues/301)). The widget's timeline
+(`TomoGlance.timeline`) turns "Back tomorrow" into the time at midnight, once the date beside it is
+that day (`pastMidnight`: the app writes that line too, so the widget never formats a time), and has
+Tomo want to play when its words come due (`cameDue`). Every line
 it can say is 160 pt or less at the Lock Screen's font, under the 188 pt an SE leaves beside the
 date (`TomoGlance.selfTest` measures them; `check-swift-text.mjs` holds the widget to it). The same
 glance drives Tomo's Lock Screen card, a Live Activity (`TomoLiveVisit` in the app,

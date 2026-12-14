@@ -1612,16 +1612,19 @@ public func tomoClockLocale(_ language: String, hourCycle: Locale.HourCycle = Lo
     return Locale(components: c)
 }
 
-/// A time on Tomo's clock, short and for the middle of a sentence: "8:37 AM", or "tomorrow, 4:00 AM".
+/// A time on Tomo's clock, short and for the middle of a sentence: "8:37 AM", or "tomorrow, 4:00 AM" (the time alone
+/// with `withDay` false, for a line read only on that day).
 @MainActor public func tomoTime(_ date: Date, _ lang: TomoLanguages) -> String { tomoTime(date, lang.learner) }
 
 @MainActor public func tomoTime(_ date: Date, _ ui: LearnerPack,
-                                hourCycle: Locale.HourCycle = Locale.current.hourCycle) -> String {
+                                hourCycle: Locale.HourCycle = Locale.current.hourCycle, withDay: Bool = true) -> String {
     let f = DateFormatter()
     f.locale = tomoClockLocale(ui.id, hourCycle: hourCycle)
     f.timeStyle = .short
     f.formattingContext = .middleOfSentence
-    if !Calendar.current.isDateInToday(wallClock(date)) { f.dateStyle = .short; f.doesRelativeDateFormatting = true }
+    if withDay && !Calendar.current.isDateInToday(wallClock(date)) {
+        f.dateStyle = .short; f.doesRelativeDateFormatting = true
+    }
     return f.string(from: wallClock(date))
 }
 

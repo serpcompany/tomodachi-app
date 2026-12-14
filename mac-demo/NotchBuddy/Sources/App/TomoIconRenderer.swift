@@ -676,17 +676,17 @@ enum TomoIconRenderer {
                 write(widgetSheet(glance), to: out.appendingPathComponent("widgets-\(ui.id)-\(target.id).png"), scale: 3)
             }
             // Resting (#301): the rectangular widget's line beside the inline widget's own short one, back later today
-            // on a 24- and a 12-hour clock, tomorrow, and in 3 days.
+            // on a 24- and a 12-hour clock, tomorrow (then the same rest from midnight on), and in 3 days.
             guard let target = lang.targets.first(where: { TomoLanguages.allows(learner: ui.id, target: $0.id) }) else { continue }
             let base = TomoGlance.newTomo(ui, age: target.age, lines: target.lines)
             let rests = [(Locale.HourCycle.zeroToTwentyThree, 22, 0), (.oneToTwelve, 12, 0), (.zeroToTwentyThree, 4, 1),
-                         (.zeroToTwentyThree, 22, 3)].map { hourCycle, hour, days in
+                         (.zeroToTwentyThree, 22, 3)].flatMap { hourCycle, hour, days in
                 let day = Calendar.current.date(byAdding: .day, value: days, to: Date()) ?? Date()
                 let wall = Calendar.current.date(bySettingHour: hour, minute: 58, second: 0, of: day) ?? day
                 var g = base
                 g.set(counts: false, until: wall.addingTimeInterval(TomoClock.now.timeIntervalSince(Date())), ui,
                       hourCycle: hourCycle)
-                return g
+                return days == 1 ? [g, g.pastMidnight] : [g]
             }
             write(restingSheet(rests), to: out.appendingPathComponent("resting-\(ui.id).png"), scale: 3)
         }
