@@ -89,7 +89,7 @@ public final class TomoBlob: ObservableObject {
     /// stand under it, with its topper, its idle stretch and a hop, is drawn smaller (`fit`), standing where it stands
     /// and moving as it does (#196).
     public var ceiling: CGFloat?
-    private var standing: (seed: String, age: Int, top: CGFloat)?
+    private var standing: [Int: (seed: String, top: CGFloat)] = [:]   // `standingTop` for each age, kept for the look
 
     /// Whose Tomo this is. Nil: the learner's own (`TomoLook.current`), changing with a pop when it does.
     public let fixedLook: TomoLook?
@@ -579,10 +579,10 @@ public final class TomoBlob: ObservableObject {
         var dy = p.dy
         if drowsy { rot += sin(t * 0.8) * 0.05; dy += max(0, sin(t * 0.8)) * 0.03 }
         let cx = size.width / 2 + (p.dx + look2.x * 0.04) * R
-        let middle = size.height / 2 + particleOverhang / 2 + R * 0.1     // where it stands, at rest
+        let middle = middle(size, R: R)                     // where it stands, at rest
         let cy = middle + dy * R
         let moss = mossShown(p)                             // as drawn, so the size eases as a brush-off sweeps it away
-        let g = form.scale * fit(form: own, R: R, ground: middle + own.bottom * R, moss: moss)
+        let g = form.scale * fitShown(shown, R: R, middle: middle, moss: moss)
         let feel = feelingShown, breath = breath(at: t)
         rot += feel.curl * 0.1                              // mossy: curled up asleep, tipped a little
 
@@ -698,7 +698,7 @@ public final class TomoBlob: ObservableObject {
     /// ceiling, the ceiling. On the card that keeps it under the header, and on the iPhone on its canvas.
     func eggRoom(size: CGSize) -> (floor: CGPoint, top: CGFloat) {
         let R = size.width * 0.27
-        let floor = CGPoint(x: size.width / 2, y: size.height / 2 + particleOverhang / 2 + R * 0.1 + look.form(age).bottom * R)
+        let floor = CGPoint(x: size.width / 2, y: middle(size, R: R) + look.form(age).bottom * R)
         return (floor, max(particleOverhang, ceiling ?? 0))
     }
 
@@ -918,8 +918,8 @@ public final class TomoBlob: ObservableObject {
     /// a host leaves for it, in the canvas's coordinates. It reaches past the canvas's right edge.
     public func badgeFrame(size: CGSize) -> CGRect {
         let form = look.form(age), R = size.width * 0.27
-        let center = CGPoint(x: size.width / 2, y: size.height / 2 + particleOverhang / 2 + R * 0.1)
-        let r = R * form.scale * fit(form: form, R: R, ground: center.y + form.bottom * R, moss: mossShown(pose))
+        let center = CGPoint(x: size.width / 2, y: middle(size, R: R))
+        let r = R * form.scale * ageFit(age, R: R, middle: center.y, moss: mossShown(pose))
         let a = badgeAnchor(center: center, r: r), u = badgeUnit(r)
         return CGRect(x: a.x - u * 0.15, y: a.y - u * 0.8, width: u * 1.9, height: u * 1.45)
     }
@@ -1199,26 +1199,46 @@ public final class TomoBlob: ObservableObject {
     /// How much smaller than its age's size Tomo is drawn to stand under `ceiling` (1: its own size), for where its
     /// ground is at rest (canvas points): its body and topper (and mossy's sprout), stretched and hopping as it does when
     /// idle, reach no higher than the ceiling. Never under half its size.
-    func fit(form: TomoForm, R: CGFloat, ground: CGFloat, moss: CGFloat) -> CGFloat {
+    func fit(form: TomoForm, age: Int, R: CGFloat, ground: CGFloat, moss: CGFloat) -> CGFloat {
         guard let ceiling else { return 1 }
-        let top = max(standingTop(form), form.top + Self.sproutReach(moss: moss))
+        let top = max(standingTop(form, age: age), form.top + Self.sproutReach(moss: moss))
         let tall = (top + form.bottom) * R * form.scale * Self.idleStretch
         let room = ground - ceiling - Self.idleLift * R
         return tall > room ? max(0.5, room / tall) : 1
     }
 
+    /// Where Tomo's middle stands at rest in a canvas of `size` (y, canvas points), below the room it keeps above it for
+    /// particles (`particleOverhang`).
+    func middle(_ size: CGSize, R: CGFloat) -> CGFloat { size.height / 2 + particleOverhang / 2 + R * 0.1 }
+
+    /// `fit` for the form of `age` standing where Tomo stands at rest (`middle`, canvas points).
+    func ageFit(_ age: Int, R: CGFloat, middle: CGFloat, moss: CGFloat) -> CGFloat {
+        let form = look.form(age)
+        return fit(form: form, age: age, R: R, ground: middle + form.bottom * R, moss: moss)
+    }
+
+    /// The fit Tomo is drawn at (`fit`): its age's, and through a birthday's morph moving from the old form's to the new
+    /// one's as the outline does (`MorphFrame.toNew`), so a tall Tomo never jumps in size in a frame as a birthday starts
+    /// (`ceilingSelfTest`). Both forms of Reduce Motion's crossfade are drawn at it.
+    func fitShown(_ shown: MorphFrame?, R: CGFloat, middle: CGFloat, moss: CGFloat) -> CGFloat {
+        let now = ageFit(age, R: R, middle: middle, moss: moss)
+        guard let shown, shown.fromAge != age else { return now }
+        let was = ageFit(shown.fromAge, R: R, middle: middle, moss: moss)
+        return was + (now - was) * shown.toNew
+    }
+
     /// How far above its middle Tomo reaches at rest, upright, in units of R: its body's outline or its topper, whichever
-    /// is higher. Kept for its look and age, so the outline isn't built every frame.
-    private func standingTop(_ form: TomoForm) -> CGFloat {
-        if let s = standing, s.seed == look.seed, s.age == age { return s.top }
-        let top = max(-form.path(R: 1).boundingRect.minY, topperTop(form))
-        standing = (look.seed, age, top)
+    /// is higher. Kept for its look and each age, so the outline isn't built every frame.
+    private func standingTop(_ form: TomoForm, age: Int) -> CGFloat {
+        if let s = standing[age], s.seed == look.seed { return s.top }
+        let top = max(-form.path(R: 1).boundingRect.minY, topperTop(form, age: age))
+        standing[age] = (look.seed, top)
         return top
     }
 
-    /// How far above its middle its topper reaches, upright, in units of R (0 without one): `drawTopper`'s shapes, with
-    /// their tips. Ears lean out as they're drawn, so they reach a little less.
-    func topperTop(_ form: TomoForm) -> CGFloat {
+    /// How far above its middle its topper reaches, upright, in units of R (0 without one) at `age`: `drawTopper`'s
+    /// shapes, with their tips. Ears lean out as they're drawn, so they reach a little less.
+    func topperTop(_ form: TomoForm, age: Int) -> CGFloat {
         guard age >= 1 else { return 0 }
         let grow = Self.topperGrow(age), lift = -Self.topperLift(form)
         let size = Self.topperSize(look.topper) * grow
@@ -2185,13 +2205,16 @@ public final class TomoBlob: ObservableObject {
         let calm: Bool                         // Reduce Motion's crossfade
     }
 
-    /// A morph drawn: the frame of the form on show, how far a first topper (2さい's) has grown in, and under Reduce
-    /// Motion the old form still showing over the new one.
+    /// A morph drawn: the frame of the form on show, how far a first topper (2さい's) has grown in, under Reduce Motion
+    /// the old form still showing over the new one, and the age it's growing from with how far its size under a ceiling
+    /// has moved to the new age's (0 to 1: the outline's way, held there as a spring overshoots; the crossfade's fade).
     struct MorphFrame {
         let form: TomoForm
         let beat: TomoFormMorph.Beat
         let topper: CGFloat
         let old: (form: TomoForm, age: Int, alpha: CGFloat)?
+        let fromAge: Int
+        let toNew: CGFloat
     }
 
     /// The morph's frame `now`, while one is playing into the form on show (nil once it's done, or Tomo has become
@@ -2202,11 +2225,13 @@ public final class TomoBlob: ObservableObject {
         guard e < m.length, m.toAge == age, m.seed == look.seed else { morph = nil; return nil }
         if m.calm {
             let b = TomoFormMorph.crossfade(e, length: m.length)
-            return MorphFrame(form: m.shapes.to, beat: b, topper: 1, old: (m.shapes.from, m.fromAge, b.fade))
+            return MorphFrame(form: m.shapes.to, beat: b, topper: 1, old: (m.shapes.from, m.fromAge, b.fade),
+                              fromAge: m.fromAge, toNew: 1 - b.fade)
         }
         let b = TomoFormMorph.flubber(e, length: m.length)
         let topper = m.fromAge < 1 ? min(1, max(0, (b.u - 0.35) / 0.3)) : 1     // the lab's seg(u, 0.35, 0.65)
-        return MorphFrame(form: m.shapes.form(at: b.u, wobble: b.wobble, phase: b.phase), beat: b, topper: topper, old: nil)
+        return MorphFrame(form: m.shapes.form(at: b.u, wobble: b.wobble, phase: b.phase), beat: b, topper: topper, old: nil,
+                          fromAge: m.fromAge, toNew: min(1, max(0, b.u)))
     }
 
     /// Plays a big moment. A newer one replaces the one playing, which first finishes what it opened (its shape swap).
@@ -3353,7 +3378,7 @@ extension TomoBlob {
                 frames(b, 12)                               // grown over
                 let form = each.form(age), R = side * 0.27
                 let ground = room.height / 2 + overhang / 2 + R * 0.1 + form.bottom * R
-                func fitted() -> CGFloat { b.fit(form: form, R: R, ground: ground, moss: b.mossShown(b.pose)) }
+                func fitted() -> CGFloat { b.fit(form: form, age: age, R: R, ground: ground, moss: b.mossShown(b.pose)) }
                 var last = fitted()
                 #if os(macOS)
                 var width = drawnBox(size: room, scale: 4) { c, sz in b.draw(c, size: sz) }?.width
@@ -3863,14 +3888,73 @@ extension TomoBlob {
                 b.ceiling = roomTop + 1
                 b.setGrowth(CGFloat(age))
                 let form = look.form(age), R = side * 0.27
-                fits.append(b.fit(form: form, R: R, ground: size.height / 2 + overhang / 2 + R * 0.1 + form.bottom * R, moss: 0))
+                fits.append(b.fit(form: form, age: age, R: R, ground: size.height / 2 + overhang / 2 + R * 0.1 + form.bottom * R,
+                                  moss: 0))
             }
         }
         let same = fits.filter { $0 == 1 }.count, least = fits.min() ?? 0
-        check(same > 0 && least >= 0.5 && TomoBlob(look: .mascot, material: .own).fit(form: TomoLook.mascot.form(0), R: 9,
-                                                                                       ground: 100, moss: 0) == 1,
+        check(same > 0 && least >= 0.5 && TomoBlob(look: .mascot, material: .own).fit(form: TomoLook.mascot.form(0), age: 0,
+                                                                                       R: 9, ground: 100, moss: 0) == 1,
               String(format: "only a form too tall for the room is drawn smaller (%d of %d at their size, the smallest at %.0f%%); no ceiling, no change",
                      same, fits.count, least * 100))
+
+        // Through a birthday, under a ceiling, the size each form is drawn at (its age's size times its fit) changes a
+        // little each frame, never in a jump as the morph starts or ends: on small Tomo's island and on the iPhone's Play
+        // tab, for every look at every birthday, lively and under Reduce Motion (whose crossfade draws both forms).
+        let phone = TomoBlobView.Stage.playTab, phoneWidth: CGFloat = 120
+        let hosts: [(name: String, size: CGSize, stand: (TomoBlob) -> Void)] = [
+            ("small Tomo", size, { $0.particleOverhang = overhang; $0.ceiling = roomTop + 1 }),
+            ("iPhone", phone.canvas(frame: CGSize(width: phoneWidth, height: phoneWidth)).size
+                .applying(CGAffineTransform(scaleX: 1 / (1 + 2 * TomoBlobView.sideRoom), y: 1)),
+             { phone.stand($0, width: phoneWidth) }),
+        ]
+        let growing = looks + TomoFormMorph.seeds.map { TomoLook(seed: $0) }
+        var jump: (step: CGFloat, at: String) = (0, "")
+        for host in hosts {
+            for look in growing {
+                for age in 1..<TomoLook.ages {
+                    for reduce in [false, true] {
+                        var t = 100.0
+                        let b = TomoBlob(look: look, material: .own)
+                        b.clock = { t }
+                        b.reduceMotion = reduce
+                        host.stand(b)
+                        b.setGrowth(CGFloat(age - 1))
+                        b.step()
+                        let R = host.size.width * 0.27, middle = b.middle(host.size, R: R)
+                        // The size each form on show is drawn at, by the age it stands for, with how much of it shows:
+                        // a flubber's frame stands for both ages; the crossfade draws each at its own alpha.
+                        func drawn() -> [Int: (scale: CGFloat, alpha: CGFloat)] {
+                            let shown = b.morphFrame(t), fit = b.fitShown(shown, R: R, middle: middle, moss: 0)
+                            guard let shown else { return [b.age: (b.look.form(b.age).scale * fit, 1)] }
+                            guard let old = shown.old else {
+                                return [shown.fromAge: (shown.form.scale * fit, 1), b.age: (shown.form.scale * fit, 1)]
+                            }
+                            return [old.age: (old.form.scale * fit, old.alpha), b.age: (shown.form.scale * fit, 1 - old.alpha)]
+                        }
+                        var last = drawn()
+                        b.grow(to: CGFloat(age))
+                        for i in 1...120 {                  // 60 frames a second, past the morph's end
+                            t = 100 + Double(i) / 60
+                            b.step()
+                            let now = drawn()
+                            for (side, n) in now {
+                                guard let l = last[side], min(l.alpha, n.alpha) > 0.02 else { continue }
+                                let step = abs(n.scale - l.scale) / l.scale
+                                if step > jump.step {
+                                    jump = (step, String(format: "%@ %@ age %d%@ at %.2f s", host.name, look.seed, age + 1,
+                                                         reduce ? " under Reduce Motion" : "", Double(i) / 60))
+                                }
+                            }
+                            last = now
+                        }
+                    }
+                }
+            }
+        }
+        check(jump.step <= 0.05,
+              String(format: "through a birthday under a ceiling, the size Tomo is drawn at changes smoothly: at most "
+                     + "%.1f%% a frame (%@)", jump.step * 100, jump.at))
     }
 
     /// On the iPhone's Play screen (#287) Tomo's frame (120 pt here; every reach scales with it) is its ceiling, with
