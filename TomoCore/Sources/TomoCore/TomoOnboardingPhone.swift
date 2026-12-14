@@ -7,7 +7,8 @@ import SwiftUI
 // hours; "Let words find you", whose button is the only place the iOS notification prompt appears; how to add a
 // widget, on the Lock Screen or the Home Screen; and Tomo's Lock Screen card, yes or not now. The flow and its
 // choices are in TomoOnboarding; what the reminders do with them is TomoReminders. The sketches of the iPhone's
-// screens are drawn here, and the one live Tomo of the flow moves into them (`tomoOffset`).
+// screens are drawn here, and the one live Tomo of the flow moves into them (`tomoOffset`). The pages' text grows with
+// Dynamic Type (`font`, `textScale`); the sketches are pictures, sized with the hero (`fit`).
 
 enum WidgetTab: Hashable { case lockScreen, homeScreen }
 
@@ -109,7 +110,7 @@ extension TomoOnboardingView {
                 ForEach(TomoReminders.choices.indices, id: \.self) { i in
                     let c = TomoReminders.choices[i]
                     RhythmRow(title: ui("reminders.every.\(c.key)"), tag: ui("reminders.tag.\(c.key)"),
-                              selected: model.reminders.every == c.every, height: 36 + 6 * fit) {
+                              selected: model.reminders.every == c.every, height: 36 + 6 * fit, scale: textScale) {
                         model.reminders.every = c.every
                     }
                 }
@@ -128,12 +129,13 @@ extension TomoOnboardingView {
         let year = f.string(from: NSNumber(value: TomoReminders.perDay(model.reminders) * 365)) ?? ""
         return VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(year).font(.system(size: 26, weight: .heavy, design: .rounded)).foregroundStyle(Paint.accent)
+                Text(year).font(.system(size: 26 * headingScale, weight: .heavy, design: .rounded)).foregroundStyle(Paint.accent)
                     .contentTransition(.numericText())
-                Text(ui("onboarding.rhythm.year")).font(.system(size: 13, weight: .semibold))
-                    .lineLimit(2).minimumScaleFactor(0.8)
+                    .lineLimit(1).fixedSize()
+                Text(ui("onboarding.rhythm.year")).font(font(13, .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Text(TomoReminders.summary(model.reminders)).font(.system(size: 12)).foregroundStyle(Paint.soft)
+            Text(TomoReminders.summary(model.reminders)).font(font(12)).foregroundStyle(Paint.soft)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
@@ -154,7 +156,8 @@ extension TomoOnboardingView {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Text(ui(isPhone ? "reminders.settings.quietOn" : "reminders.settings.quietOn.mac"))
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(font(15, .semibold))
+                        .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
                     Toggle(ui(isPhone ? "reminders.settings.quietOn" : "reminders.settings.quietOn.mac"),
                            isOn: Binding(get: { model.reminders.hasQuietHours }, set: { model.setQuietHours($0) }))
@@ -174,16 +177,19 @@ extension TomoOnboardingView {
             .background(Paint.card, in: RoundedRectangle(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.08)))
             Text(ui(on ? "onboarding.quiet.note" : isPhone ? "onboarding.quiet.off" : "onboarding.quiet.off.mac"))
-                .font(.system(size: 13)).foregroundStyle(Paint.faint)
+                .font(font(13)).foregroundStyle(Paint.faint)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(.easeInOut(duration: 0.25), value: on)
     }
 
+    /// A time and its label. The picker is the system's: it follows Dynamic Type up to the first run's largest size
+    /// (`largestType`), as the label does, so it never outgrows it (#246).
     private func timeBox(_ label: String, minutes: Binding<Int>) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label.uppercased()).font(.system(size: 11, weight: .heavy)).kerning(1).foregroundStyle(Paint.faint)
+            Text(label.uppercased()).font(font(11, .heavy)).kerning(1).foregroundStyle(Paint.faint)
+                .lineLimit(1).minimumScaleFactor(0.7)
             DatePicker(label, selection: TomoReminders.timeOfDay(minutes), displayedComponents: .hourAndMinute)
                 .labelsHidden()
                 .datePickerStyle(.compact)
@@ -224,11 +230,11 @@ extension TomoOnboardingView {
             VStack(alignment: .leading, spacing: 7) {
                 ForEach(1...3, id: \.self) { n in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text("\(n)").font(.system(size: 12, weight: .heavy, design: .rounded))
+                        Text("\(n)").font(font(12, .heavy, design: .rounded))
                             .foregroundStyle(Paint.accent)
-                            .frame(width: 20, height: 20)
+                            .frame(width: 20 * textScale, height: 20 * textScale)
                             .background(Paint.accent.opacity(0.16), in: Circle())
-                        Text(ui("onboarding.widget.\(tab).\(n)")).font(.system(size: 14)).foregroundStyle(Paint.soft)
+                        Text(ui("onboarding.widget.\(tab).\(n)")).font(font(14)).foregroundStyle(Paint.soft)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -242,9 +248,11 @@ extension TomoOnboardingView {
 
     private func tabButton(_ label: String, _ tab: WidgetTab) -> some View {
         Button { model.widgetOnHomeScreen = tab == .homeScreen } label: {
-            Text(label).font(.system(size: 13, weight: .bold, design: .rounded))
+            Text(label).font(font(13, .bold, design: .rounded))
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .padding(.horizontal, 6)
                 .foregroundStyle(widgetTab == tab ? Color(hex: "#211A05") : Paint.soft)
-                .frame(maxWidth: .infinity).frame(height: 30)
+                .frame(maxWidth: .infinity).frame(height: 14 + 16 * textScale)
                 .background(widgetTab == tab ? Paint.accent : Color.clear, in: Capsule())
                 .contentShape(Capsule())
         }
@@ -260,7 +268,7 @@ extension TomoOnboardingView {
             Group {
                 if model.offersLogin {
                     HStack {
-                        Text(ui("onboarding.login.toggle")).font(.system(size: 15, weight: .semibold))
+                        Text(ui("onboarding.login.toggle")).font(font(15, .semibold))
                         Spacer(minLength: 8)
                         Toggle(ui("onboarding.login.toggle"), isOn: $model.openAtLogin)
                             .labelsHidden()
@@ -268,7 +276,7 @@ extension TomoOnboardingView {
                             .tint(Paint.accent)
                     }
                 } else {
-                    Text(ui("login.debug")).font(.system(size: 14)).foregroundStyle(Paint.soft)
+                    Text(ui("login.debug")).font(font(14)).foregroundStyle(Paint.soft)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -277,7 +285,7 @@ extension TomoOnboardingView {
             .background(Paint.card, in: RoundedRectangle(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white.opacity(0.08)))
             if model.offersLogin {
-                Text(ui("onboarding.login.note")).font(.system(size: 13)).foregroundStyle(Paint.faint)
+                Text(ui("onboarding.login.note")).font(font(13)).foregroundStyle(Paint.faint)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

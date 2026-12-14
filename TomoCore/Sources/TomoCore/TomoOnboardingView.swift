@@ -6,15 +6,19 @@ import SwiftUI
 // bottom. One Tomo stays on screen the whole way and moves between steps (it never re-appears from nothing);
 // the egg it hatches from is drawn and animated live too (TomoEggView). Shared by every shell: the Mac shows it in
 // a window, and the iPhone full screen, with its own steps (TomoOnboardingPhone.swift), sized down on short screens
-// (`fit`). All text comes from ui.<id>.json and the target pack.
+// (`fit`). On the iPhone its text follows Dynamic Type up to a cap (`textScale`), and a step's text scrolls above its
+// pinned buttons when it doesn't fit (#246); the Mac's window has none. All text comes from ui.<id>.json and the target
+// pack.
 
 public struct TomoOnboardingView: View {
     @ObservedObject var model: TomoOnboarding
     @ObservedObject var game = TomoGame.shared
     @ObservedObject var lang = TomoLanguages.shared
     var gaze: (() -> CGPoint)?
-    /// iPhone: how much of the full size fits the screen's height (1 on the Mac's fixed window).
-    @State var fit: CGFloat = 1
+    /// iPhone: the height the first run has, inside the safe area.
+    @State private var height: CGFloat = 780
+    /// The learner's text size (Dynamic Type) as a scale of the default's; capped in `textScale`.
+    @ScaledMetric(relativeTo: .body) var dynamicScale: CGFloat = 1
 
     /// `gaze`: where the pointer is relative to Tomo, −1…1 (positive y = above), for shells that know.
     public init(model: TomoOnboarding, gaze: (() -> CGPoint)? = nil) {
@@ -31,6 +35,36 @@ public struct TomoOnboardingView: View {
     var step: TomoOnboarding.Step { model.step }
     var isPhone: Bool { model.shell == .phone }
 
+    /// iPhone: how far the first run's text follows Dynamic Type (#246), as on the play screen (`TomoPhoneHeader`): from
+    /// a little smaller than the default up to the size `largestType` gives body text (28 pt for 17), so each step
+    /// still fits an iPhone SE's screen; past it the text stays that size. TomoLargeTextCheck measures with these.
+    public static let textGrowth: ClosedRange<CGFloat> = 0.85...(28 / 17)
+    /// The largest Dynamic Type size the first run follows: its text (`textGrowth`) and the system's controls in it
+    /// (the quiet hours' times and switch), so the times never outgrow their labels.
+    public static let largestType: DynamicTypeSize = .accessibility1
+    /// A heading, and the other big words (the word Tomo says, its hello, the year's count), grow less, up to this, so
+    /// each of a heading's phrases still fits an iPhone SE's line (TomoOnboarding.selfTest).
+    public static let headingGrowth: CGFloat = 1.15
+    /// The text's scale: Dynamic Type on the iPhone, capped (`textGrowth`); always 1 on the Mac, whose window is fixed.
+    var textScale: CGFloat {
+        isPhone ? min(max(dynamicScale, Self.textGrowth.lowerBound), Self.textGrowth.upperBound) : 1
+    }
+    /// The headings' and the big words' scale (`headingGrowth`).
+    var headingScale: CGFloat { min(textScale, Self.headingGrowth) }
+    /// iPhone: how much of their full size Tomo and the sketches take. They fill the height there is (about 1.2 on an
+    /// iPhone 17, 780 pt inside the safe area; 0.87 on an SE, 647 pt, and no less than 0.7), and give larger text room
+    /// to grow: 0.06 less for each tenth the text grows, down to 0.55 (an SE at the largest text). 1 on the Mac's
+    /// fixed window.
+    var fit: CGFloat {
+        guard isPhone else { return 1 }
+        let byHeight = 0.7 + 0.5 * min(max((height - 580) / 200, 0), 1)
+        return max(0.55, byHeight - 0.6 * max(textScale - 1, 0))
+    }
+    /// The system font at `size` pt (the default text size's), grown with the learner's text (`textScale`).
+    func font(_ size: CGFloat, _ weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
+        .system(size: size * textScale, weight: weight, design: design)
+    }
+
     public var body: some View {
         // Sized from the space offered, never from what the steps hold (GeometryReader: no layout loop).
         GeometryReader { geo in
@@ -42,7 +76,7 @@ public struct TomoOnboardingView: View {
                 // One step's text at a time: the old page fades out before the new one fades in, so the two never
                 // show at once. Tomo, in the hero, moves on its own meanwhile.
                 ZStack(alignment: .top) {
-                    page.id(step).transition(.asymmetric(
+                    scrolling(page).id(step).transition(.asymmetric(
                         insertion: .opacity.combined(with: .offset(y: 12))
                             .animation(.easeOut(duration: Self.pageIn).delay(Self.pageOut)),
                         removal: .opacity.animation(.easeIn(duration: Self.pageOut))))
@@ -55,17 +89,22 @@ public struct TomoOnboardingView: View {
             .padding(.top, 10)
             .padding(.bottom, isPhone ? 12 : 22)
             .frame(width: geo.size.width, height: geo.size.height)
-            .onChange(of: geo.size.height, initial: true) { _, h in
-                // Tomo and the sketches fill the height there is: about 1.2 on an iPhone 17 (780 pt inside the safe
-                // area), 0.87 on an SE (647 pt).
-                fit = isPhone ? 0.7 + 0.5 * min(max((h - 580) / 200, 0), 1) : 1
-            }
+            .onChange(of: geo.size.height, initial: true) { _, h in height = h }
         }
         .foregroundStyle(Paint.text)
+        .dynamicTypeSize(...Self.largestType)
         .background(background.ignoresSafeArea())
         .animation(.spring(response: 0.5, dampingFraction: 0.82), value: step)
         .animation(.easeInOut(duration: 0.3), value: model.phase)
         .onAppear { model.begin() }
+    }
+
+    /// iPhone: a step's text in a scroll view, so text that grows past the space above the buttons scrolls under the
+    /// hero instead of pushing the buttons off the screen; it only moves when it doesn't fit, and its scroll bar shows
+    /// once when it doesn't. The page's own inset keeps a selected row's outline from being cut at the sides. The Mac's
+    /// fixed window shows the page as it is.
+    @ViewBuilder private func scrolling(_ page: some View) -> some View {
+        if isPhone { ScrollingPage(page: page) } else { page }
     }
 
     // MARK: Tomo, the egg, the notch
@@ -178,26 +217,31 @@ public struct TomoOnboardingView: View {
             VStack(spacing: 14) {
                 HStack(spacing: 10) {
                     Text(r.say)
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
+                        .font(.system(size: 34 * headingScale, weight: .bold, design: .rounded))
                         .lineLimit(1).minimumScaleFactor(0.5)
                     Button { model.replay() } label: {
                         Image(systemName: "speaker.wave.2.fill")
-                            .font(.system(size: 13, weight: .bold))
-                            .frame(width: 32, height: 32)
+                            .font(.system(size: 13 * headingScale, weight: .bold))
+                            .frame(width: 32 * headingScale, height: 32 * headingScale)
                             .background(Color.white.opacity(0.1), in: Circle())
                     }
                     .buttonStyle(.plain)
                     .help(lang.target.labels.again)
                 }
-                .frame(height: 44)
+                .frame(height: 44 * headingScale)
                 ZStack {
+                    // iPhone: as tall as the tallest it can show (its text grows), so the choices never move.
+                    if isPhone {
+                        coach(r, missed: false).hidden()
+                        coach(r, missed: true).hidden()
+                    }
                     if model.phase == .right {
                         answerLine(r).transition(.opacity)
                     } else {
-                        coach(r).transition(.opacity)
+                        coach(r, missed: model.outcome == .loss).transition(.opacity)
                     }
                 }
-                .frame(height: 96)
+                .frame(height: isPhone ? nil : 96)
                 choices(r)
             }
             .frame(maxWidth: .infinity)
@@ -210,7 +254,8 @@ public struct TomoOnboardingView: View {
             title("onboarding.result.title", ["language": lang.targetName])
                 .multilineTextAlignment(.center)
             Text(ui("onboarding.result.sub"))
-                .font(.system(size: 14)).foregroundStyle(Paint.soft)
+                .font(font(14)).foregroundStyle(Paint.soft)
+                .multilineTextAlignment(.center)
             panel(icon: "arrow.triangle.2.circlepath", title: ui("onboarding.result.stick.title"), text: stickText)
                 .padding(.top, 6)
         }
@@ -250,12 +295,12 @@ public struct TomoOnboardingView: View {
                 ForEach(DropIn.choices.indices, id: \.self) { i in
                     let c = DropIn.choices[i]
                     RhythmRow(title: ui(c.key), tag: ui("onboarding.rhythm." + (c.key.split(separator: ".").last.map(String.init) ?? "")),
-                              selected: model.visitEvery == c.seconds) { model.visitEvery = c.seconds }
+                              selected: model.visitEvery == c.seconds, scale: textScale) { model.visitEvery = c.seconds }
                 }
             }
             .padding(.top, 2)
             Text(ui("onboarding.rhythm.note", ["n": "\(TomoProgress.newPerDay)"]))
-                .font(.system(size: 12)).foregroundStyle(Paint.faint)
+                .font(font(12)).foregroundStyle(Paint.faint)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -269,26 +314,27 @@ public struct TomoOnboardingView: View {
                 ForEach(1...3, id: \.self) { n in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text(lang.target.ageLabel(n))
-                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                            .font(font(12, .bold, design: .rounded))
                             .foregroundStyle(Color(hex: "#FFD9A8"))
+                            .lineLimit(1).fixedSize()
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(Color(hex: "#4A3424"), in: Capsule())
-                            .frame(width: 58, alignment: .leading)
+                            .frame(width: 58 * textScale, alignment: .leading)
                         Text(ui("growth.age.\(n)"))
-                            .font(.system(size: 13.5)).foregroundStyle(Paint.soft)
+                            .font(font(13.5)).foregroundStyle(Paint.soft)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
             let first = (lang.target.levels.first?.rounds ?? []).prefix(3)
             if !first.isEmpty {
-                Text(ui("onboarding.ready.firstWords")).font(.system(size: 11, weight: .bold)).foregroundStyle(Paint.faint)
+                Text(ui("onboarding.ready.firstWords")).font(font(11, .bold)).foregroundStyle(Paint.faint)
                     .padding(.top, 4)
                 HStack(spacing: 8) {
                     ForEach(Array(first), id: \.id) { r in
                         VStack(spacing: 1) {
-                            Text(r.say).font(.system(size: 15, weight: .bold, design: .rounded))
-                            Text(r.meaning(lang.learner.id)).font(.system(size: 11)).foregroundStyle(Paint.faint)
+                            Text(r.say).font(font(15, .bold, design: .rounded))
+                            Text(r.meaning(lang.learner.id)).font(font(11)).foregroundStyle(Paint.faint)
                         }
                         .lineLimit(1).minimumScaleFactor(0.6)
                         .padding(.horizontal, 10).padding(.vertical, 6)
@@ -313,18 +359,18 @@ public struct TomoOnboardingView: View {
 
     // MARK: The guided round's parts
 
-    /// The reference's coach mark: what to do, and "Try it now". After a miss: try another.
-    private func coach(_ r: TomoRound) -> some View {
+    /// The reference's coach mark: what to do, and "Try it now". After a miss (`missed`): try another.
+    private func coach(_ r: TomoRound, missed: Bool) -> some View {
         let kind: String = switch r.kind { case .picture: "picture"; case .need: "need"; default: "meaning" }
-        let missed = model.outcome == .loss
         return VStack(alignment: .leading, spacing: 5) {
             Text(ui(missed ? "onboarding.round.again.title" : "onboarding.round.coach.\(kind)"))
-                .font(.system(size: 15, weight: .bold))
+                .font(font(15, .bold))
+                .fixedSize(horizontal: false, vertical: true)
             Text(ui(missed ? "onboarding.round.again.body" : "onboarding.round.coach.body", ["language": lang.targetName]))
-                .font(.system(size: 13)).foregroundStyle(Paint.soft)
+                .font(font(13)).foregroundStyle(Paint.soft)
                 .fixedSize(horizontal: false, vertical: true)
             Label(ui("onboarding.round.coach.try"), systemImage: "hand.point.down.fill")
-                .font(.system(size: 12, weight: .bold)).foregroundStyle(Paint.accent)
+                .font(font(12, .bold)).foregroundStyle(Paint.accent)
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -335,9 +381,9 @@ public struct TomoOnboardingView: View {
     /// The word's reading and meaning, with what the answer earned.
     private func answerLine(_ r: TomoRound) -> some View {
         HStack(spacing: 8) {
-            if let o = model.outcome { OnboardingBadge(outcome: o) }
+            if let o = model.outcome { OnboardingBadge(outcome: o, scale: textScale) }
             Text([r.romanization, r.meaning].compactMap { $0 }.joined(separator: " · "))
-                .font(.system(size: 15, weight: .medium)).foregroundStyle(Paint.soft)
+                .font(font(15, .medium)).foregroundStyle(Paint.soft)
                 .lineLimit(1).minimumScaleFactor(0.7)
         }
     }
@@ -346,13 +392,17 @@ public struct TomoOnboardingView: View {
         if r.kind == .meaning || r.kind == .reply {
             VStack(spacing: 8) {
                 ForEach(r.choices) { c in
-                    OnboardingChoice(choice: c, phase: model.phase, isAnswer: c.id == r.answer, pill: true) { model.pick(c) }
+                    OnboardingChoice(choice: c, phase: model.phase, isAnswer: c.id == r.answer, pill: true, scale: textScale) {
+                        model.pick(c)
+                    }
                 }
             }
         } else {
             HStack(spacing: 12) {
                 ForEach(r.choices) { c in
-                    OnboardingChoice(choice: c, phase: model.phase, isAnswer: c.id == r.answer, pill: false) { model.pick(c) }
+                    OnboardingChoice(choice: c, phase: model.phase, isAnswer: c.id == r.answer, pill: false, scale: textScale) {
+                        model.pick(c)
+                    }
                 }
             }
         }
@@ -365,33 +415,43 @@ public struct TomoOnboardingView: View {
             switch step {
             case .hatch:
                 PrimaryButton(title: ui(model.hatched ? "onboarding.hello.button" : "onboarding.hatch.button"),
-                              enabled: model.hatchStarted == nil || model.hatched) { model.next() }
+                              enabled: model.hatchStarted == nil || model.hatched, scale: textScale) { model.next() }
             case .round:
-                PrimaryButton(title: ui("onboarding.continue"), enabled: model.phase == .right) { model.next() }
+                PrimaryButton(title: ui("onboarding.continue"), enabled: model.phase == .right, scale: textScale) { model.next() }
             case .result:
-                PrimaryButton(title: ui("onboarding.result.button")) { model.next() }
+                PrimaryButton(title: ui("onboarding.result.button"), scale: textScale) { model.next() }
             case .visits, .rhythm, .quiet, .login:
-                PrimaryButton(title: ui("onboarding.continue")) { model.next() }
+                PrimaryButton(title: ui("onboarding.continue"), scale: textScale) { model.next() }
             case .notify:
-                PrimaryButton(title: ui("onboarding.notify.button"), enabled: !model.askingPermission) {
+                PrimaryButton(title: ui("onboarding.notify.button"), enabled: !model.askingPermission, scale: textScale) {
                     model.turnOnNotifications()
                 }
-                SecondaryButton(title: ui("onboarding.notify.later")) { model.notificationsLater() }
+                SecondaryButton(title: ui("onboarding.notify.later"), scale: textScale) { model.notificationsLater() }
             case .widget:
-                PrimaryButton(title: ui("onboarding.widget.done")) { model.next() }
-                SecondaryButton(title: ui("onboarding.widget.later")) { model.next() }
+                PrimaryButton(title: ui("onboarding.widget.done"), scale: textScale) { model.next() }
+                SecondaryButton(title: ui("onboarding.widget.later"), scale: textScale) { model.next() }
             case .lockScreen:
-                PrimaryButton(title: ui("onboarding.lock.yes")) { model.chooseLockScreen(true) }
-                SecondaryButton(title: ui("onboarding.lock.no")) { model.chooseLockScreen(false) }
+                PrimaryButton(title: ui("onboarding.lock.yes"), scale: textScale) { model.chooseLockScreen(true) }
+                SecondaryButton(title: ui("onboarding.lock.no"), scale: textScale) { model.chooseLockScreen(false) }
             case .welcomeBack where model.steps.count > 1:
-                PrimaryButton(title: ui("onboarding.continue")) { model.next() }
+                PrimaryButton(title: ui("onboarding.continue"), scale: textScale) { model.next() }
             case .ready, .welcomeBack:
-                PrimaryButton(title: ui("onboarding.ready.go")) { model.next() }
+                PrimaryButton(title: ui("onboarding.ready.go"), scale: textScale) { model.next() }
                 Text(ui(isPhone ? "onboarding.ready.note.phone" : "onboarding.ready.note"))
-                    .font(.system(size: 12)).foregroundStyle(Paint.faint)
+                    .font(font(12)).foregroundStyle(Paint.faint)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(height: twoButtons ? 98 : 74, alignment: .top)
+        // Their place at the default size, grown with the text: the buttons' heights, and the ready note's line. The
+        // iPhone's may take more (that note on two lines); the page above takes what's left.
+        .frame(minHeight: isPhone ? buttonsHeight : nil, alignment: .top)
+        .frame(height: isPhone ? nil : buttonsHeight, alignment: .top)
+    }
+
+    private var buttonsHeight: CGFloat {
+        twoButtons ? PrimaryButton.height(textScale) + 8 + SecondaryButton.height(textScale) + 4
+            : PrimaryButton.height(textScale) + 28 * textScale
     }
 
     private var twoButtons: Bool { step == .notify || step == .widget || step == .lockScreen }
@@ -439,28 +499,31 @@ public struct TomoOnboardingView: View {
     func ui(_ key: String, _ args: [String: String] = [:]) -> String { lang.learner(key, args) }
 
     func eyebrow(_ s: String) -> some View {
-        Text(s.uppercased()).font(.system(size: 11, weight: .heavy)).kerning(1.2).foregroundStyle(Color(hex: "#22D3EE"))
+        Text(s.uppercased()).font(font(11, .heavy)).kerning(1.2).foregroundStyle(Color(hex: "#22D3EE"))
+            .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// The size a step's heading is drawn at: 28 pt, the result's (under the word just answered) 25. A step's heading
-    /// is its `onboarding.<step>.title`, so the self-test finds every one in the packs and checks it at this size.
     /// The first run's side padding on the iPhone; its heading check measures an iPhone SE's line with it.
     static let phonePadding: CGFloat = 24
 
+    /// The size a step's heading is drawn at, at the default text size: 28 pt, the result's (under the word just
+    /// answered) 25; on the iPhone it grows with the text up to `headingGrowth`. A step's heading is its
+    /// `onboarding.<step>.title`, so the self-test finds every one in the packs and checks it at its largest.
     static func headingSize(_ key: String) -> CGFloat { key == "onboarding.result.title" ? 25 : 28 }
 
     /// A step's heading, `key` in the learner's pack: two lines at most, wrapping only between its phrases
     /// (`TomoLineBreaks`), else shrinking. Every step's heading is drawn here, so the self-test's size is the real one.
     func title(_ key: String, _ args: [String: String] = [:]) -> some View {
         let s = ui(key, args)
-        return Text(TomoLineBreaks.phrased(s)).font(.system(size: Self.headingSize(key), weight: .heavy, design: .rounded))
+        return Text(TomoLineBreaks.phrased(s))
+            .font(.system(size: Self.headingSize(key) * headingScale, weight: .heavy, design: .rounded))
             .lineLimit(2).minimumScaleFactor(0.7)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityLabel(TomoLineBreaks.spoken(s))
     }
 
     func bodyText(_ s: String) -> some View {
-        Text(s).font(.system(size: 15)).foregroundStyle(Paint.soft)
+        Text(s).font(font(15)).foregroundStyle(Paint.soft)
             .lineSpacing(2)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -468,28 +531,31 @@ public struct TomoOnboardingView: View {
     /// Something Tomo says, in the target language, with its reading and translation.
     func spoken(_ line: TargetPack.SpokenLine) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(line.say).font(.system(size: 26, weight: .bold, design: .rounded))
+            Text(line.say).font(.system(size: 26 * headingScale, weight: .bold, design: .rounded))
+                .fixedSize(horizontal: false, vertical: true)
             Text([line.romanization, line.translation(lang.learner.id)].compactMap { $0 }.joined(separator: " · "))
-                .font(.system(size: 13)).foregroundStyle(Paint.faint)
+                .font(font(13)).foregroundStyle(Paint.faint)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     func row(icon: String, _ s: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: icon).font(.system(size: 14, weight: .semibold)).foregroundStyle(Paint.accent)
-                .frame(width: 22)
-            Text(s).font(.system(size: 14)).foregroundStyle(Paint.soft)
+            Image(systemName: icon).font(font(14, .semibold)).foregroundStyle(Paint.accent)
+                .frame(width: 22 * textScale)
+            Text(s).font(font(14)).foregroundStyle(Paint.soft)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     func panel(icon: String, title: String, text: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: icon).font(.system(size: 15, weight: .bold)).foregroundStyle(Paint.green)
-                .frame(width: 22).padding(.top, 2)
+            Image(systemName: icon).font(font(15, .bold)).foregroundStyle(Paint.green)
+                .frame(width: 22 * textScale).padding(.top, 2)
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.system(size: 15, weight: .bold))
-                Text(text).font(.system(size: 13)).foregroundStyle(Paint.soft)
+                Text(title).font(font(15, .bold))
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(text).font(font(13)).foregroundStyle(Paint.soft)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
@@ -514,17 +580,53 @@ enum Paint {
 
 // MARK: - Controls
 
+/// iPhone: a step's text, scrolling when it's taller than its space (`TomoOnboardingView.scrolling`). While more of it
+/// is below, its last lines fade into the buttons, so it reads as more to scroll rather than cut off.
+private struct ScrollingPage<Page: View>: View {
+    let page: Page
+    @State private var moreBelow = false
+
+    var body: some View {
+        ScrollView(.vertical) {
+            page.padding(.horizontal, 4)
+        }
+        .padding(.horizontal, -4)
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollIndicatorsFlash(onAppear: true)
+        .onScrollGeometryChange(for: Bool.self) { g in
+            g.contentOffset.y + g.containerSize.height < g.contentSize.height - 1
+        } action: { _, more in
+            withAnimation(.easeInOut(duration: 0.2)) { moreBelow = more }
+        }
+        .mask {
+            VStack(spacing: 0) {
+                Rectangle()
+                LinearGradient(colors: [.black, .black.opacity(moreBelow ? 0 : 1)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 32)
+            }
+        }
+    }
+}
+
 /// The quiet choice under the primary one ("Not now").
 struct SecondaryButton: View {
     let title: String
+    /// The text's scale (TomoOnboardingView.textScale): the title and the button grow with it, on one line.
+    var scale: CGFloat = 1
     let action: () -> Void
+
+    /// 40 pt at the default text size: the title's line grows, its margins don't.
+    static func height(_ scale: CGFloat) -> CGFloat { 20 + 20 * scale }
+    /// The title shrinks no further than this to stay on its line; TomoLargeTextCheck measures it.
+    static let minScale: CGFloat = 0.7
 
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                .font(.system(size: 15 * scale, weight: .semibold, design: .rounded))
+                .lineLimit(1).minimumScaleFactor(Self.minScale)
                 .foregroundStyle(Paint.soft)
-                .frame(maxWidth: .infinity).frame(height: 40)
+                .frame(maxWidth: .infinity).frame(height: Self.height(scale))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -534,16 +636,27 @@ struct SecondaryButton: View {
 struct PrimaryButton: View {
     let title: String
     var enabled = true
+    /// The text's scale (TomoOnboardingView.textScale): the title and the button grow with it, on one line.
+    var scale: CGFloat = 1
     let action: () -> Void
     @State private var hovered = false
+
+    /// 46 pt at the default text size: the title's line grows, its margins don't.
+    static func height(_ scale: CGFloat) -> CGFloat { 26 + 20 * scale }
+    /// The title shrinks no further than this to stay on its line; TomoLargeTextCheck measures it.
+    static let minScale: CGFloat = 0.7
+    /// The title's inset from the button's edges, each side.
+    static let inset: CGFloat = 12
 
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 16, weight: .bold, design: .rounded))
+                .font(.system(size: 16 * scale, weight: .bold, design: .rounded))
+                .lineLimit(1).minimumScaleFactor(Self.minScale)
+                .padding(.horizontal, Self.inset)
                 .foregroundStyle(enabled ? Color(hex: "#211A05") : Paint.faint)
                 .frame(maxWidth: .infinity)
-                .frame(height: 46)
+                .frame(height: Self.height(scale))
                 .background(enabled ? Paint.accent.opacity(hovered ? 1 : 0.92) : Color.white.opacity(0.07), in: Capsule())
                 .contentShape(Capsule())
         }
@@ -559,6 +672,7 @@ private struct OnboardingChoice: View {
     let phase: TomoPhase
     let isAnswer: Bool
     let pill: Bool
+    var scale: CGFloat = 1      // the text's (TomoOnboardingView.textScale)
     let action: () -> Void
     @State private var hovered = false
     @State private var shake: CGFloat = 0
@@ -576,17 +690,21 @@ private struct OnboardingChoice: View {
             Group {
                 if pill {
                     Text(choice.label ?? "")
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.system(size: 15 * scale, weight: .medium))
                         .lineLimit(1).minimumScaleFactor(0.7)
-                        .frame(maxWidth: .infinity).frame(height: 40)
+                        .padding(.horizontal, 8)
+                        .frame(maxWidth: .infinity).frame(height: 22 + 18 * scale)
                 } else {
+                    // The picture stays a picture's size; its word grows with the text.
                     VStack(spacing: 3) {
                         Text(choice.emoji ?? "").font(.system(size: 44))
                         if let label = choice.label {
-                            Text(label).font(.system(size: 11, weight: .medium)).foregroundStyle(Paint.faint)
+                            Text(label).font(.system(size: 11 * scale, weight: .medium)).foregroundStyle(Paint.faint)
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                                .padding(.horizontal, 4)
                         }
                     }
-                    .frame(maxWidth: .infinity).frame(height: 96)
+                    .frame(maxWidth: .infinity).frame(height: 83 + 13 * scale)
                 }
             }
             .background(Color.white.opacity(hovered ? 0.1 : 0.05))
@@ -612,6 +730,7 @@ private struct OnboardingChoice: View {
 /// Win +1 / Miss, like the card's badge.
 private struct OnboardingBadge: View {
     let outcome: TomoOutcome
+    var scale: CGFloat = 1      // the text's (TomoOnboardingView.textScale)
     @ObservedObject var lang = TomoLanguages.shared
 
     var body: some View {
@@ -622,8 +741,8 @@ private struct OnboardingBadge: View {
         case .neutral: ("minus.circle.fill", "outcome.neutral", Paint.faint)
         }
         HStack(spacing: 4) {
-            Image(systemName: icon).font(.system(size: 11, weight: .bold))
-            Text(lang.learner(key)).font(.system(size: 12, weight: .bold))
+            Image(systemName: icon).font(.system(size: 11 * scale, weight: .bold))
+            Text(lang.learner(key)).font(.system(size: 12 * scale, weight: .bold))
         }
         .foregroundStyle(color)
         .padding(.horizontal, 8).padding(.vertical, 4)
@@ -636,7 +755,9 @@ struct RhythmRow: View {
     let title: String
     let tag: String
     let selected: Bool
+    /// The row's height at the default text size; it grows to hold its text when that grows.
     var height: CGFloat = 44
+    var scale: CGFloat = 1      // the text's (TomoOnboardingView.textScale)
     let action: () -> Void
     @State private var hovered = false
 
@@ -644,15 +765,17 @@ struct RhythmRow: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 17 * scale, weight: .semibold))
                     .foregroundStyle(selected ? Paint.accent : Paint.faint)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.system(size: 14, weight: .semibold))
-                    Text(tag).font(.system(size: 12)).foregroundStyle(Paint.faint)
+                    Text(title).font(.system(size: 14 * scale, weight: .semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(tag).font(.system(size: 12 * scale)).foregroundStyle(Paint.faint)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 14).frame(height: height)
+            .padding(.horizontal, 14).padding(.vertical, 4).frame(minHeight: height)
             .background(Color.white.opacity(hovered ? 0.09 : 0.05), in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? Paint.accent.opacity(0.8) : Color.white.opacity(0.06),
                                                                 lineWidth: selected ? 2 : 1))
