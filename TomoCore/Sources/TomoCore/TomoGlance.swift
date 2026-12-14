@@ -249,6 +249,13 @@ public struct TomoGlance: Codable, Sendable, Hashable {
     /// widget shows that one.
     @MainActor private static func beforeTheApp(_ check: (Bool, String) -> Void) {
         let lang = TomoLanguages.shared
+        // What a new Tomo's age and level say, written out rather than worked out by the code under test; a pack
+        // added later is held to its words having a 1 and no placeholder left.
+        let ages = ["ja": "1さい", "en": "age 1", "es": "1 año"]   // text-ok: the packs' age 1, the check's expectation
+        let levels = ["en": "Lv 1", "ja": "Lv 1"]
+        func says(_ word: String, _ expected: String?) -> Bool {
+            expected.map { word == $0 } ?? (word.contains("1") && !word.contains("{"))
+        }
         var said: [String] = [], wrong: [String] = []
         for ui in lang.learners {
             for target in lang.targets where TomoLanguages.allows(learner: ui.id, target: target.id) {
@@ -261,8 +268,8 @@ public struct TomoGlance: Codable, Sendable, Hashable {
                 said.append("\(pair) \"\(g.age) · \(g.level) · \(g.line)\"")
                 if !keys.isEmpty || !blank.isEmpty { wrong.append("\(pair) lacks \((keys + blank).joined(separator: ", "))") }
                 if !(g.waiting && g.light == .waiting && g.status == ui("glance.wants") && g.back == nil
-                     && g.nextDue == nil && g.progress == 0 && g.growth == 0 && g.age == target.ageLabel(1)
-                     && g.level == ui("level", ["n": "1"])) {
+                     && g.nextDue == nil && g.progress == 0 && g.growth == 0 && says(g.age, ages[target.id])
+                     && says(g.level, levels[ui.id])) {
                     wrong.append("\(pair) isn't a new Tomo wanting to play")
                 }
             }
