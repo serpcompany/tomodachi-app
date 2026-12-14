@@ -116,8 +116,16 @@ public struct TomoGlance: Codable, Sendable, Hashable {
     public static let neverOpened = TomoLanguages.firstWords().map { newTomo($0.ui, age: $0.age, lines: $0.lines) }
         ?? placeholder
 
-    /// What a widget shows: the app's last glance, or a new Tomo before the app has written one (`neverOpened`).
-    public static var forWidgets: TomoGlance { load() ?? neverOpened }
+    /// What a widget shows, from what the app saved to the App Group (`saved`, as stored): the app's last glance, or a
+    /// new Tomo while there's none (`neverOpened`). The one place a widget's glance comes from (#249): the provider's
+    /// placeholder, snapshot, timeline and gallery text all read `forWidgets`, and `check-swift-text.mjs` holds
+    /// TomoWidgets.swift to it.
+    public static func shown(saved: Data?) -> TomoGlance {
+        saved.flatMap { try? JSONDecoder().decode(TomoGlance.self, from: $0) } ?? neverOpened
+    }
+
+    /// What a widget shows now: `shown` on what's saved in the App Group.
+    public static var forWidgets: TomoGlance { shown(saved: savedData) }
 
     // Shared between the app and its widgets through an App Group, which each of them names in its Info.plist
     // (`TomoAppGroup`): the host app's identity, never TomoCore's. Nil where there's none (the Mac).
@@ -125,10 +133,8 @@ public struct TomoGlance: Codable, Sendable, Hashable {
     private static var shared: UserDefaults? { appGroup.flatMap { UserDefaults(suiteName: $0) } }
     private static let key = "tomoGlance"
 
-    public static func load() -> TomoGlance? {
-        guard let data = shared?.data(forKey: key) else { return nil }
-        return try? JSONDecoder().decode(TomoGlance.self, from: data)
-    }
+    /// The glance the app last saved, as stored; nil before it has saved one (and on the Mac, with no App Group).
+    static var savedData: Data? { shared?.data(forKey: key) }
 
     public func save() {
         guard let data = try? JSONEncoder().encode(self) else { return }
@@ -242,7 +248,7 @@ public struct TomoGlance: Codable, Sendable, Hashable {
     /// pair's, and it's what a widget shows while nothing is saved.
     @MainActor private static func beforeTheApp(_ check: (Bool, String) -> Void) {
         let lang = TomoLanguages.shared
-        var shown: [String] = [], wrong: [String] = []
+        var said: [String] = [], wrong: [String] = []
         for ui in lang.learners {
             for target in lang.targets where TomoLanguages.allows(learner: ui.id, target: target.id) {
                 let g = newTomo(ui, age: target.age, lines: target.lines)
@@ -251,7 +257,7 @@ public struct TomoGlance: Codable, Sendable, Hashable {
                                             "play": g.play, "call": g.invite]
                 let blank = words.filter { $0.value.trimmingCharacters(in: .whitespaces).isEmpty }.map(\.key)
                 let pair = "\(ui.id) learning \(target.id)"
-                shown.append("\(pair) \"\(g.age) · \(g.level) · \(g.line)\"")
+                said.append("\(pair) \"\(g.age) · \(g.level) · \(g.line)\"")
                 if !keys.isEmpty || !blank.isEmpty { wrong.append("\(pair) lacks \((keys + blank).joined(separator: ", "))") }
                 if !(g.waiting && g.light == .waiting && g.status == ui("glance.wants") && g.back == nil
                      && g.nextDue == nil && g.progress == 0 && g.growth == 0 && g.age == target.ageLabel(1)
@@ -260,9 +266,9 @@ public struct TomoGlance: Codable, Sendable, Hashable {
                 }
             }
         }
-        check(!shown.isEmpty && wrong.isEmpty,
+        check(!said.isEmpty && wrong.isEmpty,
               "before the app has run, a widget shows a new Tomo wanting to play, lit amber, never a blank: "
-              + (wrong.isEmpty ? shown.joined(separator: ", ") : wrong.joined(separator: "; ")))
+              + (wrong.isEmpty ? said.joined(separator: ", ") : wrong.joined(separator: "; ")))
 
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tomo-glance-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -277,7 +283,7 @@ public struct TomoGlance: Codable, Sendable, Hashable {
             lang.targets.first { $0.id == first.target }.map { newTomo(ui, age: $0.age, lines: $0.lines) }
         }
         widget.updated = .distantPast; expected?.updated = .distantPast
-        check(widget == expected && (load() != nil || forWidgets == neverOpened),
+        check(widget == expected && (savedData != nil || forWidgets == neverOpened),
               "the widget's own new Tomo, read from the packs' files alone, is the \(first.learner) learning "
               + "\(first.target) one, and a widget shows it while nothing is saved: \"\(neverOpened.age) · "
               + "\(neverOpened.level) · \(neverOpened.line)\", gallery text \"\(neverOpened.about)\"")

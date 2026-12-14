@@ -42,7 +42,9 @@ struct TomoEntry: TimelineEntry {
 }
 
 struct TomoTimeline: TimelineProvider {
-    func placeholder(in context: Context) -> TomoEntry { TomoEntry(date: .now, glance: .neverOpened) }
+    // Every glance here is `TomoGlance.forWidgets`, checked in TomoCore (`TomoGlance.shown`); check-swift-text.mjs
+    // fails on any other.
+    func placeholder(in context: Context) -> TomoEntry { TomoEntry(date: .now, glance: TomoGlance.forWidgets) }
 
     func getSnapshot(in context: Context, completion: @escaping (TomoEntry) -> Void) {
         completion(TomoEntry(date: .now, glance: TomoGlance.forWidgets))
