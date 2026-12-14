@@ -29,12 +29,15 @@ public enum TomoIdentity {
         check(folder.lastPathComponent == id,
               "without TOMO_DATA_DIR, Tomo is saved in this build's own folder: \(folder.path)")
         check(Keychain.service == id, "the AI key is saved under this build's own keychain service: \(Keychain.service)")
-        let zenbu = TomoZenbuService.built?.host ?? "no service"
+        let zenbu = TomoZenbuService.built?.absoluteString ?? "no service"
         #if DEBUG
-        check(zenbu == "api-staging.zenbujapanese.com", "a Debug build signs in to Zenbu's staging service: \(zenbu)")
+        check(zenbu == "https://api-staging.zenbujapanese.com",
+              "a Debug build signs in to Zenbu's staging service: \(zenbu)")
         #else
-        // Until 1.2 (#297) sets production, a Release build has no service, so no card and no request (#290).
-        check(zenbu == "no service", "a Release build has no Zenbu service until 1.2, so Settings shows no card: \(zenbu)")
+        // 1.2 (#297): a Release build signs in to production. A test build from `testflight.sh --zenbu-staging` names
+        // staging instead, and would fail this check: it's for signing in by hand, never for the store.
+        check(zenbu == "https://api.zenbujapanese.com",
+              "a Release build signs in to Zenbu's production service: \(zenbu)")
         #endif
         // Signing in with Google (#312): the build's own Google client, one per bundle ID (TOMO_GOOGLE_CLIENT_ID).
         let google = TomoZenbuService.googleClientID

@@ -453,7 +453,7 @@
 				TOMO_GOOGLE_CLIENT_ID = "881343714137-e3ggiiqdj0j5en40ji1bvpq2stube59a.apps.googleusercontent.com";
 				TOMO_ICLOUD_CONTAINER = iCloud.com.zenbujapanese.tomo;
 				TOMO_ICLOUD_ENV = Production;
-				TOMO_ZENBU_SERVICE_URL = "";
+				TOMO_ZENBU_SERVICE_URL = "https://api.zenbujapanese.com";
 			};
 			name = Release;
 		};

@@ -26,24 +26,30 @@ final class TomoZenbuAccountTests: TomoCheckCase {
 
     // MARK: Which builds have a service
 
-    /// Until #297 sets production for 1.2 (#290), every Release build, the iPhone's and the Mac's (its beta too), has
-    /// no service, so Settings shows no card and nothing asks Zenbu; Debug builds sign in to staging. Read from the Xcode
-    /// projects the builds use. #297 sets production in Release for 1.2, and changes this test.
-    func testReleaseBuildsOfferNoCardUntilOnePointTwo() throws {
+    /// 1.2 connects Tomodachi to Zenbu (#297): every Release build, the iPhone's and the Mac's (TestFlight, the App
+    /// Store, the Mac's betas and the owner's copy), names Zenbu's production service, so Settings shows the card while
+    /// Tomo teaches Japanese; Debug builds name staging, so a test build never touches a real account. Read from the
+    /// Xcode projects the builds use, each value exactly, and from the Info.plist that carries it into the build.
+    func testReleaseBuildsSignInToProductionAndDebugBuildsToStaging() throws {
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0..<4 { root.deleteLastPathComponent() }      // TomoCore/Tests/TomoCoreTests/<this file>
+        let expected = ["Release": "https://api.zenbujapanese.com", "Debug": "https://api-staging.zenbujapanese.com"]
         for project in ["ios-demo/Tomodachi/Tomodachi.xcodeproj", "mac-demo/NotchBuddy/NotchBuddy.xcodeproj"] {
             let text = try String(contentsOf: root.appendingPathComponent("\(project)/project.pbxproj"), encoding: .utf8)
             let services = Self.settings("TOMO_ZENBU_SERVICE_URL", in: text)
-            XCTAssertEqual(Set(services.keys), ["Debug", "Release"], project)
-            for value in services["Release", default: []] {
-                let service = TomoZenbuService.resolve(value)
-                XCTAssertNil(service, "\(project): a Release build has no Zenbu service until 1.2: \(value)")
-                XCTAssertFalse(TomoZenbuAccount.offered(target: TomoZenbuAccount.language, service: service), project)
+            XCTAssertEqual(Set(services.keys), Set(expected.keys), project)
+            for (config, values) in services {
+                XCTAssertEqual(values, [expected[config]!], "\(project) \(config)")
+                let service = values.first.flatMap(TomoZenbuService.resolve)
+                XCTAssertEqual(service?.absoluteString, expected[config], "\(project) \(config): a service address")
+                XCTAssertTrue(TomoZenbuAccount.offered(target: TomoZenbuAccount.language, service: service),
+                              "\(project) \(config): the card shows while Tomo teaches Japanese")
             }
-            for value in services["Debug", default: []] {
-                XCTAssertEqual(TomoZenbuService.resolve(value)?.host, "api-staging.zenbujapanese.com", project)
-            }
+        }
+        for plist in ["ios-demo/Tomodachi/Resources/Info.plist", "mac-demo/NotchBuddy/Resources/Info.plist"] {
+            let text = try String(contentsOf: root.appendingPathComponent(plist), encoding: .utf8)
+            XCTAssertTrue(text.contains("<key>TomoZenbuServiceURL</key>\n\t<string>$(TOMO_ZENBU_SERVICE_URL)</string>"),
+                          plist)
         }
     }
 
