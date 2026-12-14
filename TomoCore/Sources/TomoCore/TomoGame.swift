@@ -1576,7 +1576,8 @@ public enum TomoPhoneHeader {
 }
 
 /// When Tomo's back, as its resting card says it: "Back at 10:12" (`until` on Tomo's clock). The iPhone's Lock Screen
-/// card, Dynamic Island and widgets get this same line in their TomoGlance, so none of them can say another time.
+/// card, Dynamic Island and widgets give the same time in their TomoGlance, by their own rule for the day, which never
+/// says "tomorrow" (`TomoGlance.backLine`, #320): the app draws its line as it's read, they show one written earlier.
 @MainActor public func backText(until: Date?, _ lang: TomoLanguages) -> String {
     timeText("rest.back", until: until, lang.learner)
 }
@@ -1587,17 +1588,14 @@ public enum TomoPhoneHeader {
 
 /// "Back at 10:12" (`key`, with `{time}`), or the `key.now` variant when there's no time to give. A time on
 /// another day uses the `key.later` variant if the language has one ("Back tomorrow, 4:00 AM", not "at tomorrow").
-/// `onTheDay` says it as it reads once `until`'s day has come, whatever day it is now: the time alone, as today's
-/// ("Back at 4:00 AM"), for a line written now and read from that day's midnight on (`TomoGlance.backOnTheDay`).
 /// One line, without the pack's phrase marks; `marked` keeps them, for a view that wraps between phrases (#233).
 @MainActor public func timeText(_ key: String, until: Date?, _ ui: LearnerPack,
-                                hourCycle: Locale.HourCycle = Locale.current.hourCycle, marked: Bool = false,
-                                onTheDay: Bool = false) -> String {
+                                hourCycle: Locale.HourCycle = Locale.current.hourCycle, marked: Bool = false) -> String {
     let line: String
     if let until {
         let later = "\(key).later"
-        let today = onTheDay || Calendar.current.isDateInToday(wallClock(until)) || ui.strings[later] == nil
-        line = ui(today ? key : later, ["time": tomoTime(until, ui, hourCycle: hourCycle, withDay: !onTheDay)])
+        let today = Calendar.current.isDateInToday(wallClock(until)) || ui.strings[later] == nil
+        line = ui(today ? key : later, ["time": tomoTime(until, ui, hourCycle: hourCycle)])
     } else {
         line = ui("\(key).now")
     }

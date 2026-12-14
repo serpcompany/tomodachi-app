@@ -660,10 +660,11 @@ enum TomoIconRenderer {
     /// pair (`widgets-<ui>-<target>.png`, 3x): small and medium on the Home Screen with the gallery's text under them,
     /// then the Lock Screen's rectangular, circular and inline, drawn by the widgets' own faces (TomoWidgetFace) on a
     /// dark stand-in for the wallpaper. Then `widgets-unread.png`: what they show when the saved glance won't decode
-    /// (`TomoGlance.shown`). Resting, in each ui pack: `resting-<ui>.png`, the rectangular and inline lines (#301), and
-    /// `midnight-<ui>.png`, every family the evening before a rest until tomorrow and from midnight on (#320). Run from
-    /// the checkout's root, so the mascot's frames (the widget's fonts, in ios-demo/Tomodachi/Widgets/Fonts) draw Tomo;
-    /// elsewhere they show as digits.
+    /// (`TomoGlance.shown`). Resting, in each ui pack, with the glance written on Monday 14 December 2026 at 22:00
+    /// (`TomoGlance.checkMoment`): `resting-<ui>.png`, the rectangular and inline lines (#301, #320), and
+    /// `midnight-<ui>.png`, every family at 23:00 that evening and at 00:01, back within a day and more than a day out
+    /// (#320). Run from the checkout's root, so the mascot's frames (the widget's fonts, in
+    /// ios-demo/Tomodachi/Widgets/Fonts) draw Tomo; elsewhere they show as digits.
     private static func renderWidgets(to out: URL) {
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         let fonts = URL(fileURLWithPath: "ios-demo/Tomodachi/Widgets/Fonts")
@@ -677,34 +678,37 @@ enum TomoIconRenderer {
                 let glance = TomoGlance.newTomo(ui, age: target.age, lines: target.lines)
                 write(widgetSheet(glance), to: out.appendingPathComponent("widgets-\(ui.id)-\(target.id).png"), scale: 3)
             }
-            // Resting (#301): the rectangular widget's line beside the inline widget's own short one, back later today
-            // on a 24- and a 12-hour clock, tomorrow on each (then the same rest from midnight on, as a widget's
-            // timeline shows it), and in 3 days.
+            // Resting (#301, #320), written Monday at 22:00: the rectangular widget's line beside the inline widget's
+            // own short one, as a widget reads it at `read` (`at`, as its placeholder, snapshot and the card do).
             guard let target = lang.targets.first(where: { TomoLanguages.allows(learner: ui.id, target: $0.id) }) else { continue }
             let base = TomoGlance.newTomo(ui, age: target.age, lines: target.lines)
-            func resting(_ hourCycle: Locale.HourCycle, _ hour: Int, days: Int) -> TomoGlance {
-                let day = Calendar.current.date(byAdding: .day, value: days, to: Date()) ?? Date()
-                let wall = Calendar.current.date(bySettingHour: hour, minute: 58, second: 0, of: day) ?? day
+            let written = TomoGlance.checkMoment(hour: 22, minute: 0)
+            let evening = TomoGlance.checkMoment(hour: 23, minute: 0), early = TomoGlance.checkMoment(days: 1, hour: 0, minute: 1)
+            func resting(_ hourCycle: Locale.HourCycle, days: Int, hour: Int, read: Date) -> TomoGlance {
                 var g = base
-                g.set(counts: false, until: wall.addingTimeInterval(TomoClock.now.timeIntervalSince(Date())), ui,
-                      hourCycle: hourCycle)
-                return g
+                g.set(counts: false, until: TomoGlance.checkMoment(days: days, hour: hour, minute: 58), ui,
+                      hourCycle: hourCycle, written: written)
+                return g.at(wallClock(read))
             }
-            // The glance from the start of the day Tomo's back (#320), as the widget's timeline and the card have it.
-            func fromMidnight(_ g: TomoGlance) -> TomoGlance {
-                g.nextDue.map { g.at(Calendar.current.startOfDay(for: $0)) } ?? g
-            }
-            let rests = [(Locale.HourCycle.zeroToTwentyThree, 22, 0), (.oneToTwelve, 12, 0), (.zeroToTwentyThree, 4, 1),
-                         (.oneToTwelve, 4, 1), (.zeroToTwentyThree, 22, 3)].flatMap { hourCycle, hour, days in
-                let g = resting(hourCycle, hour, days: days)
-                return days == 1 ? [g, fromMidnight(g)] : [g]
-            }
+            // Back at 23:58 that evening on a 24-hour clock; the next day at 12:58 on a 12-hour one; at 4:58 the next
+            // day on each, read at 23:00 then at 00:01 (rows 3 to 6; row 4 is the QC's); on Thursday; on the next
+            // Monday (a date).
+            let rests = [resting(.zeroToTwentyThree, days: 0, hour: 23, read: evening),
+                         resting(.oneToTwelve, days: 1, hour: 12, read: evening),
+                         resting(.zeroToTwentyThree, days: 1, hour: 4, read: evening),
+                         resting(.zeroToTwentyThree, days: 1, hour: 4, read: early),
+                         resting(.oneToTwelve, days: 1, hour: 4, read: evening),
+                         resting(.oneToTwelve, days: 1, hour: 4, read: early),
+                         resting(.zeroToTwentyThree, days: 3, hour: 22, read: evening),
+                         resting(.zeroToTwentyThree, days: 7, hour: 4, read: evening)]
             write(restingSheet(rests), to: out.appendingPathComponent("resting-\(ui.id).png"), scale: 3)
-            // Every family resting until 4:58 tomorrow (#320): the evening before on the left, from midnight on the
-            // right, on a 24-hour clock, then a 12-hour one.
-            let nights = [Locale.HourCycle.zeroToTwentyThree, .oneToTwelve].map { resting($0, 4, days: 1) }
-            write(midnightSheet(nights.map { ($0, fromMidnight($0)) }),
-                  to: out.appendingPathComponent("midnight-\(ui.id).png"), scale: 3)
+            // Every family at 23:00 on the left and 00:01 on the right: back at 4:58 the next day (within a day) on a
+            // 24-hour clock, then a 12-hour one, then back on Wednesday at 4:58 (more than a day out) on each.
+            let nights = [(Locale.HourCycle.zeroToTwentyThree, 1), (.oneToTwelve, 1), (.zeroToTwentyThree, 2), (.oneToTwelve, 2)]
+                .map { hourCycle, days in
+                    (resting(hourCycle, days: days, hour: 4, read: evening), resting(hourCycle, days: days, hour: 4, read: early))
+                }
+            write(midnightSheet(nights), to: out.appendingPathComponent("midnight-\(ui.id).png"), scale: 3)
         }
         write(widgetSheet(TomoGlance.shown(saved: Data("{}".utf8))), to: out.appendingPathComponent("widgets-unread.png"),
               scale: 3)

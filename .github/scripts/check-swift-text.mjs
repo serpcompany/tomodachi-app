@@ -17,6 +17,10 @@
 // Also fails unless every glance the iPhone's widget provider shows (TomoWidgets.swift: its placeholder, snapshot,
 // timeline and gallery text) is `TomoGlance.forWidgets`, whose fallbacks TomoGlance.selfTest checks: a glance of its
 // own (`.placeholder`, a bare load) showed a blank widget before the app had run (#249).
+//
+// Also fails unless the Lock Screen card and the Dynamic Island (TomoVisitLiveActivity.swift) read the app's glance
+// only through `TomoGlance.onTheCard`, in one place, and draw its `line`, never `back` or a time of their own:
+// onTheCard is what TomoGlance.selfTest checks says no "tomorrow" and turns ready when Tomo's back (#320).
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -159,10 +163,38 @@ if (widgetFailures.length > 0) {
   );
 }
 
-if (failures.length > 0 || clockFailures.length > 0 || inlineFailures.length > 0 || widgetFailures.length > 0) {
+const CARD = "ios-demo/Tomodachi/Widgets/TomoVisitLiveActivity.swift";
+const CARD_READ = /^\s*context\.state\.glance\.onTheCard\(at: \.now, stale: context\.isStale, round: context\.state\.round != nil\)\s*$/;
+const cardFailures = [];
+{
+  const code = readFileSync(CARD, "utf8").split("\n").map((line) => line.replace(/\/\/.*$/, ""));
+  const reads = code.flatMap((line, index) => (/\bstate\.glance\b/.test(line) ? [index] : []));
+  if (reads.length !== 1 || !CARD_READ.test(code[reads[0]])) {
+    cardFailures.push(
+      `${CARD}: the card reads its glance on ${reads.map((i) => `line ${i + 1} (\`${code[i].trim()}\`)`).join(", ") || "no line"},` +
+        " not once through `context.state.glance.onTheCard(at: .now, stale: context.isStale, round: context.state.round != nil)`",
+    );
+  }
+  code.forEach((line, index) => {
+    if (/\.back\b|\.backInline\b|\.at\(/.test(line)) cardFailures.push(`${CARD}:${index + 1}: \`${line.trim()}\``);
+  });
+  if (code.filter((line) => /^\s*Text\(glance\.line\)\s*$/.test(line)).length !== 1) {
+    cardFailures.push(`${CARD}: the card's resting line isn't one \`Text(glance.line)\``);
+  }
+}
+if (cardFailures.length > 0) {
+  cardFailures.forEach((failure) => console.error(failure));
+  console.error(
+    "\nThe Lock Screen card reads the app's glance only through TomoGlance.onTheCard and draws its `line`, which" +
+      "\nTomoGlance.selfTest checks never says \"tomorrow\" and turns ready when Tomo's back (#320).",
+  );
+}
+
+if (failures.length > 0 || clockFailures.length > 0 || inlineFailures.length > 0 || widgetFailures.length > 0 ||
+    cardFailures.length > 0) {
   process.exit(1);
 }
 console.log(
   `${files.length} Swift files, no language-specific text in string literals, every time of day on tomoClockLocale,` +
-    ` the inline widget draws ${INLINE_DRAWS}, the widgets show ${WIDGET_GLANCE}.`,
+    ` the inline widget draws ${INLINE_DRAWS}, the widgets show ${WIDGET_GLANCE}, the card reads TomoGlance.onTheCard.`,
 );
