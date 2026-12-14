@@ -58,7 +58,8 @@ what to do (try again, an unverified email, or update the app). Deleting the acc
   Tomodachi in Japanese never sees the card.
 - **Debug builds use Zenbu's staging service; Release builds have none until 1.2.** 1.1 ships with
   no account ([#290](https://github.com/serpcompany/tomodachi-app/issues/290)), so a Release build
-  (TestFlight, the Mac beta, the App Store) shows no card and never asks Zenbu;
+  (TestFlight, the Mac beta, the App Store) shows no card and never asks Zenbu, except a test-only
+  TestFlight build from `testflight.sh --zenbu-staging` ([ios-demo/README.md](../ios-demo/README.md));
   [#297](https://github.com/serpcompany/tomodachi-app/issues/297) sets production there. The URL is a
   build setting (`TOMO_ZENBU_SERVICE_URL` in each `project.yml`), written into Info.plist;
   `TomoZenbuAccountTests` reads both Xcode projects, and the self-test checks which one a build has
