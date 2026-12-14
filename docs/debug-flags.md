@@ -85,6 +85,10 @@ Set these in the app's environment (run the binary in `Tomodachi.app/Contents/Ma
   A headless run has only this Mac's screens, so the choices between screens are checked in `TomoIslandSelfTest`.
 - `TOMO_MATERIAL=classic|jelly`: the material of `TOMO_RENDER_ANIM` and the sheets (the learner's own, jelly, otherwise).
   The icons and the card frames are always classic.
+- `TOMO_RENDER_PHONE=1`: `TOMO_RENDER_SHEET`, `TOMO_RENDER_ANIM`, `TOMO_RENDER_FEELINGS` and `TOMO_RENDER_MOSS_EGG` draw
+  Tomo as the iPhone's Play tab does (`TomoBlobView.Stage.playTab`): under its frame's top, at its look's one size for
+  every age, standing lower, with the canvas's room above it. A faint line marks the frame's top and a faint box the
+  canvas, which clips, so anything cut flat shows.
 - `TOMO_HELLO=<seconds>`: that long after Tomo first shows, it says hello as it does when the Mac wakes (a test run
   can't sleep the Mac). The hello at launch needs no flag: the launch visit's card shows it.
 - `TOMO_DATE=YYYY-MM-DD`: the day the language's calendar reads (its seasons' weather in the card, the day's dance),

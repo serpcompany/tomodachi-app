@@ -14,10 +14,35 @@ import TomoCore
 // for TOMO_RENDER_CARD_FRAMES: widgets and the Live Activity play their frames regardless.
 // The icons and the card frames ship as files, so they're the classic material whatever happens to the learner's Tomo;
 // the renders that check Tomo's look and motion use the learner's own (`TomoMaterial.forRenders`, TOMO_MATERIAL).
+// TOMO_RENDER_PHONE=1 draws those (the sheet, the scene, the feelings and the egg) as the iPhone's Play tab does (`phone`).
 
 @MainActor
 enum TomoIconRenderer {
     private static var checkResult: Bool?
+
+    /// TOMO_RENDER_PHONE=1 (#287): TOMO_RENDER_SHEET, TOMO_RENDER_ANIM, TOMO_RENDER_FEELINGS and TOMO_RENDER_MOSS_EGG
+    /// draw Tomo as the iPhone's Play tab does (`TomoBlobView.Stage.playTab`): in a square frame as wide as each cell
+    /// allows, under the frame's top, at its look's one size for every age, standing lower, with the canvas's room
+    /// above. A faint line marks the frame's top and a faint box the canvas, which clips, so anything cut flat shows.
+    private static let phone = ProcessInfo.processInfo.environment["TOMO_RENDER_PHONE"] != nil
+
+    /// Draws `blob` in a cell of `size`: as it always has, or with TOMO_RENDER_PHONE as the Play tab does.
+    private static func drawTomo(_ blob: TomoBlob, _ context: GraphicsContext, _ size: CGSize) {
+        guard phone else { blob.draw(context, size: size); return }
+        let stage = TomoBlobView.Stage.playTab
+        var side = size.width / (1 + 2 * TomoBlobView.sideRoom)
+        side = min(side, size.height - stage.above(width: side))
+        let canvas = stage.canvas(frame: CGSize(width: side, height: side))
+        var c = context
+        c.translateBy(x: (size.width - canvas.width) / 2, y: (size.height - canvas.height) / 2)
+        let box = CGRect(origin: .zero, size: canvas.size)
+        c.stroke(Path(box), with: .color(.white.opacity(0.12)), lineWidth: 1)
+        c.stroke(Path { $0.move(to: CGPoint(x: -canvas.minX, y: -canvas.minY))
+                        $0.addLine(to: CGPoint(x: -canvas.minX + side, y: -canvas.minY)) },
+                 with: .color(.white.opacity(0.3)), lineWidth: 1)
+        c.clip(to: Path(box))
+        stage.draw(blob, c, canvas: canvas.size)
+    }
 
     static func renderIfRequested() {
         if ProcessInfo.processInfo.environment["TOMO_SELFTEST"] != nil {   // growth, store, sync, looks, island, window, first run, reminders, sounds, pairs
@@ -151,10 +176,11 @@ enum TomoIconRenderer {
                 blob.lookY = CGFloat(cos(t * 0.6)) * 0.5
             }
             let small = t >= 27.6 && t < 32                    // the resting island's Tomo (BotPlacement), magnified
+            if small && phone { TomoBlobView.Stage.plain.stand(blob, width: 0) }   // the island's Tomo, as the island draws it
             blob.particleOverhang = small ? 72 : 40
             blob.step()
             let frame = Canvas { ctx, sz in
-                guard small else { blob.draw(ctx, size: sz); return }
+                guard small else { drawTomo(blob, ctx, sz); return }
                 var c = ctx
                 c.translateBy(x: 50, y: -109)
                 c.scaleBy(x: 3, y: 3)
@@ -239,7 +265,7 @@ enum TomoIconRenderer {
             blob.setGrowth(growth)
             setup(blob)
             return VStack(spacing: 4) {
-                Canvas { ctx, sz in blob.draw(ctx, size: sz) }.frame(width: 180, height: 180)
+                Canvas { ctx, sz in drawTomo(blob, ctx, sz) }.frame(width: 180, height: 180)
                 Text(label).font(.system(size: 16, weight: .medium)).foregroundColor(.white.opacity(0.7))
             }
         }
@@ -436,7 +462,7 @@ enum TomoIconRenderer {
                 while next < script.count && script[next].at <= t { blob.feeling = script[next].feeling; next += 1 }
                 blob.step()
             } while t < shot
-            let frame = Canvas { ctx, sz in blob.draw(ctx, size: sz) }
+            let frame = Canvas { ctx, sz in drawTomo(blob, ctx, sz) }
                 .frame(width: 240, height: 280)
                 .background(Color.black)
             write(frame, to: frames.appendingPathComponent(String(format: "frame-%04d.png", i)))
@@ -459,7 +485,7 @@ enum TomoIconRenderer {
             blob.step()
             while t < 101.2 { t += 1.0 / 60; blob.step() }      // its gaze settled, before its first blink or fidget
             return VStack(spacing: 2) {
-                Canvas { ctx, sz in blob.draw(ctx, size: sz) }.frame(width: 140, height: 140)
+                Canvas { ctx, sz in drawTomo(blob, ctx, sz) }.frame(width: 140, height: 140)
                 Text(label).font(.system(size: 13, weight: .medium)).foregroundColor(.white.opacity(0.6))
             }
         }
@@ -528,7 +554,7 @@ enum TomoIconRenderer {
                 while next < script.count && script[next].at <= t { script[next].run(blob); next += 1 }
                 blob.step()
             } while t < shot
-            let frame = Canvas { ctx, sz in blob.draw(ctx, size: sz) }
+            let frame = Canvas { ctx, sz in drawTomo(blob, ctx, sz) }
                 .frame(width: 240, height: 280)
                 .background(Color.black)
             write(frame, to: frames.appendingPathComponent(String(format: "frame-%04d.png", i)))
@@ -582,7 +608,7 @@ enum TomoIconRenderer {
                     label("variety-\(i)").frame(width: 90)
                     ForEach(0..<columns.count, id: \.self) { c in
                         let blob = scene(TomoLook(seed: "variety-\(i)"), calm: calm, columns[c].1, until: columns[c].2)
-                        Canvas { ctx, sz in blob.draw(ctx, size: sz) }.frame(width: 150, height: 150)
+                        Canvas { ctx, sz in drawTomo(blob, ctx, sz) }.frame(width: 150, height: 150)
                     }
                 }
             }

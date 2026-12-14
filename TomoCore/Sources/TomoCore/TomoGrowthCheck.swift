@@ -8,14 +8,14 @@ import Foundation
 // moments' scripts: cueSelfTest; its arrivals and call glow: arrivalSelfTest; its material: materialSelfTest; its
 // hello: helloSelfTest; its badges: badgeSelfTest; its particles and weather: particleSelfTest; its dance:
 // danceSelfTest; droopy, sickly and mossy: feelingSelfTest, mossSelfTest and TomoFeeling.colourSelfTest; back into its
-// egg and out: eggSelfTest; standing under a ceiling:
-// ceilingSelfTest; the calendar: TomoCalendar.selfTest), and simulated learners grow on Tomo's clock, moved forward,
-// with the real rules (waits, early reviews at half the wait, new words a day, levels needing 9 of 10) from the first
-// word to the first talking question. The runs print how many days each step took: the pacing table for #38.
+// egg and out: eggSelfTest; standing under a ceiling: ceilingSelfTest, and inside its frame on the iPhone:
+// phoneSelfTest; the calendar: TomoCalendar.selfTest), and simulated learners grow on Tomo's clock, moved forward, with
+// the real rules (waits, early reviews at half the wait, new words a day, levels needing 9 of 10) from the first word
+// to the first talking question. The runs print how many days each step took: the pacing table for #38.
 
 extension TomoProgress {
     /// Tomo's drawing: the evolution and its morph, its motion, touches, cue scripts, arrivals, material, hello, badges,
-    /// particles, dance, feelings, egg and ceiling, and the calendar.
+    /// particles, dance, feelings, egg, ceiling and the iPhone's frame, and the calendar.
     static func characterSelfTest(_ check: (Bool, String) -> Void) {
         evolutionSelfTest(check)
         TomoFormMorph.selfTest(check)
@@ -34,6 +34,7 @@ extension TomoProgress {
         TomoBlob.eggSelfTest(check)
         TomoFeeling.colourSelfTest(check)
         TomoBlob.ceilingSelfTest(check)
+        TomoBlob.phoneSelfTest(check)
         TomoCalendar.selfTest(check)
     }
 
