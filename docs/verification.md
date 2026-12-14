@@ -105,6 +105,9 @@ passes: [hand-checks.md](hand-checks.md).
   off.
   A change to how the iPhone's Play tab stands Tomo (`TomoBlobView.Stage`) needs those renders again with
   `TOMO_RENDER_PHONE=1`, and the Play tab on a regular iPhone and an SE.
+- **The iPhone's widgets:** `TOMO_RENDER_WIDGETS` ([debug-flags.md](debug-flags.md)), in every pair, and look at
+  each image; never by driving a simulator's Lock Screen or widget gallery (those runs crashed its Lock Screen editor
+  over and over). What's left unseen, say in the PR.
 - **Sounds:** `TOMO_RENDER_SOUNDS`, and listen. An agent can't listen: check each file with ffmpeg (`astats` or
   `volumedetect`: peaks at -3 dBFS or lower; `ebur128`: about the same loudness at every age) and look at a
   `showspectrumpic` sheet.

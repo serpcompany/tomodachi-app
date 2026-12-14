@@ -100,6 +100,10 @@ enum TomoIconRenderer {
             renderMossAndEgg(to: URL(fileURLWithPath: dir))
             NSApp.terminate(nil)
         }
+        if let dir = ProcessInfo.processInfo.environment["TOMO_RENDER_WIDGETS"] {   // the iPhone's widgets, new (#249)
+            renderWidgets(to: URL(fileURLWithPath: dir))
+            NSApp.terminate(nil)
+        }
         guard let dir = ProcessInfo.processInfo.environment["TOMO_RENDER_ICON"] else { return }
         let out = URL(fileURLWithPath: dir)
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
@@ -652,9 +656,47 @@ enum TomoIconRenderer {
         .frame(width: 1024, height: 1024)
     }
 
-    private static func write(_ view: some View, to url: URL, opaque: Bool = false) {
+    /// TOMO_RENDER_WIDGETS=<dir>: the iPhone's widgets before the app has ever run (#249), a brand-new Tomo in each
+    /// pair (`widgets-<ui>-<target>.png`, 3x): small and medium on the Home Screen with the gallery's text under them,
+    /// then the Lock Screen's rectangular, circular and inline, drawn by the widgets' own faces (TomoWidgetFace) on a
+    /// dark stand-in for the wallpaper. Then `widgets-unread.png`: what they show when the saved glance won't decode
+    /// (`TomoGlance.shown`). Run from the checkout's root, so the mascot's frames (the widget's fonts, in
+    /// ios-demo/Tomodachi/Widgets/Fonts) draw Tomo; elsewhere they show as digits.
+    private static func renderWidgets(to out: URL) {
+        try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        let fonts = URL(fileURLWithPath: "ios-demo/Tomodachi/Widgets/Fonts")
+        let ttfs = ((try? FileManager.default.contentsOfDirectory(at: fonts, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.pathExtension == "ttf" }
+        for ttf in ttfs { CTFontManagerRegisterFontsForURL(ttf as CFURL, .process, nil) }
+        print("Tomo: \(ttfs.count) mascot fonts from \(fonts.path)")
+        let lang = TomoLanguages.shared
+        for ui in lang.learners {
+            for target in lang.targets where TomoLanguages.allows(learner: ui.id, target: target.id) {
+                let glance = TomoGlance.newTomo(ui, age: target.age, lines: target.lines)
+                write(widgetSheet(glance), to: out.appendingPathComponent("widgets-\(ui.id)-\(target.id).png"), scale: 3)
+            }
+        }
+        write(widgetSheet(TomoGlance.shown(saved: Data("{}".utf8))), to: out.appendingPathComponent("widgets-unread.png"),
+              scale: 3)
+    }
+
+    private static func widgetSheet(_ glance: TomoGlance) -> some View {
+        func face(_ family: TomoWidgetFace.Family) -> some View {
+            TomoWidgetFace(glance: glance, family: family).asOnTheIPhone
+        }
+        return VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .top, spacing: 18) { face(.small); face(.medium) }
+            Text(glance.about).font(.system(size: 13)).foregroundStyle(Color.white.opacity(0.8))
+            HStack(alignment: .center, spacing: 18) { face(.rectangular); face(.circular); face(.inline) }
+        }
+        .padding(24)
+        .background(LinearGradient(colors: [Color(red: 0.16, green: 0.2, blue: 0.3), Color(red: 0.08, green: 0.09, blue: 0.14)],
+                                   startPoint: .top, endPoint: .bottom))
+    }
+
+    private static func write(_ view: some View, to url: URL, opaque: Bool = false, scale: CGFloat = 1) {
         let renderer = ImageRenderer(content: view)
-        renderer.scale = 1
+        renderer.scale = scale
         renderer.isOpaque = opaque
         guard let cg = renderer.cgImage,
               let png = NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]) else {

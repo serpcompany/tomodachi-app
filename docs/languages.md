@@ -4,7 +4,7 @@ Tomo works with a **language pair**:
 - The **learner language** is the one you speak.
 - The **target language** is the one you're learning.
 
-Japanese-for-English-speakers is just the first pair. No Swift code contains text in a specific language; everything comes from data files (`.github/scripts/check-swift-text.mjs` fails on Japanese in Swift strings, on a time of day formatted without `tomoClockLocale`, which puts it on the learner's 12- or 24-hour clock, and on a Lock Screen inline widget that draws anything but `TomoGlance.inline`, the line the width check measures).
+Japanese-for-English-speakers is just the first pair. No Swift code contains text in a specific language; everything comes from data files (`.github/scripts/check-swift-text.mjs` fails on Japanese in Swift strings, on a time of day formatted without `tomoClockLocale`, which puts it on the learner's 12- or 24-hour clock, on a Lock Screen inline widget that draws anything but `TomoGlance.inline`, the line the width check measures (or that the iPhone's widget hands another face or wraps in a modifier), and on a widget that shows any glance but `TomoGlance.forWidgets`).
 
 ## The two sides
 

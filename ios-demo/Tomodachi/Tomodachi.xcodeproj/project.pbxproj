@@ -15,7 +15,6 @@
 		2AE9D1DC5132E456A1102842 /* TomoPhoneHome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 666A72997ED021BF38D009FD /* TomoPhoneHome.swift */; };
 		418C4567D0A4BF22BD8456C4 /* TomodachiUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9A5AD51CF91AC6085FC8188 /* TomodachiUITests.swift */; };
 		43C83B710033B8A4E45A3326 /* TomoLiveVisit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DD481FC31C8E38E2AB4F657 /* TomoLiveVisit.swift */; };
-		473AFFBA189B29BCEACD06A1 /* TomoMovingMascot.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA5849F648AA4E62CBEBF52E /* TomoMovingMascot.swift */; };
 		55B668E3CF5DF92A2428F6DE /* TomoWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = E56A0CD36F22076E120230DE /* TomoWidgets.swift */; };
 		5A2853E1494B345A841CF220 /* TomoVisitLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 643C75D304AC245CB7F57635 /* TomoVisitLiveActivity.swift */; };
 		65D3A2DECEF7CDCB4AC5EA6E /* TomoVisitActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 413F94AD4C585B825A5624A9 /* TomoVisitActivity.swift */; };
@@ -92,7 +91,6 @@
 		C9A5AD51CF91AC6085FC8188 /* TomodachiUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TomodachiUITests.swift; sourceTree = "<group>"; };
 		D7EBDB597D2052726D407A36 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		E56A0CD36F22076E120230DE /* TomoWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TomoWidgets.swift; sourceTree = "<group>"; };
-		EA5849F648AA4E62CBEBF52E /* TomoMovingMascot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TomoMovingMascot.swift; sourceTree = "<group>"; };
 		EC08497065FFB040EBBFF042 /* TomodachiUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TomodachiUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		ED0CFFD4BB66F948A4C01F77 /* TomoPhoneFirstRun.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TomoPhoneFirstRun.swift; sourceTree = "<group>"; };
 		F81A388C0AC485FCA108A8AF /* TomoSleep1.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = TomoSleep1.ttf; sourceTree = "<group>"; };
@@ -154,7 +152,6 @@
 			children = (
 				B44A800E230C1B199FCC12C2 /* Info.plist */,
 				58E00F9DCAAFBB93C301BC26 /* PrivacyInfo.xcprivacy */,
-				EA5849F648AA4E62CBEBF52E /* TomoMovingMascot.swift */,
 				643C75D304AC245CB7F57635 /* TomoVisitLiveActivity.swift */,
 				E56A0CD36F22076E120230DE /* TomoWidgets.swift */,
 				AD651B7836EDDD8F2EC6F351 /* Widgets.entitlements */,
@@ -435,7 +432,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				473AFFBA189B29BCEACD06A1 /* TomoMovingMascot.swift in Sources */,
 				B1C493B8922D71739E609A43 /* TomoVisitActivity.swift in Sources */,
 				5A2853E1494B345A841CF220 /* TomoVisitLiveActivity.swift in Sources */,
 				55B668E3CF5DF92A2428F6DE /* TomoWidgets.swift in Sources */,

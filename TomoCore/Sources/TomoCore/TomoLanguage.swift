@@ -32,7 +32,11 @@ public struct Localized: Codable, Sendable, Equatable {
 // MARK: - Target language pack
 
 public struct TargetPack: Codable, Sendable {
-    public struct AgeFormat: Codable, Sendable { public let one: String; public let other: String }
+    public struct AgeFormat: Codable, Sendable {
+        public let one: String; public let other: String
+        /// "1さい", "3 años": Tomo's age in the pack's words.
+        public func label(_ n: Int) -> String { (n == 1 ? one : other).replacingOccurrences(of: "{n}", with: "\(n)") }
+    }
     public struct Labels: Codable, Sendable {
         public let words: String, talk: String, again: String, answerPrompt: String, listening: String
     }
@@ -51,6 +55,8 @@ public struct TargetPack: Codable, Sendable {
         public let welcomeBack: SpokenLine?  // first run on a device that joined the learner's Tomo ("Welcome back!")
         public let sayItInMyLanguage: SpokenLine
         public let dontUnderstand: SpokenLine
+        /// What a widget's Tomo calls out while something is waiting: `invite`, else `practice`.
+        public var glanceInvite: String { invite ?? practice }
     }
     /// Tomo's words on its weekly postcard (TomoPostcard.swift): a level-up, signing off, and a week Tomo slept through
     /// (which it never says was quiet).
@@ -172,9 +178,7 @@ public struct TargetPack: Codable, Sendable {
         (levels.firstIndex { $0.age >= age } ?? max(levels.count - 1, 0)) + 1
     }
 
-    public func ageLabel(_ n: Int) -> String {
-        (n == 1 ? age.one : age.other).replacingOccurrences(of: "{n}", with: "\(n)")
-    }
+    public func ageLabel(_ n: Int) -> String { age.label(n) }
 
     /// An answer as Tomo should read it. Japanese typed in romaji ("shigoto shiteru") becomes hiragana
     /// (しごと してる), but only when every word is valid romaji, so English stays English. Other scripts:
@@ -265,17 +269,14 @@ public final class TomoLanguages: ObservableObject {
     public var targetName: String { target.name(learner.id) }
 
     private init() {
-        let urls = Bundle.module.urls(forResourcesWithExtension: "json", subdirectory: "languages") ?? []
-        let decoder = JSONDecoder()
-        var targets: [TargetPack] = [], learners: [LearnerPack] = []
-        for url in urls.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
-            guard let data = try? Data(contentsOf: url) else { continue }
-            if url.lastPathComponent.hasPrefix("ui.") {
-                if let l = try? decoder.decode(LearnerPack.self, from: data) { learners.append(l) }
-            } else {
-                do { targets.append(try decoder.decode(TargetPack.self, from: data)) }
-                catch { NSLog("Tomo: couldn't load language pack \(url.lastPathComponent): \(error)") }
-            }
+        let files = Self.packFiles(), decoder = JSONDecoder()
+        let learners = files.learners.compactMap { file in
+            (try? Data(contentsOf: file.url)).flatMap { try? decoder.decode(LearnerPack.self, from: $0) }
+        }
+        let targets = files.targets.compactMap { file -> TargetPack? in
+            guard let data = try? Data(contentsOf: file.url) else { return nil }
+            do { return try decoder.decode(TargetPack.self, from: data) }
+            catch { NSLog("Tomo: couldn't load language pack \(file.url.lastPathComponent): \(error)"); return nil }
         }
         precondition(!targets.isEmpty && !learners.isEmpty, "No language packs in Resources/languages")
         self.targets = targets
@@ -284,8 +285,11 @@ public final class TomoLanguages: ObservableObject {
         // The system's language is never read: an iPhone or a Mac set to Japanese gets the English interface.
         let env = ProcessInfo.processInfo.environment
         let ud = UserDefaults.standard
-        let tid = Self.targetID(saved: env["TOMO_TARGET"] ?? ud.string(forKey: "tomoTarget"), among: targets.map(\.id))
-        let wanted = env["TOMO_LEARNER"] ?? ud.string(forKey: "tomoLearner") ?? "en"
+        // What isn't saved comes from the first pair, the one a widget shows before the app has run (#249).
+        let first = Self.firstPair(targets: targets.map(\.id), learners: learners.map(\.id))
+        let tid = (env["TOMO_TARGET"] ?? ud.string(forKey: "tomoTarget"))
+            .map { Self.targetID(saved: $0, among: targets.map(\.id)) } ?? first.target
+        let wanted = env["TOMO_LEARNER"] ?? ud.string(forKey: "tomoLearner") ?? first.learner
         let target = targets.first { $0.id == tid } ?? targets[0]
         let (lid, moved) = Self.settle(wanting: wanted, target: target.id, among: learners.map(\.id))
         self.target = target
@@ -317,6 +321,45 @@ public final class TomoLanguages: ObservableObject {
         let allowed = ids.filter { allows(learner: $0, target: target) }
         if allowed.contains(wanted) { return wanted }
         return allowed.contains("en") ? "en" : allowed.first ?? ids.first ?? wanted
+    }
+
+    /// The interface a Tomo starts in when none is saved: English.
+    nonisolated static let firstLearner = "en"
+
+    /// The pair before anyone picks one: Japanese (`targetID`), learned in English (`learnerID` wanting `firstLearner`),
+    /// among the pack ids this build has. Launch takes what isn't saved from it, and a widget shows it before the app
+    /// has run (`firstWords`).
+    nonisolated static func firstPair(targets: [String], learners: [String]) -> (learner: String, target: String) {
+        let target = targetID(saved: nil, among: targets)
+        return (learnerID(wanting: firstLearner, target: target, among: learners), target)
+    }
+
+    /// The packs' files in this build, each list in file-name order, by the one naming rule: `ui.<id>.json` is an
+    /// interface (LearnerPack) and any other `<id>.json` a target, named by its id. Read by `init` and `firstWords`.
+    nonisolated static func packFiles() -> (targets: [(id: String, url: URL)], learners: [(id: String, url: URL)]) {
+        let urls = (Bundle.module.urls(forResourcesWithExtension: "json", subdirectory: "languages") ?? [])
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        var targets: [(id: String, url: URL)] = [], learners: [(id: String, url: URL)] = []
+        for url in urls {
+            let name = url.deletingPathExtension().lastPathComponent
+            if name.hasPrefix("ui.") { learners.append((String(name.dropFirst(3)), url)) } else { targets.append((name, url)) }
+        }
+        return (targets, learners)
+    }
+
+    /// The first pair's words, for a widget that runs before the app ever has (#249). Read from the packs' files alone,
+    /// not `shared` (the app's, on the main actor): the interface pack whole, and from the target only how it says an
+    /// age and Tomo's lines, so a widget never decodes a whole target pack (Japanese is some 770 KB of words). Nil
+    /// only if this build has no packs for it.
+    nonisolated static func firstWords() -> (ui: LearnerPack, age: TargetPack.AgeFormat, lines: TargetPack.Lines)? {
+        struct Greeting: Decodable { let age: TargetPack.AgeFormat; let lines: TargetPack.Lines }
+        let files = packFiles(), decoder = JSONDecoder()
+        let pair = firstPair(targets: files.targets.map(\.id), learners: files.learners.map(\.id))
+        guard let ui = files.learners.first(where: { $0.id == pair.learner }),
+              let target = files.targets.first(where: { $0.id == pair.target }),
+              let learner = try? decoder.decode(LearnerPack.self, from: Data(contentsOf: ui.url)),
+              let words = try? decoder.decode(Greeting.self, from: Data(contentsOf: target.url)) else { return nil }
+        return (learner, words.age, words.lines)
     }
 
     /// The interface at launch for the saved pair. One the rule forbids (ja:ja, saved from Settings' "I speak" before

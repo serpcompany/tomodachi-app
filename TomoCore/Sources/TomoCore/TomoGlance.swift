@@ -39,8 +39,12 @@ public struct TomoGlance: Codable, Sendable, Hashable {
     /// the date: with Tomo's call before it ("あそぼ！ Tomo wants to…") iOS cut it off, even on a 17 Pro (#247).
     public var line: String { waiting ? status : back ?? status }
 
+    /// The Lock Screen's rectangular widget's top line, "3さい · Lv 61", leaving out what's unknown (a saved glance the
+    /// widget can't read has neither), so it never draws a lone dot.
+    public var ageAndLevel: String { [age, level].filter { !$0.isEmpty }.joined(separator: " · ") }
+
     /// The Lock Screen's inline widget, beside the date: `line` alone, as one Text, so iOS can still cut a longer line.
-    /// The widget draws exactly this (`check-swift-text.mjs` holds its `.accessoryInline` case to it) and
+    /// The widget draws exactly this (`check-swift-text.mjs` holds TomoWidgetFace's `.inline` case to it) and
     /// `fitsBesideTheDate` measures it, so what's checked is what the Lock Screen shows (#247).
     public var inline: Text { Text(line) }
 
@@ -88,9 +92,52 @@ public struct TomoGlance: Codable, Sendable, Hashable {
         return g
     }
 
+    /// Nothing at all, a base for checks to fill in. No widget shows it: before the app has written a glance, a widget
+    /// shows a new Tomo (`neverOpened`).
     public static let placeholder = TomoGlance(growth: 0, age: "", level: "", progress: 0, waiting: false,
                                                status: "", nextDue: nil, statusLater: "", about: "",
                                                invite: "", back: nil, play: "", updated: .distantPast)
+
+    /// A glance's words in `ui`, for a Tomo at `level` (the app's, `TomoGame.glance`, and a new Tomo's), before it
+    /// follows the app's rule for whether Tomo wants to play.
+    static func made(growth: Double, age: String, level: Int, progress: Double, _ ui: LearnerPack,
+                     invite: String) -> TomoGlance {
+        TomoGlance(growth: growth, age: age, level: ui("level", ["n": "\(level)"]), progress: progress, waiting: false,
+                   status: "", nextDue: nil, statusLater: ui(state(somethingCounts: true).status),
+                   about: ui("glance.about"), invite: invite, back: nil, play: ui("glance.play"), updated: Date())
+    }
+
+    /// A brand-new Tomo, as the app would write it: 1さい at Lv 1 with an empty bar, wanting to play (a new Tomo has new
+    /// words to learn), lit amber, in `ui`'s words and the target's (its age and call).
+    public static func newTomo(_ ui: LearnerPack, age: TargetPack.AgeFormat, lines: TargetPack.Lines) -> TomoGlance {
+        made(growth: 0, age: age.label(1), level: 1, progress: 0, ui, invite: lines.glanceInvite).cameDue
+    }
+
+    /// What a widget shows before the app has ever run, so nothing is in the App Group yet (#249): a new Tomo in the
+    /// pair the app starts on (`TomoLanguages.firstPair`, English learning Japanese), read from the packs' files. The
+    /// app's own pair isn't known until it runs (it's in the app's settings, not the App Group). Never blank: blank only
+    /// if this build had no packs, and then the app wouldn't run either.
+    public static let neverOpened = TomoLanguages.firstWords().map { newTomo($0.ui, age: $0.age, lines: $0.lines) }
+        ?? placeholder
+
+    /// What a widget shows, from what the app saved to the App Group (`saved`, as stored): the app's last glance, or a
+    /// new Tomo while there's none (`neverOpened`). A saved glance it can't read (written by a build whose glance had
+    /// other fields) is logged, and the widget says a new Tomo's line with no age or level, since the real ones are
+    /// unknown, until the app writes again. The one place a widget's glance comes from (#249): the provider's
+    /// placeholder, snapshot, timeline and gallery text all read `forWidgets`, and `check-swift-text.mjs` holds
+    /// TomoWidgets.swift to it.
+    public static func shown(saved: Data?) -> TomoGlance {
+        guard let saved else { return neverOpened }
+        do { return try JSONDecoder().decode(TomoGlance.self, from: saved) } catch {
+            NSLog("Tomo: the widget couldn't read the app's saved glance, so it says Tomo's line alone: \(error)")
+            var unread = neverOpened
+            unread.age = ""; unread.level = ""
+            return unread
+        }
+    }
+
+    /// What a widget shows now: `shown` on what's saved in the App Group.
+    public static var forWidgets: TomoGlance { shown(saved: savedData) }
 
     // Shared between the app and its widgets through an App Group, which each of them names in its Info.plist
     // (`TomoAppGroup`): the host app's identity, never TomoCore's. Nil where there's none (the Mac).
@@ -98,10 +145,8 @@ public struct TomoGlance: Codable, Sendable, Hashable {
     private static var shared: UserDefaults? { appGroup.flatMap { UserDefaults(suiteName: $0) } }
     private static let key = "tomoGlance"
 
-    public static func load() -> TomoGlance? {
-        guard let data = shared?.data(forKey: key) else { return nil }
-        return try? JSONDecoder().decode(TomoGlance.self, from: data)
-    }
+    /// The glance the app last saved, as stored; nil before it has saved one (and on the Mac, with no App Group).
+    static var savedData: Data? { shared?.data(forKey: key) }
 
     public func save() {
         guard let data = try? JSONEncoder().encode(self) else { return }
@@ -131,6 +176,7 @@ public struct TomoGlance: Codable, Sendable, Hashable {
             + #""invite":"","nextLabel":"","play":"","updated":0}"#
         check((try? JSONDecoder().decode(TomoGlance.self, from: Data(old.utf8))).map { $0.light == nil && $0.back == nil } == true,
               "a glance saved before the light and the app's line still reads, unlit")
+        beforeTheApp(check)
         followsTheApp(check)
         followsTheClock(check)
         fitsBesideTheDate(check)
@@ -174,7 +220,7 @@ public struct TomoGlance: Codable, Sendable, Hashable {
             for target in lang.targets where TomoLanguages.allows(learner: ui.id, target: target.id) {
                 var wants = placeholder
                 wants.waiting = true; wants.status = ui(state(somethingCounts: true).status)
-                wants.invite = target.lines.invite ?? target.lines.practice
+                wants.invite = target.lines.glanceInvite
                 measure("\(ui.id) wants", wants)
             }
             for (hourCycle, at) in [(Locale.HourCycle.zeroToTwentyThree, 22), (.oneToTwelve, 12)] {
@@ -205,6 +251,74 @@ public struct TomoGlance: Codable, Sendable, Hashable {
               + (wrong.isEmpty ? "the widest, " + (widest.map(said) ?? "none") : wrong.joined(separator: ", "))
               + (left.isEmpty ? ""
                  : "; left to #301, not covered and still cut off: " + left.map(said).joined(separator: ", ")))
+    }
+
+    /// Before the app has ever run, a widget shows a new Tomo, never a blank (#249): in every ui pack, with each target it
+    /// may learn, 1さい at Lv 1 with an empty bar, wanting to play, lit amber, and every word a widget draws is real (none
+    /// empty, none a key the pack lacks). It's what the app writes for a new Tomo: the app's rule, followed on a new
+    /// Tomo's words, changes nothing. The widget's own (`neverOpened`, read from the packs' files alone) is the first
+    /// pair's, and it's what a widget shows while nothing is saved (`shown`); once the app has saved a glance, the
+    /// widget shows that one, and one it can't read gets that new Tomo's line with no age or level.
+    @MainActor private static func beforeTheApp(_ check: (Bool, String) -> Void) {
+        let lang = TomoLanguages.shared
+        // What a new Tomo's age and level say, written out rather than worked out by the code under test; a pack
+        // added later is held to its words having a 1 and no placeholder left.
+        let ages = ["ja": "1さい", "en": "age 1", "es": "1 año"]   // text-ok: the packs' age 1, the check's expectation
+        let levels = ["en": "Lv 1", "ja": "Lv 1"]
+        func says(_ word: String, _ expected: String?) -> Bool {
+            expected.map { word == $0 } ?? (word.contains("1") && !word.contains("{"))
+        }
+        var said: [String] = [], wrong: [String] = []
+        for ui in lang.learners {
+            for target in lang.targets where TomoLanguages.allows(learner: ui.id, target: target.id) {
+                let g = newTomo(ui, age: target.age, lines: target.lines)
+                let keys = ["level", "glance.wants", "glance.about", "glance.play"].filter { ui.strings[$0] == nil }
+                let words: KeyValuePairs = ["age": g.age, "level": g.level, "line": g.line, "about": g.about,
+                                            "play": g.play, "call": g.invite]
+                let blank = words.filter { $0.value.trimmingCharacters(in: .whitespaces).isEmpty }.map(\.key)
+                let pair = "\(ui.id) learning \(target.id)"
+                said.append("\(pair) \"\(g.age) · \(g.level) · \(g.line)\"")
+                if !keys.isEmpty || !blank.isEmpty { wrong.append("\(pair) lacks \((keys + blank).joined(separator: ", "))") }
+                if !(g.waiting && g.light == .waiting && g.status == ui("glance.wants") && g.back == nil
+                     && g.nextDue == nil && g.progress == 0 && g.growth == 0 && says(g.age, ages[target.id])
+                     && says(g.level, levels[ui.id])) {
+                    wrong.append("\(pair) isn't a new Tomo wanting to play")
+                }
+            }
+        }
+        check(!said.isEmpty && wrong.isEmpty,
+              "before the app has run, a widget shows a new Tomo wanting to play, lit amber, never a blank: "
+              + (wrong.isEmpty ? said.joined(separator: ", ") : wrong.joined(separator: "; ")))
+
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tomo-glance-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let new = newTomo(lang.learner, age: lang.target.age, lines: lang.target.lines)
+        var followed = new
+        followed.follow(TomoProgress(pack: lang.target, learner: lang.learner.id, directory: dir), lang)
+        check(followed == new, "a new Tomo's glance is what the app writes for one: its rule, on a new Tomo's words, "
+              + "has it want to play too")
+
+        let first = TomoLanguages.firstPair(targets: lang.targets.map(\.id), learners: lang.learners.map(\.id))
+        var widget = neverOpened, expected = lang.learners.first { $0.id == first.learner }.flatMap { ui in
+            lang.targets.first { $0.id == first.target }.map { newTomo(ui, age: $0.age, lines: $0.lines) }
+        }
+        widget.updated = .distantPast; expected?.updated = .distantPast
+        var saved = made(growth: 2, age: "-", level: 7, progress: 0.5, lang.learner, invite: "-")
+        saved.updated = Date(timeIntervalSinceReferenceDate: 0)
+        let kept = (try? JSONEncoder().encode(saved)).map { shown(saved: $0) }
+        check(widget == expected && shown(saved: nil) == neverOpened && saved != neverOpened && kept == saved,
+              "the widget's own new Tomo, read from the packs' files alone, is the \(first.learner) learning "
+              + "\(first.target) one; a widget shows it while nothing is saved (\"\(neverOpened.age) · "
+              + "\(neverOpened.level) · \(neverOpened.line)\", gallery text \"\(neverOpened.about)\"), and the app's "
+              + "glance as saved once there's one")
+
+        var fields = (try? JSONEncoder().encode(saved)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        fields?["about"] = nil
+        let unread = fields.flatMap { try? JSONSerialization.data(withJSONObject: $0) }.map { shown(saved: $0) }
+        check(unread?.line == neverOpened.line && unread?.age == "" && unread?.level == "" && unread?.ageAndLevel == ""
+              && unread?.about == neverOpened.about && unread?.progress == 0 && neverOpened.ageAndLevel.contains(" · "),
+              "a saved glance a widget can't read (one missing its gallery text) says a new Tomo's line, \""
+              + "\(neverOpened.line)\", with no age or level, rather than a new Tomo's 1 or a blank")
     }
 
     /// The Lock Screen card, the Dynamic Island and the widgets say what the app says (#192), on a testing Tomo in a
@@ -259,12 +373,9 @@ public struct TomoGlance: Codable, Sendable, Hashable {
 extension TomoGame {
     /// Tomo right now, for a widget: what the app says (`TomoGlance.follow`).
     public var glance: TomoGlance {
-        let lang = TomoLanguages.shared, ui = lang.learner
-        var g = TomoGlance(growth: Double(min(max(stage - 1, 0), TomoLook.ages - 1)), age: age,
-                           level: ui("level", ["n": "\(level)"]), progress: levelProgress, waiting: false, status: "",
-                           nextDue: nil, statusLater: ui(TomoGlance.state(somethingCounts: true).status),
-                           about: ui("glance.about"), invite: lang.target.lines.invite ?? lang.target.lines.practice,
-                           back: nil, play: ui("glance.play"), updated: Date())
+        let lang = TomoLanguages.shared
+        var g = TomoGlance.made(growth: Double(min(max(stage - 1, 0), TomoLook.ages - 1)), age: age, level: level,
+                                progress: levelProgress, lang.learner, invite: lang.target.lines.glanceInvite)
         g.follow(progress, lang)
         return g
     }

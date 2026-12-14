@@ -17,7 +17,16 @@ you look at it, and so is a round open on the Lock Screen card (`TomoLiveVisit.i
 Widgets can't run the game: the app writes a `TomoGlance` (age, level, bar, what Tomo's doing and
 the `TomoMoment` it's lit in, never a count, in the learner's language) to the App Group
 `group.com.zenbujapanese.tomo`, and the widget draws it, with the mascot moving through a font of
-its own frames (`TomoMovingMascot`; [decisions-2026-10-06.md](decisions-2026-10-06.md)). Each
+its own frames (`TomoMovingMascot`; [decisions-2026-10-06.md](decisions-2026-10-06.md)). Before
+the app has ever run there's no glance, and the widgets and the gallery show a new Tomo instead,
+never a blank: 1さい at Lv 1, an empty bar, wanting to play, in the pair the app starts on (English
+learning Japanese: the learner's own pair is in the app's settings, which a widget can't read)
+(`TomoGlance.neverOpened`, read from the packs' files;
+[#249](https://github.com/serpcompany/tomodachi-app/issues/249), checked by `TomoGlance.selfTest`
+in every pair). Every glance the widget shows comes from one function, `TomoGlance.shown` (read
+through `forWidgets`), which the self-test checks and `check-swift-text.mjs` holds the widget to. A
+saved glance it can't read is logged and says that new Tomo's line with no age or level. What each family draws is TomoCore's `TomoWidgetFace`, so the Mac renders the
+widgets headless (`TOMO_RENDER_WIDGETS`, [debug-flags.md](debug-flags.md)). Each
 widget says what Tomo's doing in the glance's one line (`TomoGlance.line`: "Tomo wants to play", or
 when it's back), and the Lock Screen's inline widget draws exactly `TomoGlance.inline`, that line
 alone, never Tomo's call before it, so it fits beside the date on an SE
@@ -44,9 +53,9 @@ the one on the Lock Screen, stale or not, and ends any others (`TomoLockCard`).
 | `Tomodachi/Sources/TomoPhoneFirstRun.swift` | The first run, full screen over the tabs; `TomoPhoneShell` holds the game, the Lock Screen card and the reminders until it's done (`endFirstRun`) |
 | `Tomodachi/Sources/TomoPhoneView.swift` | The play screen: header and level bar, `TomoBlobView` under its frame's top (`Stage.playTab`, [character.md](character.md); tap: a poke; long press: love, `TomoLoveCooldown`), what Tomo says, the result, the answers |
 | `Tomodachi/Sources/TomoWordSheet.swift` | Tap a word in Tomo's line: its word card, with Open in Zenbu and the iPhone's dictionary (`UIReferenceLibraryViewController`) |
-| `Tomodachi/Widgets/TomoWidgets.swift` | The Home Screen widget (small, medium) and the Lock Screen widget (rectangular, circular, inline): reads the `TomoGlance` the shell writes to the App Group, draws the mascot with `TomoMovingMascot` (Lock Screen: text and a gauge) |
+| `Tomodachi/Widgets/TomoWidgets.swift` | The Home Screen widget (small, medium) and the Lock Screen widget (rectangular, circular, inline): reads the `TomoGlance` the shell writes to the App Group (`TomoGlance.forWidgets`: a new Tomo before there's one) and draws TomoCore's `TomoWidgetFace` for its family, which draws the mascot with `TomoMovingMascot` (Lock Screen: text and a gauge) |
 | `Tomodachi/Sources/TomoLiveVisit.swift`, `Shared/TomoVisitActivity.swift`, `Widgets/TomoVisitLiveActivity.swift` | Tomo's Lock Screen card and Dynamic Island (a Live Activity, only once the learner said yes): "Tomo wants to play" with the experience bar and a Play button that opens one round on the card (`TomoPlayIntent`, `TomoAnswerIntent`), or asleep, saying when it's back in the app's own line ("Back at 10:12", `TomoGlance.back`) |
-| `Tomodachi/Widgets/TomoMovingMascot.swift`, `Widgets/Fonts/` | The mascot moving on widgets and the Lock Screen: a seconds timer set in a font whose digits are frames of the mascot (`TomoLook.mascot`). Rebuild the fonts after changing the mascot or Tomo's drawing: `TOMO_RENDER_CARD_FRAMES=<dir>` on the Mac app, then `python3 ios-demo/scripts/make-frame-font.py <dir> ios-demo/Tomodachi/Widgets/Fonts` (needs `pip install fonttools pillow`) |
+| `Widgets/Fonts/` (`TomoMovingMascot` is in TomoCore) | The mascot moving on widgets and the Lock Screen: a seconds timer set in a font whose digits are frames of the mascot (`TomoLook.mascot`). Rebuild the fonts after changing the mascot or Tomo's drawing: `TOMO_RENDER_CARD_FRAMES=<dir>` on the Mac app, then `python3 ios-demo/scripts/make-frame-font.py <dir> ios-demo/Tomodachi/Widgets/Fonts` (needs `pip install fonttools pillow`) |
 | `Tomodachi/project.yml` | XcodeGen spec. iOS 18+, iPhone only, bundle ID `com.zenbujapanese.tomo` (same as the Mac app); a Debug build is its own app, `com.zenbujapanese.tomo.debug` ("Tomodachi Debug", widgets `….debug.widgets`, App Group `group.com.zenbujapanese.tomo.debug`, [#54](https://github.com/serpcompany/tomodachi-app/issues/54)). No microphone or speech-recognition permission: answers are choices, and TomoCore leaves its listener out of iOS builds. The last build phase of the app and the widget runs `scripts/strip-packs.sh`, which leaves the Spanish draft pack out (the iPhone has no way to pick it) |
 
 Paths are under `ios-demo/`.
