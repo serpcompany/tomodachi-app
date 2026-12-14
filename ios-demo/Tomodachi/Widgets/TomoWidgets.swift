@@ -8,9 +8,9 @@ import WidgetKit
 // the moment's amber as small Tomo glows on the Mac (TomoMoment), or it rests until a time ("Back at 10:12").
 // Small: Tomo, its age, and what it's doing. Medium: the same plus the level and its experience bar. On the Lock
 // Screen (the first run's widget how-to points there): age and level with the bar and what Tomo's doing
-// (rectangular), the bar around Tomo's age (circular), or one line (inline); iOS draws these in one tint, so they're
-// text and a gauge. The app writes a TomoGlance to the App Group whenever progress changes and asks WidgetKit to
-// reload; when Tomo rests, a second entry has it want to play when something counts again (`cameDue`).
+// (rectangular), the bar around Tomo's age (circular), or that line alone (inline); iOS draws these in one tint, so
+// they're text and a gauge. The app writes a TomoGlance to the App Group whenever progress changes and asks WidgetKit
+// to reload; when Tomo rests, a second entry has it want to play when something counts again (`cameDue`).
 // Tomo moves the way it does on the Lock Screen (TomoMovingMascot): asking when it wants to play, asleep otherwise.
 
 @main
@@ -92,7 +92,7 @@ struct TomoWidgetView: View {
             .gaugeStyle(.accessoryCircularCapacity)
             .widgetAccentable()
         case .accessoryInline:
-            if glance.waiting { Text("\(glance.invite) \(glance.status)") } else { TomoGlanceLine.text(glance) }
+            TomoGlanceLine.text(glance)   // one thing beside the date, so it fits on an SE (#247)
         default:
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(glance.age) · \(glance.level)")
@@ -172,10 +172,8 @@ struct TomoGlanceLine: View {
             .lineLimit(lines).minimumScaleFactor(0.7)
     }
 
-    /// The words alone (the Lock Screen draws them in its own tint).
-    static func text(_ glance: TomoGlance) -> Text {
-        Text(glance.waiting ? glance.status : glance.back ?? glance.status)
-    }
+    /// The words alone (the Lock Screen draws them in its own tint): one Text, so iOS can still cut a longer line.
+    static func text(_ glance: TomoGlance) -> Text { Text(glance.line) }
 }
 
 /// The moment's light where iOS draws Tomo: the colours TomoMoment gives the Mac's card and notch.

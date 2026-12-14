@@ -17,7 +17,11 @@ you look at it, and so is a round open on the Lock Screen card (`TomoLiveVisit.i
 Widgets can't run the game: the app writes a `TomoGlance` (age, level, bar, what Tomo's doing and
 the `TomoMoment` it's lit in, never a count, in the learner's language) to the App Group
 `group.com.zenbujapanese.tomo`, and the widget draws it, with the mascot moving through a font of
-its own frames (`TomoMovingMascot`; [decisions-2026-10-06.md](decisions-2026-10-06.md)). The same
+its own frames (`TomoMovingMascot`; [decisions-2026-10-06.md](decisions-2026-10-06.md)). Each says
+what Tomo's doing in the glance's one line (`TomoGlance.line`: "Tomo wants to play", or when it's
+back), and the Lock Screen's inline widget says that line alone, never Tomo's call before it, so it
+fits beside the date on an SE ([#247](https://github.com/serpcompany/tomodachi-app/issues/247);
+checked in `TomoGlance.selfTest`). The same
 glance drives Tomo's Lock Screen card, a Live Activity (`TomoLiveVisit` in the app,
 `TomoVisitLiveActivity` in the extension), once the learner said yes to it; it takes the app's rule,
 time and words (`TomoGlance.follow`, times via `tomoClockLocale`), and its stale date is when

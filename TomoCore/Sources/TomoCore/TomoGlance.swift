@@ -33,6 +33,11 @@ public struct TomoGlance: Codable, Sendable, Hashable {
     /// The moment's light, if any (`moment`).
     public var light: TomoMoment? { moment.flatMap(TomoMoment.init(rawValue:)) }
 
+    /// What Tomo is doing, in one short line, as every widget says it: "Tomo wants to play", or when it's back (the
+    /// app's own line, "Back at 10:12"), else "Tomo is resting". The Lock Screen's inline widget says this alone beside
+    /// the date: with Tomo's call before it ("あそぼ！ Tomo wants to…") iOS cut it off, even on a 17 Pro (#247).
+    public var line: String { waiting ? status : back ?? status }
+
     public init(growth: Double, age: String, level: String, progress: Double, waiting: Bool, status: String,
                 nextDue: Date?, statusLater: String, about: String, invite: String, back: String?, play: String,
                 updated: Date, moment: TomoMoment? = nil) {
@@ -122,7 +127,52 @@ public struct TomoGlance: Codable, Sendable, Hashable {
               "a glance saved before the light and the app's line still reads, unlit")
         followsTheApp(check)
         followsTheClock(check)
+        fitsBesideTheDate(check)
         TomoGame.restLinesSelfTest(check)
+    }
+
+    /// The room an SE's Lock Screen leaves the inline widget beside the date, at `inlineSize` pt semibold: as wide as
+    /// what it showed there before iOS cut it off (#247). The 17 Pro showed one more letter.
+    static let inlineSize: CGFloat = 17
+    @MainActor static var inlineRoom: CGFloat {
+        TomoLargeTextCheck.width("あそぼ！ Tomo wants t…", size: inlineSize, weight: .semibold)   // text-ok: what an SE showed beside the date (#247), a measuring stick
+    }
+
+    /// The Lock Screen's inline widget says one thing (`line`), in every ui pack, and it fits beside the date on an SE
+    /// (#247): Tomo wants to play, with no call before it; resting; and back at a time today, on a 24-hour clock in
+    /// either language and a 12-hour one in English. Measured with SwiftUI's own text layout.
+    @MainActor private static func fitsBesideTheDate(_ check: (Bool, String) -> Void) {
+        let lang = TomoLanguages.shared, room = inlineRoom
+        var lines = 0, wrong: [String] = [], widest = (w: CGFloat(0), line: "")
+        for ui in lang.learners {
+            var rests = placeholder
+            rests.status = ui(state(somethingCounts: false).status)
+            var said = [rests.line]
+            for target in lang.targets where TomoLanguages.allows(learner: ui.id, target: target.id) {
+                var wants = placeholder
+                wants.waiting = true; wants.status = ui(state(somethingCounts: true).status)
+                wants.invite = target.lines.invite ?? target.lines.practice
+                if wants.line != wants.status { wrong.append("\(ui.id) says \"\(wants.line)\" while Tomo wants to play") }
+                said.append(wants.line)
+            }
+            for (hourCycle, at) in [(Locale.HourCycle.zeroToTwentyThree, 22), (.oneToTwelve, 12)]
+            where hourCycle == .zeroToTwentyThree || ui.id == "en" {
+                var back = rests
+                back.back = timeText("rest.back", until: TomoGame.wallDate(hour: at, minute: 58), ui, hourCycle: hourCycle)
+                said.append(back.line)
+            }
+            for line in said {
+                lines += 1
+                let w = TomoLargeTextCheck.width(line, size: inlineSize, weight: .semibold)
+                if w > widest.w { widest = (w, line) }
+                if line.isEmpty || w > room { wrong.append("\(ui.id) \"\(line)\" (" + String(format: "%.0f pt", w) + ")") }
+            }
+        }
+        check(lines > 0 && wrong.isEmpty,
+              "the Lock Screen's inline widget says one thing, Tomo's line with no call before it, and each of its "
+              + "\(lines) lines fits beside the date on an SE (" + String(format: "%.0f pt", room) + "): "
+              + (wrong.isEmpty ? String(format: "the widest, \"\(widest.line)\", is %.0f pt", widest.w)
+                 : wrong.joined(separator: ", ")))
     }
 
     /// The Lock Screen card, the Dynamic Island and the widgets say what the app says (#192), on a testing Tomo in a
