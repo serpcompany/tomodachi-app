@@ -152,6 +152,7 @@ enum TomoIslandSelfTest {
                                       width: GoalLine.textWidth)   // one line, never cut (#211)
         TomoIdentity.selfTest(check)   // a Debug build is its own app, with its own data folder and keychain (#54)
         TomoLoginItem.selfTest(check)   // and never opens at login (#54)
+        TomoZenbuAccount.selfTest(check)   // the Zenbu account's rules: answers, what's kept, the card (#294)
         return ok
     }
 

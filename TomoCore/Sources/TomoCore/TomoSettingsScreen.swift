@@ -2,7 +2,8 @@ import SwiftUI
 
 // MARK: - Settings, the same on the Mac and the iPhone
 //
-// How often Tomo visits and how a visit starts (the Mac's), new words a day, Tomo's voice and sounds; what only this device has (the `device`
+// First, while Tomo teaches Japanese, Tomo's card for the learner's Zenbu account (TomoZenbuCard, #294). Then:
+// how often Tomo visits and how a visit starts (the Mac's), new words a day, Tomo's voice and sounds; what only this device has (the `device`
 // slot: open at login on the Mac, reminders and the Lock Screen card on the iPhone); the language Tomodachi's text is in, when there's more
 // than one to pick (never the one Tomo speaks, `TomoLanguages.learnerChoices`: none while Japanese is the only target); and Start over, which always
 // asks first (`TomoScreenNav.confirmingStartOver`, so the Mac's menu bar item asks the same way). The "I'm learning"
@@ -30,6 +31,8 @@ public struct TomoSettingsScreen<Device: View, More: View>: View {
 
     public var body: some View {
         Form {
+            TomoZenbuSettings()   // Tomo's Zenbu card and the account, while Tomo teaches Japanese (#294)
+
             Section {
                 #if os(macOS)
                 // The iPhone's cadence is its reminders (the `device` slot, TomoReminderSettingsView): visits by the
@@ -91,6 +94,7 @@ public struct TomoSettingsScreen<Device: View, More: View>: View {
             more
         }
         .formStyle(.grouped)
+        .tomoZenbuSheets()
         .alert(lang.learner("startOver.title"), isPresented: $nav.confirmingStartOver) {
             Button(lang.learner("startOver.confirm"), role: .destructive) {
                 game.startOver()

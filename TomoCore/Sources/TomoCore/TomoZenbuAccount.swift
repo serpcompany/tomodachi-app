@@ -1,0 +1,576 @@
+import CryptoKit
+import Foundation
+import os
+
+// MARK: - The learner's Zenbu account on this device (#294)
+//
+// Signing in to Zenbu (an emailed code today; Google and Apple are #312), signing out, and whether the account
+// includes sync, for the card at the top of Settings (TomoZenbuCard). The rules, which the self-test checks:
+//
+// - **The session token is a secret.** It's kept in the Keychain (`Keychain.Access.afterFirstUnlock`: this device
+//   only, readable after the first unlock, in the data protection keychain on the Mac too), in an item for its data
+//   folder (`TomoZenbuKeychainTokens.key`), so a TOMO_DATA_DIR run never drops the app's session, sent only to `/v1/auth`,
+//   and never logged or printed. The 15-minute access token it buys stays in memory, used only for that session (one
+//   that arrives after the session changed is dropped), and is asked for again a minute before it expires, or once
+//   after a 401.
+// - **What else is kept is apart from Tomo.** `zenbu-account.json` in the data folder (TomoStore.directory, so it
+//   follows TOMO_DATA_DIR) says who's signed in and the account's sync state; Tomo's store and its iCloud sync
+//   (TomoSync's `tomo` and `item` tables) never see it.
+// - **The two agree at launch.** A token with no account beside it (the iPhone keeps the Keychain through a reinstall)
+//   is signed out, as below; an account with no token (a backup restored on a new phone) is signed out by Zenbu.
+// - **Signing out reaches Zenbu, sooner or later.** It signs out here at once, and the token moves to a Keychain item
+//   of its own ("signing out") until Zenbu answers the sign-out with a 2xx or a 401, so a session never stays live
+//   there for its 60 days because the learner was offline. It's sent again at the next launch and Settings visit.
+// - **Zenbu can end the session.** A 401 from `/v1/auth/token` signs the learner out on this device ("Signed out of
+//   Zenbu", sign in again); nothing of Tomo's is lost.
+// - **Sync belongs to its account.** Its state is kept through signing out, so the same account signing in again
+//   carries on, and dropped when a different account signs in on this device.
+// - **Sync is asked, never timed.** One call to `/v1/sync` after signing in, on Sync now, and when Settings shows if the
+//   last answer is over 15 minutes old. A 402 `subscription_required` means the account doesn't include sync: the card
+//   says so, plainly, and Tomodachi carries on. Nothing is sold here. The Known-words sync (#295) rides on this call.
+// - **Only while Tomo teaches Japanese**, the language Zenbu teaches, and only in a build with a service.
+
+@MainActor
+public final class TomoZenbuAccount: ObservableObject {
+    public static let shared = TomoZenbuAccount.forThisApp()
+
+    /// The language Zenbu teaches: the card shows only while Tomo teaches it.
+    public nonisolated static let language = "ja"
+    /// How old the last answer about sync may be before Settings asks again.
+    public nonisolated static let checkAfter: TimeInterval = 15 * 60
+    /// Wrong codes in a row before the code sheet asks for a new one (the service stops at 5 too).
+    public nonisolated static let maxTries = 5
+
+    /// How the account signed in: an emailed code today (Google and Apple come with #312, with their words).
+    public enum Method: String, Codable, Sendable { case email }
+
+    /// What this device keeps: `zenbu-account.json` in the data folder.
+    public struct Saved: Codable, Equatable, Sendable {
+        public struct Account: Codable, Equatable, Sendable {
+            public var userID: String
+            public var email: String
+            public var method: Method
+        }
+        /// An account's sync: whether it's included (nil: not asked yet), when that was last asked, and when it last
+        /// synced.
+        public struct Sync: Codable, Equatable, Sendable {
+            public var userID: String
+            public var included: Bool?
+            public var checked: Date?
+            public var synced: Date?
+        }
+        /// Who's signed in on this device; nil when nobody is.
+        public var account: Account?
+        /// Zenbu ended the session: the card asks the learner to sign in again.
+        public var ended = false
+        /// The last account's sync state, kept through signing out.
+        public var sync: Sync?
+    }
+
+    /// What the card shows.
+    public enum Card: Equatable, Sendable { case signedOut, connected, noSync, ended }
+
+    /// The sign-in sheet: its step, and what it says.
+    public struct Flow: Equatable, Sendable {
+        public enum Step: Equatable, Sendable { case email, code, checking }
+        public var step: Step = .email
+        /// The address the code went to.
+        public var email = ""
+        /// A ui key: what went wrong (red), or what happened (`info`).
+        public var error: String?
+        public var info: String?
+        public var tries = 0
+        /// A request is out: its button waits.
+        public var busy = false
+        public var locked: Bool { tries >= TomoZenbuAccount.maxTries }
+    }
+
+    /// A moment Tomo reacts to on the card; `count` makes each one new.
+    public struct Moment: Equatable, Sendable {
+        public enum Kind: Sendable { case linked, noSync, ended, farewell }
+        public var kind: Kind?
+        public var count = 0
+    }
+
+    @Published public private(set) var saved: Saved
+    @Published public private(set) var syncing = false
+    @Published public private(set) var flow: Flow?
+    @Published public var confirmingSignOut = false
+    /// Just signed out: Tomo waves and says see you, until Settings is left.
+    @Published public private(set) var farewell = false
+    @Published public private(set) var moment = Moment()
+
+    /// The service, or nil in a build without one.
+    public let service: URL?
+    private let session: URLSession
+    private let tokens: TomoZenbuTokenStore
+    /// Sessions signed out here that Zenbu hasn't heard about yet, one per line.
+    private let signingOut: TomoZenbuTokenStore
+    /// A run of `finishSigningOut` is under way: it picks up a sign-out added meanwhile.
+    private var finishing = false
+    private let directory: URL
+    private let now: () -> Date
+    private let learnerLanguage: () -> String
+    /// The session token, as the Keychain gave it (or kept here for this run if the Keychain refused it).
+    private var sessionToken: String?
+    /// The access token in memory, and the session it was bought with: it's used only while that session is this one.
+    private var access: (session: String, token: String, expires: Date)?
+    private static let log = Logger(subsystem: "com.zenbujapanese.tomo", category: "zenbu")
+
+    public init(service: URL?, tokens: TomoZenbuTokenStore, signingOut: TomoZenbuTokenStore, directory: URL,
+                session: URLSession? = nil,
+                language: @escaping () -> String = { TomoLanguages.shared.learner.id },
+                now: @escaping () -> Date = Date.init) {
+        self.service = service
+        self.session = session ?? TomoZenbuAPI.session()
+        self.tokens = tokens
+        self.signingOut = signingOut
+        self.directory = directory
+        self.now = now
+        self.learnerLanguage = language
+        let file = Self.load(from: directory)
+        let token = tokens.load()
+        let launch = Self.atLaunch(file, hasToken: token != nil)
+        saved = launch.saved
+        sessionToken = launch.dropToken ? nil : token
+        if launch.dropToken, let token {
+            waitingToSignOut.append(token)
+            tokens.delete()
+        }
+        if launch.saved != file { save() }
+    }
+
+    /// The app's account: this build's service, the Keychain, the data folder. In a Debug build with
+    /// TOMO_ZENBU_STAND_IN, the stand-in, a token in memory, and the state its words ask for (TomoZenbuStandIn).
+    private static func forThisApp() -> TomoZenbuAccount {
+        #if DEBUG
+        if let words = TomoZenbuStandIn.words {
+            TomoZenbuStandIn.startFromEnvironment()
+            let tokens = TomoZenbuMemoryTokens(), signingOut = TomoZenbuMemoryTokens()
+            var seed = Saved()
+            if words.contains("signedin") {
+                let id = "stand-in-" + TomoZenbuStandIn.learner, refused = words.contains("nosync")
+                seed.account = .init(userID: id, email: TomoZenbuStandIn.learner, method: .email)
+                seed.sync = .init(userID: id, included: !refused, checked: Date(), synced: refused ? nil : Date())
+                tokens.save(TomoZenbuStandIn.seededSession)
+            }
+            seed.ended = words.contains("ended")
+            Self.write(seed, to: TomoStore.directory)
+            let account = TomoZenbuAccount(service: TomoZenbuStandIn.url, tokens: tokens, signingOut: signingOut,
+                                           directory: TomoStore.directory)
+            account.openFromEnvironment()
+            return account
+        }
+        #endif
+        let key = TomoZenbuKeychainTokens.key(for: TomoStore.directory)
+        return TomoZenbuAccount(service: TomoZenbuService.url, tokens: TomoZenbuKeychainTokens(key: key),
+                                signingOut: TomoZenbuKeychainTokens(key: key + "-signing-out"),
+                                directory: TomoStore.directory)
+    }
+
+    /// The app launched: a sign-out Zenbu hasn't heard about is sent again. Nothing at all in a build without a service.
+    public static func launched() {
+        #if DEBUG
+        let standIn = TomoZenbuStandIn.words != nil
+        #else
+        let standIn = false
+        #endif
+        guard TomoZenbuService.url != nil || standIn else { return }
+        Task { await shared.finishSigningOut() }
+    }
+
+    #if DEBUG
+    /// TOMO_ZENBU_OPEN opens a sheet for screenshots: `signIn`, `code`, `codeError` (a wrong code), `checking`, or
+    /// `signOut` (docs/debug-flags.md).
+    private func openFromEnvironment() {
+        switch ProcessInfo.processInfo.environment["TOMO_ZENBU_OPEN"] {
+        case "signIn": flow = Flow()
+        case "code": flow = Flow(step: .code, email: TomoZenbuStandIn.learner)
+        case "codeError": flow = Flow(step: .code, email: TomoZenbuStandIn.learner, error: "zenbu.error.wrongCode", tries: 1)
+        case "checking": flow = Flow(step: .checking, email: TomoZenbuStandIn.learner)
+        case "signOut": confirmingSignOut = saved.account != nil
+        default: break
+        }
+    }
+    #endif
+
+    // MARK: What the card shows
+
+    public var card: Card { Self.card(saved) }
+
+    /// Whether Settings shows the card: only while Tomo teaches the language Zenbu teaches, in a build with a service.
+    public static func offered(target: String, service: URL?) -> Bool { target == language && service != nil }
+
+    /// Tomo's lines for the card in Settings, or nil when it shows none: not `offered` here, or a pack with no `zenbu`
+    /// block. The card's only gate (TomoZenbuSettings).
+    public static func lines(for target: TargetPack, service: URL?) -> TargetPack.ZenbuLines? {
+        offered(target: target.id, service: service) ? target.zenbu : nil
+    }
+
+    public static func card(_ saved: Saved) -> Card {
+        if saved.account != nil { return saved.sync?.included == false ? .noSync : .connected }
+        return saved.ended ? .ended : .signedOut
+    }
+
+    /// What Tomo says on the card.
+    public static func line(_ card: Card, farewell: Bool, in lines: TargetPack.ZenbuLines) -> TargetPack.SpokenLine {
+        switch card {
+        case .signedOut: farewell ? lines.seeYou : lines.invite
+        case .connected: lines.linked
+        case .noSync: lines.noSync
+        case .ended: lines.huh
+        }
+    }
+
+    /// "Checked just now", "Checked 4 min ago", "Checked yesterday" (until #295 syncs Known words, a sync only asks
+    /// whether the account includes it); nil before the first. As a ui key and its values.
+    public static func synced(_ date: Date?, now: Date, learner: String) -> (key: String, values: [String: String])? {
+        guard let date else { return nil }
+        let minutes = max(0, Int(now.timeIntervalSince(date) / 60))
+        if minutes < 1 { return ("zenbu.synced.now", [:]) }
+        if minutes < 60 { return ("zenbu.synced.minutes", ["n": String(minutes)]) }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = Locale(identifier: learner)
+        formatter.dateTimeStyle = .named
+        return ("zenbu.synced.earlier", ["when": formatter.localizedString(for: date, relativeTo: now)])
+    }
+
+    // MARK: Signing in with an emailed code
+
+    /// Opens the sign-in sheet.
+    public func connect() {
+        farewell = false
+        flow = Flow()
+    }
+
+    /// Closes the sheet. Not while the code is being checked: that sheet has no Cancel.
+    public func cancel() {
+        guard flow?.step != .checking else { return }
+        flow = nil
+    }
+
+    /// An address the service could send to: something@something.something, nothing blank.
+    public nonisolated static func isEmail(_ text: String) -> Bool {
+        text.trimmingCharacters(in: .whitespaces).range(of: #"^[^\s@]+@[^\s@]+\.[^\s@]+$"#, options: .regularExpression) != nil
+    }
+
+    /// Asks Zenbu to email a code, then shows the code step.
+    public func sendCode(to text: String) async {
+        let email = text.trimmingCharacters(in: .whitespaces)
+        guard let api, var f = flow, f.step == .email, !f.busy, Self.isEmail(email) else { return }
+        f.busy = true
+        f.error = nil
+        flow = f
+        do {
+            try await api.sendCode(email: email)
+            guard flow != nil else { return }
+            flow = Flow(step: .code, email: email)
+        } catch {
+            guard var f = flow else { return }
+            f.busy = false
+            f.error = Self.message(for: error)
+            flow = f
+        }
+    }
+
+    /// A new code to the same address: the count of wrong ones starts again.
+    public func resend() async {
+        guard let api, var f = flow, f.step == .code, !f.busy else { return }
+        f.busy = true
+        flow = f
+        do {
+            try await api.sendCode(email: f.email)
+            guard flow != nil else { return }
+            flow = Flow(step: .code, email: f.email, info: "zenbu.code.resent")
+        } catch {
+            guard var f = flow else { return }
+            f.busy = false
+            f.info = nil
+            f.error = Self.message(for: error)
+            flow = f
+        }
+    }
+
+    /// Back to the email step.
+    public func useAnotherEmail() {
+        guard let f = flow, f.step == .code, !f.busy else { return }
+        flow = Flow(email: f.email)
+    }
+
+    /// Signs in with the code; then asks once whether the account includes sync, still on "Signing in…", so the card
+    /// and Tomo's reaction are right the first time.
+    public func submit(code text: String) async {
+        let code = text.filter(\.isNumber)
+        guard let api, var f = flow, f.step == .code, !f.busy, !f.locked, code.count == 6 else { return }
+        f.step = .checking
+        f.error = nil
+        f.info = nil
+        flow = f
+        do {
+            let answer = try await api.signIn(email: f.email, code: code)
+            signedIn(session: answer.session, user: answer.user, method: .email)
+            await check()
+            flow = nil
+            react(card == .noSync ? .noSync : .linked)
+        } catch {
+            var back = f
+            back.step = .code
+            if case .refused(_, let reason)? = error as? TomoZenbuAPI.Failure {
+                if reason == "invalid_otp" { back.tries += 1 }
+                if reason == "too_many_attempts" { back.tries = Self.maxTries }
+            }
+            back.error = back.locked ? "zenbu.error.tooManyTries" : Self.message(for: error)
+            flow = back
+        }
+    }
+
+    /// What the learner reads when a request fails: a ui key, by the service's `error.code`.
+    public static func message(for error: Error) -> String {
+        guard let failure = error as? TomoZenbuAPI.Failure else { return "zenbu.error.other" }
+        switch failure {
+        case .unreachable: return "zenbu.error.offline"
+        case .refused(let status, let code):
+            switch code {
+            case "invalid_otp": return "zenbu.error.wrongCode"
+            case "otp_expired": return "zenbu.error.codeExpired"
+            case "too_many_attempts": return "zenbu.error.tooManyTries"
+            case "email_unavailable": return "zenbu.error.noEmail"
+            case "account_not_linked", "oauth_link_error": return "zenbu.error.otherWay"
+            case "invalid_email", "validation_error": return "zenbu.error.badEmail"
+            default: return status == 429 ? "zenbu.error.wait" : "zenbu.error.other"
+            }
+        case .unreadable: return "zenbu.error.other"
+        }
+    }
+
+    private func signedIn(session token: String, user: TomoZenbuAPI.User, method: Method) {
+        if !tokens.save(token) {
+            // Never the token itself: the learner stays signed in until Tomodachi quits, then is asked to sign in again.
+            Self.log.error("The Keychain didn't keep the Zenbu session; it lasts until Tomodachi quits.")
+        }
+        sessionToken = token
+        access = nil
+        farewell = false
+        saved = Self.signingIn(saved, user: user, method: method)
+        save()
+    }
+
+    /// Who's signed in now. Another account than the last one gets a fresh sync state; the same one keeps its own.
+    public static func signingIn(_ saved: Saved, user: TomoZenbuAPI.User, method: Method) -> Saved {
+        var s = saved
+        s.account = .init(userID: user.id, email: user.email, method: method)
+        s.ended = false
+        if s.sync?.userID != user.id { s.sync = .init(userID: user.id) }
+        return s
+    }
+
+    /// The saved state and the Keychain, made to agree at launch: a token with no account is signed out, an account
+    /// with no token was signed out by Zenbu.
+    public static func atLaunch(_ saved: Saved, hasToken: Bool) -> (saved: Saved, dropToken: Bool) {
+        var s = saved
+        if s.account != nil, !hasToken {
+            s.account = nil
+            s.ended = true
+        }
+        return (s, s.account == nil && hasToken)
+    }
+
+    // MARK: Signing out, and Zenbu ending the session
+
+    /// Signs out on this device first, whatever the service says, then tells the service. Tomo waves.
+    public func signOut() async {
+        confirmingSignOut = false
+        guard saved.account != nil else { return }
+        if let sessionToken { waitingToSignOut.append(sessionToken) }
+        forget()
+        saved.account = nil
+        saved.ended = false
+        save()
+        farewell = true
+        react(.farewell)
+        await finishSigningOut()
+    }
+
+    /// Tells Zenbu about each sign-out it hasn't heard yet. A token is let go after a 2xx or a 401 (the session is over
+    /// either way); no connection, or any other answer, keeps it for the next launch or Settings visit.
+    public func finishSigningOut() async {
+        guard let api, !finishing else { return }
+        finishing = true
+        defer { finishing = false }
+        var sent: Set<String> = []
+        while let token = waitingToSignOut.first(where: { !sent.contains($0) }) {
+            sent.insert(token)
+            do { try await api.signOut(session: token) }
+            catch TomoZenbuAPI.Failure.refused(401, _) {}
+            catch { continue }
+            waitingToSignOut.removeAll { $0 == token }
+        }
+    }
+
+    /// The sessions waiting to be signed out at Zenbu, read from and written to their own token item each time.
+    private var waitingToSignOut: [String] {
+        get { signingOut.load()?.split(separator: "\n").map(String.init) ?? [] }
+        set {
+            if newValue.isEmpty { signingOut.delete() }
+            else if !signingOut.save(newValue.joined(separator: "\n")) { Self.log.error("A sign-out couldn't be kept") }
+        }
+    }
+
+    /// Zenbu said the session is over: signed out here, with the card asking to sign in again.
+    private func ended() {
+        forget()
+        saved.account = nil
+        saved.ended = true
+        save()
+        react(.ended)
+    }
+
+    private func forget() {
+        tokens.delete()
+        sessionToken = nil
+        access = nil
+    }
+
+    // MARK: Sync
+
+    /// Settings showed: a sign-out Zenbu hasn't heard about is sent again, and sync is asked about if the last answer
+    /// is old.
+    public func settingsAppeared() async {
+        await finishSigningOut()
+        guard Self.needsCheck(saved, now: now()) else { return }
+        await check()
+    }
+
+    /// The learner pressed Sync now.
+    public func syncNow() async { await check() }
+
+    /// Whether to ask about sync: signed in, and never asked, or over `checkAfter` ago.
+    public static func needsCheck(_ saved: Saved, now: Date) -> Bool {
+        guard saved.account != nil else { return false }
+        guard let checked = saved.sync?.checked else { return true }
+        return now.timeIntervalSince(checked) > checkAfter
+    }
+
+    /// One call to `/v1/sync`. Its answer counts only for the account that asked.
+    func check() async {
+        guard let api, let user = saved.account?.userID, !syncing else { return }
+        syncing = true
+        defer { syncing = false }
+        var included: Bool?
+        do {
+            do {
+                try await api.sync(access: try await accessToken())
+            } catch TomoZenbuAPI.Failure.refused(401, _) {
+                access = nil
+                try await api.sync(access: try await accessToken())
+            }
+            included = true
+        } catch TomoZenbuAPI.Failure.refused(402, "subscription_required") {
+            included = false
+        } catch is SessionEnded {
+            if saved.account?.userID == user { ended() }
+            return
+        } catch {
+            return   // no connection, a refusal, or the session changed while asking: the card stays as it was
+        }
+        guard saved.account?.userID == user, let included else { return }
+        var sync = saved.sync?.userID == user ? saved.sync! : .init(userID: user)
+        sync.included = included
+        sync.checked = now()
+        if included { sync.synced = now() }
+        saved.sync = sync
+        save()
+    }
+
+    private struct SessionEnded: Error {}
+
+    /// The access token: the one in memory while it's this session's and has over a minute left, else a new one for the
+    /// session. An answer that comes back after the session changed (signed out, or another account signed in while it
+    /// was asked for) is dropped, never kept or used: `check` lets the cancellation go without a word.
+    private func accessToken() async throws -> String {
+        guard let api, let session = sessionToken else { throw SessionEnded() }
+        if let access, access.session == session, access.expires.timeIntervalSince(now()) > 60 { return access.token }
+        let fresh: (token: String, expires: Date)
+        do {
+            fresh = try await api.accessToken(session: session)
+        } catch TomoZenbuAPI.Failure.refused(401, _) {
+            guard sessionToken == session else { throw CancellationError() }
+            throw SessionEnded()
+        }
+        guard sessionToken == session else { throw CancellationError() }
+        access = (session, fresh.token, fresh.expires)
+        return fresh.token
+    }
+
+    private var api: TomoZenbuAPI? {
+        service.map { TomoZenbuAPI(baseURL: $0, language: learnerLanguage(), session: session) }
+    }
+
+    private func react(_ kind: Moment.Kind) {
+        moment = Moment(kind: kind, count: moment.count + 1)
+    }
+
+    /// Leaving Settings: Tomo's goodbye is over.
+    public func settingsLeft() { farewell = false }
+
+    // MARK: The file
+
+    static func file(in directory: URL) -> URL { directory.appendingPathComponent("zenbu-account.json") }
+
+    // Dates are written as Date holds them (Foundation's default), seconds since 2001, so what's read back equals what
+    // was written to the last bit. Seconds since 1970 add 978,307,200 and can round the last bit away; ISO 8601 drops
+    // the fraction.
+    static func load(from directory: URL) -> Saved {
+        guard let data = try? Data(contentsOf: file(in: directory)),
+              let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return Saved() }
+        return saved
+    }
+
+    static func write(_ saved: Saved, to directory: URL) {
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        guard let data = try? JSONEncoder().encode(saved) else { return }
+        try? data.write(to: file(in: directory), options: .atomic)
+    }
+
+    private func save() { Self.write(saved, to: directory) }
+}
+
+// MARK: - Where the session token is kept
+
+/// The session token's home: the Keychain in the app, memory for the stand-in and the tests.
+@MainActor
+public protocol TomoZenbuTokenStore: AnyObject {
+    func load() -> String?
+    /// False if it couldn't be kept.
+    @discardableResult func save(_ token: String) -> Bool
+    func delete()
+}
+
+/// The Keychain: this device only, after the first unlock, in the data protection keychain (Keychain.Access).
+public final class TomoZenbuKeychainTokens: TomoZenbuTokenStore {
+    let key: String
+    public init(key: String) { self.key = key }
+
+    /// The item for the session that goes with a data folder's `zenbu-account.json`: `zenbu-session` for the app's own
+    /// folder, and an item of its own for any other (TOMO_DATA_DIR), named by its path. The file and the token are
+    /// made to agree at launch, so a run on a temporary folder would otherwise drop this build's real session.
+    public static func key(for directory: URL, appFolder: URL = TomoStore.defaultDirectory) -> String {
+        let path = directory.standardizedFileURL.path
+        guard path != appFolder.standardizedFileURL.path else { return "zenbu-session" }
+        let hash = SHA256.hash(data: Data(path.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+        return "zenbu-session-" + hash
+    }
+
+    public func load() -> String? { Keychain.load(key: key, access: .afterFirstUnlock) }
+    @discardableResult public func save(_ token: String) -> Bool { Keychain.save(key: key, value: token, access: .afterFirstUnlock) }
+    public func delete() { Keychain.delete(key: key, access: .afterFirstUnlock) }
+}
+
+/// Memory only: gone when the app quits.
+public final class TomoZenbuMemoryTokens: TomoZenbuTokenStore {
+    public private(set) var token: String?
+    public init(_ token: String? = nil) { self.token = token }
+    public func load() -> String? { token }
+    @discardableResult public func save(_ token: String) -> Bool { self.token = token; return true }
+    public func delete() { token = nil }
+}

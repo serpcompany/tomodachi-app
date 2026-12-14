@@ -62,6 +62,43 @@
       }
     }
   },
+  "zenbu": {
+    "invite": {
+      "say": "いっしょに？",
+      "romanization": "issho ni?",
+      "translation": {
+        "en": "Together?"
+      }
+    },
+    "linked": {
+      "say": "つながった！",
+      "romanization": "tsunagatta!",
+      "translation": {
+        "en": "Connected!"
+      }
+    },
+    "noSync": {
+      "say": "へいき！",
+      "romanization": "heiki!",
+      "translation": {
+        "en": "I'm okay!"
+      }
+    },
+    "huh": {
+      "say": "あれ？",
+      "romanization": "are?",
+      "translation": {
+        "en": "Huh?"
+      }
+    },
+    "seeYou": {
+      "say": "またね！",
+      "romanization": "mata ne!",
+      "translation": {
+        "en": "See you!"
+      }
+    }
+  },
   "postcard": {
     "grew": {
       "say": "やったー！",

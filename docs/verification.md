@@ -26,7 +26,7 @@ review; the Mac's island checks and the snapshots run locally.
   don't commit its output.
 
 The self-test: `TOMO_SELFTEST=1 TOMO_DATA_DIR=$(mktemp -d) <app binary>` checks the word-stage, level,
-store, sync-merge and look rules, the island's (which screen, where, Esc, opening and closing, the peek; a visit offered as a peek runs on the game itself, about 3 s, and logs as one), every pack's Zenbu IDs (each Japanese word has a well-formed one or `null`, and nothing else has one: `TomoZenbuIDs`), the Tomodachi window's sidebar (every line of every row's label stands out, selected or not, in light and dark, with the window behind others as its snapshots draw it and in front on the accent highlight: `TomoAppWindow.selfTest`), the stats (a learner simulated for three weeks, against its own tally: `TomoStatsCheck.swift`), who sees the first run, when reminders
+store, sync-merge and look rules, the island's (which screen, where, Esc, opening and closing, the peek; a visit offered as a peek runs on the game itself, about 3 s, and logs as one), every pack's Zenbu IDs (each Japanese word has a well-formed one or `null`, and nothing else has one: `TomoZenbuIDs`), the Tomodachi window's sidebar (every line of every row's label stands out, selected or not, in light and dark, with the window behind others as its snapshots draw it and in front on the accent highlight: `TomoAppWindow.selfTest`), the stats (a learner simulated for three weeks, against its own tally: `TomoStatsCheck.swift`), the Zenbu account's rules (how Zenbu's answers are read, what's kept at launch and as accounts change, the card: `TomoZenbuAccount.selfTest`; whole sign-ins against the stand-in are `TomoZenbuAccountTests`), who sees the first run, when reminders
 come, and that every moment has a short, soft sound, lower for an older Tomo; it prints each
 check and quits (exit code 1 on a failure). A new growth rule gets a new check in `TomoProgress.rulesSelfTest`, a new
 merge rule one in `TomoSync.selfTest`, an island rule one in `TomoIslandSelfTest`. It also checks growth end to end
@@ -55,7 +55,9 @@ pack's age boundary. Each run prints a `pace` line: the days to Lv 2, 5 and 10 a
   then right, the practice offer, Together (and, at the largest text, nothing on it wider than the phone and its range
   menu whole), Tomo and Words at the largest text (nothing on either wider than the phone), the first run at the largest
   text (at every step nothing wider than the phone, and its button grown and whole on the screen), Words at Tomo's level (opened, tapped from Play, and keeping your place when you come back), a long press
-  on Tomo showing its love, and the build's own identity checks (`TOMO_SELFTEST=1` in the app). Each launches on a fresh
+  on Tomo showing its love, connecting a Zenbu account with an emailed code and signing out, an account without sync
+  (both against the stand-in inside the app, never Zenbu's service), and the build's own identity checks
+  (`TOMO_SELFTEST=1` in the app). Each launches on a fresh
   folder in the test runner's temporary folder, silent, in English, without the first run (but for its own journey), and starts once the app shows its tab with those settings (`launch` launches it again, once, and
   records why); progress a journey needs is written there through TomoCore's own store (`TomoSeed`), and the text
   they look for comes from `ui.en.json`. A journey waits on what the screen shows, and a state that shows for a
@@ -168,7 +170,7 @@ its data folder again every 5 minutes. When saves go through, the marking stops.
   preferences, data folder, keychain items and, on the iPhone, App Group, and they never open at login
   ([#54](https://github.com/serpcompany/tomodachi-app/issues/54)). `TomoIdentity` checks it in the Mac's self-test and,
   on the iPhone, in the app itself (`TOMO_SELFTEST=1`, run by the `testThisBuildIsItsOwnApp` journey, with the widgets'
-  ID and App Group); `TomoLoginItem.selfTest` checks the login item. Only Release builds, the owner's copy among
+  ID and App Group), with the build's Zenbu service (staging in Debug, none in Release until 1.2); `TomoLoginItem.selfTest` checks the login item. Only Release builds, the owner's copy among
   them, are `com.zenbujapanese.tomo`.
   Both share the process name: launch test runs by their binary path and never `pkill` by name, which quits
   the owner's copy and other agents' runs. If one was quit, relaunch it with `mac-demo/run.sh`.
