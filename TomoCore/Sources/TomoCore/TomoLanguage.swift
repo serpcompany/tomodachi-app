@@ -32,7 +32,11 @@ public struct Localized: Codable, Sendable, Equatable {
 // MARK: - Target language pack
 
 public struct TargetPack: Codable, Sendable {
-    public struct AgeFormat: Codable, Sendable { public let one: String; public let other: String }
+    public struct AgeFormat: Codable, Sendable {
+        public let one: String; public let other: String
+        /// "1さい", "3 años": Tomo's age in the pack's words.
+        public func label(_ n: Int) -> String { (n == 1 ? one : other).replacingOccurrences(of: "{n}", with: "\(n)") }
+    }
     public struct Labels: Codable, Sendable {
         public let words: String, talk: String, again: String, answerPrompt: String, listening: String
     }
@@ -51,6 +55,8 @@ public struct TargetPack: Codable, Sendable {
         public let welcomeBack: SpokenLine?  // first run on a device that joined the learner's Tomo ("Welcome back!")
         public let sayItInMyLanguage: SpokenLine
         public let dontUnderstand: SpokenLine
+        /// What a widget's Tomo calls out while something is waiting: `invite`, else `practice`.
+        public var glanceInvite: String { invite ?? practice }
     }
     /// Tomo's words on its weekly postcard (TomoPostcard.swift): a level-up, signing off, and a week Tomo slept through
     /// (which it never says was quiet).
@@ -172,9 +178,7 @@ public struct TargetPack: Codable, Sendable {
         (levels.firstIndex { $0.age >= age } ?? max(levels.count - 1, 0)) + 1
     }
 
-    public func ageLabel(_ n: Int) -> String {
-        (n == 1 ? age.one : age.other).replacingOccurrences(of: "{n}", with: "\(n)")
-    }
+    public func ageLabel(_ n: Int) -> String { age.label(n) }
 
     /// An answer as Tomo should read it. Japanese typed in romaji ("shigoto shiteru") becomes hiragana
     /// (しごと してる), but only when every word is valid romaji, so English stays English. Other scripts:
@@ -285,7 +289,7 @@ public final class TomoLanguages: ObservableObject {
         let env = ProcessInfo.processInfo.environment
         let ud = UserDefaults.standard
         let tid = Self.targetID(saved: env["TOMO_TARGET"] ?? ud.string(forKey: "tomoTarget"), among: targets.map(\.id))
-        let wanted = env["TOMO_LEARNER"] ?? ud.string(forKey: "tomoLearner") ?? "en"
+        let wanted = env["TOMO_LEARNER"] ?? ud.string(forKey: "tomoLearner") ?? Self.firstLearner
         let target = targets.first { $0.id == tid } ?? targets[0]
         let (lid, moved) = Self.settle(wanting: wanted, target: target.id, among: learners.map(\.id))
         self.target = target
@@ -317,6 +321,34 @@ public final class TomoLanguages: ObservableObject {
         let allowed = ids.filter { allows(learner: $0, target: target) }
         if allowed.contains(wanted) { return wanted }
         return allowed.contains("en") ? "en" : allowed.first ?? ids.first ?? wanted
+    }
+
+    /// The interface a Tomo starts in when none is saved: English.
+    nonisolated static let firstLearner = "en"
+
+    /// The pair before anyone picks one, as launch settles it with nothing saved: Japanese (`targetID`), learned in
+    /// English (`learnerID` wanting `firstLearner`), among the pack ids this build has.
+    nonisolated static func firstPair(targets: [String], learners: [String]) -> (learner: String, target: String) {
+        let target = targetID(saved: nil, among: targets)
+        return (learnerID(wanting: firstLearner, target: target, among: learners), target)
+    }
+
+    /// The first pair's words, for a widget that runs before the app ever has (#249). Read from the packs' files alone,
+    /// not `shared` (the app's, on the main actor): the interface pack whole, and from the target only how it says an
+    /// age and Tomo's lines, so a widget never decodes a whole target pack (Japanese is some 770 KB of words). A pack's
+    /// file is named by its id (`ja.json`, `ui.en.json`). Nil only if this build has no packs for it.
+    nonisolated static func firstWords() -> (ui: LearnerPack, age: TargetPack.AgeFormat, lines: TargetPack.Lines)? {
+        struct Greeting: Decodable { let age: TargetPack.AgeFormat; let lines: TargetPack.Lines }
+        let urls = Bundle.module.urls(forResourcesWithExtension: "json", subdirectory: "languages") ?? []
+        func id(_ url: URL) -> String { url.deletingPathExtension().lastPathComponent }
+        let uis = urls.filter { id($0).hasPrefix("ui.") }, targets = urls.filter { !id($0).hasPrefix("ui.") }
+        let pair = firstPair(targets: targets.map(id).sorted(), learners: uis.map { String(id($0).dropFirst(3)) }.sorted())
+        let decoder = JSONDecoder()
+        guard let ui = uis.first(where: { id($0) == "ui." + pair.learner }),
+              let target = targets.first(where: { id($0) == pair.target }),
+              let learner = try? decoder.decode(LearnerPack.self, from: Data(contentsOf: ui)),
+              let words = try? decoder.decode(Greeting.self, from: Data(contentsOf: target)) else { return nil }
+        return (learner, words.age, words.lines)
     }
 
     /// The interface at launch for the saved pair. One the rule forbids (ja:ja, saved from Settings' "I speak" before

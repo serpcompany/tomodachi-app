@@ -75,6 +75,11 @@ Set these in the app's environment (run the binary in `Tomodachi.app/Contents/Ma
   `<effect>-age<N>.wav` for 1さい to 6さい, and `all-sounds.wav` (every effect at 1さい, in order).
   `TOMO_ICON_BG="#top,#bottom"`: the iPhone icon's gradient for `TOMO_RENDER_ICON`, to try other backgrounds
   (`#8FD3FF,#3E9BEA` otherwise).
+- `TOMO_RENDER_WIDGETS=<dir>`: the iPhone's widgets as a brand-new Tomo shows them before the app has ever run, in
+  each pair (`widgets-<ui>-<target>.png`): small and medium, the gallery's text, then the Lock Screen's rectangular,
+  circular and inline, drawn by their own faces (`TomoWidgetFace`), then quit. Run it from the checkout's root, so
+  the mascot's frames (the widget's fonts) draw Tomo. Not WidgetKit's drawing: the Lock Screen's tint and the
+  gallery's chrome aren't there, and the rectangular one's gauge is a plain bar.
 - `TOMO_SEED=<text>`: the seed Tomo's look is made from, in place of the saved Tomo's.
 - `TOMO_SHORTCUT=<saved JSON>`: the shortcut to play, whatever Settings says, without saving it (a test run never
   registers a hot key). `TOMO_SHORTCUT_PRESS=<seconds,…>`: the shortcut pressed at those times after launch.

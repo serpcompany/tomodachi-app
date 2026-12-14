@@ -8,7 +8,7 @@
 // learner sees is in the learner's language on the device's own 12- or 24-hour clock (#197). One that isn't a
 // learner's time (a debug log, a drawing of the system's own clock) can stay: end its line with `// clock-ok: <why>`.
 //
-// Also fails unless the iPhone Lock Screen's inline widget (TomoWidgets.swift's `.accessoryInline` case) draws
+// Also fails unless the iPhone Lock Screen's inline widget (TomoWidgetFace.swift's `.inline` case) draws
 // `glance.inline` and nothing else: TomoGlance.fitsBesideTheDate measures that Text against the room beside the date,
 // so anything else drawn there would go unmeasured and could be cut off again (#247).
 import { execFileSync } from "node:child_process";
@@ -64,13 +64,13 @@ if (clockFailures.length > 0) {
       "\nview tomoClockLocale(<learner id>). If it isn't a time a learner sees, end the line with `// clock-ok: <why>`.",
   );
 }
-const INLINE_WIDGET = "ios-demo/Tomodachi/Widgets/TomoWidgets.swift";
+const INLINE_WIDGET = "TomoCore/Sources/TomoCore/TomoWidgetFace.swift";
 const INLINE_DRAWS = "glance.inline";
 const inlineFailures = [];
 {
   const lines = readFileSync(INLINE_WIDGET, "utf8").split("\n");
-  const starts = lines.flatMap((line, index) => (/^\s*case \.accessoryInline:/.test(line) ? [index] : []));
-  if (starts.length !== 1) inlineFailures.push(`${INLINE_WIDGET}: ${starts.length} \`case .accessoryInline:\`, not one`);
+  const starts = lines.flatMap((line, index) => (/^\s*case \.inline:\s*(\/\/.*)?$/.test(line) ? [index] : []));
+  if (starts.length !== 1) inlineFailures.push(`${INLINE_WIDGET}: ${starts.length} \`case .inline:\` on a line of its own, not one`);
   for (const start of starts) {
     const body = [];
     for (const line of lines.slice(start + 1)) {
