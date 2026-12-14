@@ -35,17 +35,22 @@ What the listing may say is what the build does:
   never on a server of ours.
 - **The Zenbu account is optional.** Tomodachi works fully without one. **Connect your Zenbu account** (the card at
   the top of Settings; its button says Connect Zenbu) signs in with Apple, Google or an emailed code, and a first
-  sign-in makes the account. Words Tomo knows then show as Known in Zenbu, if the account includes sync. Nothing is
-  sold: no price, no link to buy. Deleting the account is in Settings ([zenbu-account.md](../docs/zenbu-account.md)).
+  sign-in makes the account. With sync, a feature of the separate Zenbu service, words Tomo comes to know show as
+  Known in Zenbu. On connecting, Tomo asks before marking the words it already knows, and a word the learner set to
+  Learning stays Learning (**waiting on [#295](https://github.com/serpcompany/tomodachi-app/issues/295)**). Nothing is sold
+  or unlocked: no price, no link to buy, and the public description never says "subscription" (the review notes
+  explain it). Deleting the account is in Settings (**waiting on
+  [#313](https://github.com/serpcompany/tomodachi-app/issues/313)**; [zenbu-account.md](../docs/zenbu-account.md)).
 - **Honest pacing:** words come back over hours and days, and Tomo rests in between. Growing up takes months.
 - **Tomo is a blob,** a different one for every learner ([docs/concepts.md](../docs/concepts.md)).
 
 The review notes are for a reviewer with five minutes: no sign-in needed, what the first run asks (notifications and
 the Lock Screen card are optional, each with its reason first), where the tabs are, how to connect a Zenbu account and
-that nothing is sold, the demo account, that resting is spaced review and not a dead end, how sync works, and where
-the widgets and the Live Activity are. **Before pasting them, the owner replaces the `[[OWNER: …]]` placeholder** with
-a Zenbu account that includes sync and how the reviewer gets its emailed code. Zenbu signs in without a password, so
-App Store Connect's user name and password fields don't fit it.
+that nothing is sold, the question Tomo asks on first linking, that a Known mark takes days of spaced review, that
+no demo account is needed, that resting is spaced review and not a dead end, how sync works, and where the widgets and
+the Live Activity are. There's no demo account, as for the Zenbu app's own review (zenbujapanese-monorepo#932): the
+reviewer signs in with Apple or any email they can read, and a new account without sync is expected. App Store
+Connect's sign-in fields stay empty.
 
 ## The privacy label
 
@@ -72,8 +77,10 @@ The privacy manifests list the same five types: the app's (`Tomodachi/Resources/
 The widgets' lists none: they never sign in (no Zenbu service in their Info.plist), and the Live Activity's buttons
 run in the app. Each manifest also gives Apple's reason for each required-reason API the code calls
 ([#231](https://github.com/serpcompany/tomodachi-app/issues/231)); one the code starts calling goes in its target's
-manifest (`project.yml` says which), and CI fails the build until it does (`scripts/check-privacy-manifests.sh`). That
-check reads the reasons only: change the data types by hand, with the label and Zenbu's doc.
+manifest (`project.yml` says which), and CI fails the build until it does (`scripts/check-privacy-manifests.sh`). The
+data types change by hand, with the label and Zenbu's doc; `scripts/check-privacy-label.py`, in the finish gate, fails
+when the two `appPrivacy` blocks differ, when either app's manifest doesn't match them type for type (linked, tracking,
+purposes), or when the widgets' lists any.
 
 ## Screenshots
 

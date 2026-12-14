@@ -58,11 +58,13 @@ what to do (try again, an unverified email, sign in another way, or update the a
 - **Only while Tomo teaches Japanese** (`TomoZenbuAccount.offered`), the language Zenbu teaches, and
   only in a build with a service. The interface is never the target (#199), so a learner reading
   Tomodachi in Japanese never sees the card.
-- **Debug builds use Zenbu's staging service; Release builds have none until 1.2.** 1.1 ships with
-  no account ([#290](https://github.com/serpcompany/tomodachi-app/issues/290)), so a Release build
-  (TestFlight, the Mac beta, the App Store) shows no card and never asks Zenbu, except a test-only
-  TestFlight build from `testflight.sh --zenbu-staging` ([ios-demo/README.md](../ios-demo/README.md));
-  [#297](https://github.com/serpcompany/tomodachi-app/issues/297) sets production there. The URL is a
+- **Debug builds use Zenbu's staging service; Release builds have none until #297.** A Release
+  build (TestFlight, the Mac beta) has no service, so it shows no card and never asks Zenbu, except
+  a test-only TestFlight build from `testflight.sh --zenbu-staging`
+  ([ios-demo/README.md](../ios-demo/README.md)), until
+  [#297](https://github.com/serpcompany/tomodachi-app/issues/297) sets production for 1.2, the first
+  App Store version. TestFlight's 1.1 build never shipped
+  ([#290](https://github.com/serpcompany/tomodachi-app/issues/290)). The URL is a
   build setting (`TOMO_ZENBU_SERVICE_URL` in each `project.yml`), written into Info.plist;
   `TomoZenbuAccountTests` reads both Xcode projects, and the self-test checks which one a build has
   (`TomoIdentity`). A Debug build may point elsewhere with the environment.

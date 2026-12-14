@@ -32,7 +32,7 @@ account with nothing sold, honest pacing) and its privacy label, which is the re
 the notch and drops in while you work, the first run asks about open at login, the Tomodachi window has Tomo, Words,
 Settings and About, and the account signs in with Google or an emailed code, since the Mac has no Sign in with Apple
 until [#108](https://github.com/serpcompany/tomodachi-app/issues/108). The review notes say where Tomo appears on
-Macs with and without a notch and how to open the window, and carry the iPhone's demo-account placeholder.
+Macs with and without a notch and how to open the window, and, like the iPhone's, that no demo account is needed.
 
 ## Screenshots
 
