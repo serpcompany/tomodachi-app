@@ -14,7 +14,7 @@ import Foundation
 
 /// Where Zenbu's service is: Info.plist's `TomoZenbuServiceURL`, from the build setting `TOMO_ZENBU_SERVICE_URL`
 /// (both project.yml files): staging in Debug builds, and none in Release until 1.2 (#297 sets production), so a Release
-/// build shows no card and never asks Zenbu (1.1 ships with no account, #290). A Debug build can point elsewhere with
+/// build shows no card and never asks Zenbu (#290). A Debug build can point elsewhere with
 /// TOMO_ZENBU_SERVICE_URL in its environment, and runs against the stand-in (TomoZenbuStandIn) with TOMO_ZENBU_STAND_IN.
 public enum TomoZenbuService {
     /// This build's service, or nil when it has none (`swift test`, whose bundle is the test runner's): then Settings

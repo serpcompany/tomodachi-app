@@ -37,10 +37,10 @@ What the listing may say is what the build does:
   the top of Settings; its button says Connect Zenbu) signs in with Apple, Google or an emailed code, and a first
   sign-in makes the account. With sync, a feature of the separate Zenbu service, words Tomo comes to know show as
   Known in Zenbu. On connecting, Tomo asks before marking the words it already knows, and a word the learner set to
-  Learning stays Learning (**waiting on [#295](https://github.com/serpcompany/tomodachi-app/issues/295)**). Nothing is sold
+  Learning stays Learning ([#295](https://github.com/serpcompany/tomodachi-app/issues/295)). Nothing is sold
   or unlocked: no price, no link to buy, and the public description never says "subscription" (the review notes
-  explain it). Deleting the account is in Settings (**waiting on
-  [#313](https://github.com/serpcompany/tomodachi-app/issues/313)**; [zenbu-account.md](../docs/zenbu-account.md)).
+  explain it). Deleting the account is in Settings
+  ([#313](https://github.com/serpcompany/tomodachi-app/issues/313); [zenbu-account.md](../docs/zenbu-account.md)).
 - **Honest pacing:** words come back over hours and days, and Tomo rests in between. Growing up takes months.
 - **Tomo is a blob,** a different one for every learner ([docs/concepts.md](../docs/concepts.md)).
 
