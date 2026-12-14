@@ -74,6 +74,8 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
         /// Routes whose next answer waits until `release`, and that request's answer once it has come.
         var held: [String: Parked?] = [:]
         var refusesSync = false, expires = false, offline = false
+        /// The stand-in's time, for a test that sets it; else the real time.
+        var clock: Date?
     }
     /// A held request: its answer, sent on the thread that asked once the test releases it.
     private struct Parked: @unchecked Sendable {
@@ -103,6 +105,12 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
 
     /// Every request so far, in order.
     public static var requests: [Request] { with { $0.log } }
+
+    /// The time the stand-in gives access tokens by (15 minutes from it); nil, the real time. `reset` clears it.
+    public static var clock: Date? {
+        get { with { $0.clock } }
+        set { with { $0.clock = newValue } }
+    }
 
     /// The session an access token was given for, or nil if the stand-in never gave it.
     public static func session(ofAccess token: String) -> String? { with { $0.access[token] } }
@@ -225,7 +233,7 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
                 return refusal(401, "unauthorized")
             }
             if s.expires { return refusal(401, "sign_in_again") }
-            let token = jwt(expires: Date().addingTimeInterval(15 * 60), id: s.access.count)
+            let token = jwt(expires: (s.clock ?? Date()).addingTimeInterval(15 * 60), id: s.access.count)
             s.access[token] = bearer
             return Answer(200, #"{"token":"\#(token)"}"#)
         case ("POST", "/v1/auth/sign-out"):

@@ -198,15 +198,22 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         XCTAssertEqual(account.card, .connected)
     }
 
+    /// One clock for both sides: the stand-in gives a token that expires 15 minutes after its time, and the account
+    /// reads the same time. A whole second, so the token's `exp` (whole seconds) is exactly 15 minutes on.
     func testAnAccessTokenIsKeptUntilAMinuteBeforeItExpires() async {
-        var now = Date()
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var now = start
+        TomoZenbuStandIn.clock = start
         let account = signedIn(now: { now })
         await account.syncNow()
         await account.syncNow()
         XCTAssertEqual(TomoZenbuStandIn.requests.map(route), [token, sync, sync])
-        now = now.addingTimeInterval(14 * 60 + 1)
+        now = start.addingTimeInterval(15 * 60 - 61)
         await account.syncNow()
-        XCTAssertEqual(TomoZenbuStandIn.requests.map(route), [token, sync, sync, token, sync])
+        XCTAssertEqual(TomoZenbuStandIn.requests.map(route), [token, sync, sync, sync], "61 s left: the same one")
+        now = start.addingTimeInterval(15 * 60 - 59)
+        await account.syncNow()
+        XCTAssertEqual(TomoZenbuStandIn.requests.map(route), [token, sync, sync, sync, token, sync], "59 s left: a new one")
     }
 
     func testAnAccessTokenThatArrivesAfterSigningOutIsNeverUsed() async throws {
