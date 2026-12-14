@@ -54,7 +54,7 @@ public enum TomoPostcardCheck {
                 for fact in card.facts {
                     count += 1
                     let room = layout.column - (fact.dot == nil ? 0 : layout.dot)
-                    let width = rendered(fact.text, size: layout.size, weight: .regular, design: .default)
+                    let width = TomoCheck.textWidth(fact.text, size: layout.size, scale: 2)
                     if width > room + 0.5 {
                         wrong.append("\(ui.id) on \(place.name): \"\(fact.text)\" " + String(format: "%.0f in %.0f pt", width, room))
                     }
@@ -90,7 +90,7 @@ public enum TomoPostcardCheck {
             // no more shrinking than the flow allows a word, so it's never cut.
             for place in cards {
                 let label = TomoPostcardFront.label(place.size, portrait: place.portrait)
-                let width = rendered(lines.bye.say, size: label.size, weight: .semibold, design: .rounded)
+                let width = TomoCheck.textWidth(lines.bye.say, size: label.size, weight: .semibold, design: .rounded, scale: 2)
                 if width * TomoWordFlow.minScale > label.width {
                     wrong.append("\(pack.id) on \(place.name): \"\(lines.bye.say)\" " + String(format: "%.0f in %.0f pt", width, label.width))
                 }
@@ -100,12 +100,5 @@ public enum TomoPostcardCheck {
               "postcard: Tomo's sign-off is one piece in every pack and translation, fits the front's label, and ends the "
               + "sleepy line, which breaks only before it (\(count))"
               + (wrong.isEmpty ? "" : ": " + wrong.prefix(4).joined(separator: ", ")))
-    }
-
-    /// How wide `s` is on one line, measured by SwiftUI's own text layout (at 2×, to the half point).
-    static func rendered(_ s: String, size: CGFloat, weight: Font.Weight, design: Font.Design) -> CGFloat {
-        let r = ImageRenderer(content: Text(s).font(.system(size: size, weight: weight, design: design)).lineLimit(1).fixedSize())
-        r.scale = 2
-        return r.cgImage.map { CGFloat($0.width) / 2 } ?? .infinity
     }
 }

@@ -390,9 +390,12 @@ struct TomoPostcardBack: View {
     /// How wide `text` is on one line in the system font at `size` pt (regular, as the facts are), as CoreText lays it
     /// out (which SwiftUI's Text uses): fast and safe to call while drawing, unlike rendering it.
     nonisolated static func width(_ text: String, size: CGFloat) -> CGFloat {
-        let font = CTFontCreateUIFontForLanguage(.system, size, nil) ?? CTFontCreateWithName("Helvetica" as CFString, size, nil)
-        let line = CTLineCreateWithAttributedString(NSAttributedString(
-            string: text, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font]))
+        #if canImport(UIKit)
+        let font = UIFont.systemFont(ofSize: size, weight: .regular)
+        #else
+        let font = NSFont.systemFont(ofSize: size, weight: .regular)
+        #endif
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
         return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
     }
 
