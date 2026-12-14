@@ -34,15 +34,23 @@ when it's back), and the Lock Screen's inline widget draws exactly `TomoGlance.i
 (`backInline`, written beside `back` and cleared when the words come due), "Back 10:58 PM" later
 today and "Back tomorrow" with no time (the date is beside it), else "Tomo is resting" (so does a
 glance saved before it) ([#301](https://github.com/serpcompany/tomodachi-app/issues/301)). The widget's timeline
-(`TomoGlance.timeline`) turns "Back tomorrow" into the time at midnight, once the date beside it is
-that day (`pastMidnight`: the app writes that line too, so the widget never formats a time), and has
+(`TomoGlance.timeline`) has the lines give the time as today's at midnight, once that's the day Tomo's
+back: the inline "Back tomorrow" turns into "Back 4:58 AM" and every family's "Back tomorrow, 4:58 AM"
+into "Back at 4:58 AM" (`pastMidnight`, from `backPastMidnight` and `backOnTheDay`: the app writes
+those lines too, so the widget never formats a time) ([#320](https://github.com/serpcompany/tomodachi-app/issues/320)); a rest that ends at
+midnight itself has no midnight entry. It has
 Tomo want to play when its words come due (`cameDue`). Every line
 it can say is 160 pt or less at the Lock Screen's font, under the 188 pt an SE leaves beside the
 date (`TomoGlance.selfTest` measures them; `check-swift-text.mjs` holds the widget to it). The same
 glance drives Tomo's Lock Screen card, a Live Activity (`TomoLiveVisit` in the app,
 `TomoVisitLiveActivity` in the extension), once the learner said yes to it; it takes the app's rule,
 time and words (`TomoGlance.follow`, times via `tomoClockLocale`), and its stale date is when
-something counts again, so it turns to "ready" without the app running.
+something counts again, so it turns to "ready" without the app running. It draws the glance as it
+stands when iOS draws it (`TomoGlance.at`), but a Live Activity has no timeline: iOS draws it when the
+app updates it and at that stale date, nothing else. So the app writes the glance again at midnight
+and on a new time zone (`significantTimeChangeNotification`, posted while it runs or as it comes
+back); a card the app doesn't update between midnight and the stale date keeps "Back tomorrow" until
+it turns to "ready" ([#320](https://github.com/serpcompany/tomodachi-app/issues/320)).
 
 The card's Play and choice buttons are `LiveActivityIntent`s (`TomoPlayIntent`, `TomoAnswerIntent`)
 that iOS runs in the app's process, launching it in the background if needed; they reach the game

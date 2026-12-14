@@ -83,7 +83,9 @@ Set these in the app's environment (run the binary in `Tomodachi.app/Contents/Ma
   the mascot's frames (the widget's fonts) draw Tomo. Not WidgetKit's drawing: the Lock Screen's tint and the
   gallery's chrome aren't there, and the rectangular one's gauge is a plain bar. And `resting-<ui>.png`: resting,
   the rectangular widget's line beside the inline one's own short line (#301), back later today on a 24- and a
-  12-hour clock, tomorrow (then the same rest from midnight on, `pastMidnight`), and in 3 days.
+  12-hour clock, tomorrow on each (then the same rest from midnight on, `TomoGlance.at`), and in 3 days. And
+  `midnight-<ui>.png`: every family resting until 4:58 tomorrow, the evening before beside from midnight on, on a
+  24- and a 12-hour clock (#320).
 - `TOMO_SEED=<text>`: the seed Tomo's look is made from, in place of the saved Tomo's.
 - `TOMO_SHORTCUT=<saved JSON>`: the shortcut to play, whatever Settings says, without saving it (a test run never
   registers a hot key). `TOMO_SHORTCUT_PRESS=<seconds,…>`: the shortcut pressed at those times after launch.

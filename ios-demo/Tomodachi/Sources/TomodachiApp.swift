@@ -115,9 +115,12 @@ final class TomoPhoneShell: ObservableObject {
         TomoSync.shared.registerForPushes = { UIApplication.shared.registerForRemoteNotifications() }
         game.start()                                // free play starts when the app becomes active
         // After progress changes, and when what counts changes without it (an early review comes due, a new day, more
-        // new words a day): the widgets and the card follow the app's own state (TomoGlance.follow).
-        watch = Publishers.Merge3(game.$progressVersion.map { _ in () }, game.$somethingCounts.map { _ in () },
-                                  game.$nextCountsAt.map { _ in () })
+        // new words a day): the widgets and the card follow the app's own state (TomoGlance.follow). And at midnight
+        // or a new time zone (iOS posts it then, or as the app comes back): the app's lines say a time by the day it
+        // is, so "Back tomorrow" is written again as today's (#320); the card has no timeline to turn at midnight.
+        let newDay = NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)
+        watch = Publishers.Merge4(game.$progressVersion.map { _ in () }, game.$somethingCounts.map { _ in () },
+                                  game.$nextCountsAt.map { _ in () }, newDay.map { _ in () })
             .sink { [weak self] _ in
                 DispatchQueue.main.async { self?.updateWidgets() }   // after the change has landed
             }

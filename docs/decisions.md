@@ -2,6 +2,14 @@
 
 Newest first. Add an entry when a direction is chosen. Keep the reason, so later sessions don't reopen it by accident. The first days' decisions are in [decisions-2026-10-03.md](decisions-2026-10-03.md), [decisions-2026-10-05.md](decisions-2026-10-05.md), [decisions-2026-10-06.md](decisions-2026-10-06.md) and [decisions-2026-10-07.md](decisions-2026-10-07.md), and the ones about what Tomo teaches (the content source, word lists, levels and rounds) in [decisions-content.md](decisions-content.md).
 
+### 2026-12-14: From midnight on, every widget says Tomo's back today, and so does the card once the app runs
+Resting until tomorrow, "Back tomorrow, 4:58 AM" / "明日午前4:58にもどってきます" turns into "Back at 4:58 AM" /
+"午前4:58にもどってきます" at midnight in every widget, from a line the app writes beside it (`backOnTheDay`, #192)
+([#320](https://github.com/serpcompany/tomodachi-app/issues/320)). **Why:** "tomorrow" after midnight was wrong. The
+Lock Screen card has no timeline: its one redraw of its own stays when the words come due, so it turns to "ready"
+without the app. It turns at midnight when the app writes the glance (at a new day while it runs or as it comes back);
+a background refresh was ruled out, as iOS runs it only when it chooses.
+
 ### 2026-12-14: The Lock Screen's inline widget says when Tomo's back in its own short line
 Resting, the inline widget beside the date says "Back 10:58 PM" / "午後10:58にもどる" later today and "Back
 tomorrow" / "あしたもどる" the next day, with no time; from that day's midnight on, once the date beside it is that

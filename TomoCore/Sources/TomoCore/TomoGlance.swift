@@ -25,6 +25,11 @@ public struct TomoGlance: Codable, Sendable, Hashable {
     /// reader shows it as it is and never formats `nextDue` itself, so it can't say another time. Nil while Tomo wants
     /// to play, or with no time known (then `status`, "Tomo is resting").
     public var back: String?
+    /// `back` from midnight on, once the day Tomo's back is today: the app's line as it says it that day, the time alone
+    /// ("Back at 4:58 AM"), where `back` said "Back tomorrow, 4:58 AM" the day before (`pastMidnight`, #320). Formatted
+    /// when the app writes the glance, so no widget or the card formats a time itself (#192). Nil unless Tomo's back
+    /// tomorrow, and in a glance saved before it.
+    public var backOnTheDay: String?
     /// When Tomo's back, short enough for the Lock Screen's inline widget beside the date (#301): "Back 10:58 PM" later
     /// today, "Back tomorrow" the next day (`inlineBack`). Nil while Tomo wants to play, with no time known, further off
     /// than tomorrow, or in a glance saved before it: then the inline widget says `status`, "Tomo is resting".
@@ -85,7 +90,8 @@ public struct TomoGlance: Codable, Sendable, Hashable {
     }
 
     /// Tomo wants to play (`counts`), lit amber; or it rests, unlit, until `until` (on Tomo's clock; nil: no time
-    /// known), saying when in the app's own line, and in a short one beside the date.
+    /// known), saying when in the app's own line, and in a short one beside the date; back tomorrow, each also as it
+    /// reads from that day's midnight on (`pastMidnight`).
     @MainActor public mutating func set(counts: Bool, until: Date?, _ lang: TomoLanguages) {
         set(counts: counts, until: until, lang.learner)
     }
@@ -99,6 +105,10 @@ public struct TomoGlance: Codable, Sendable, Hashable {
         moment = state.moment?.rawValue
         nextDue = counts ? nil : until.map(wallClock)
         back = counts ? nil : until.map { timeText("rest.back", until: $0, ui, hourCycle: hourCycle) }
+        backOnTheDay = counts ? nil : until.flatMap {
+            Calendar.current.isDateInTomorrow(wallClock($0))
+                ? timeText("rest.back", until: $0, ui, hourCycle: hourCycle, onTheDay: true) : nil
+        }
         let inline = counts ? nil : until.flatMap { Self.inlineBack(until: $0, ui, hourCycle: hourCycle) }
         backInline = inline?.line
         backPastMidnight = inline?.pastMidnight
@@ -125,35 +135,46 @@ public struct TomoGlance: Codable, Sendable, Hashable {
         g.waiting = true
         g.status = statusLater
         g.back = nil
+        g.backOnTheDay = nil
         g.backInline = nil
         g.backPastMidnight = nil
         g.moment = TomoMoment.waiting.rawValue
         return g
     }
 
-    /// From midnight on, once the date beside the inline widget is the day Tomo's back (a widget's midnight entry): its
-    /// "Back tomorrow" turns into the time (`backPastMidnight`). The same glance when there's no such line.
+    /// From midnight on, once the day Tomo's back is today (a widget's midnight entry): the app's "Back tomorrow, 4:58
+    /// AM" turns into "Back at 4:58 AM" (`backOnTheDay`, #320), and the inline widget's "Back tomorrow" into the time
+    /// (`backPastMidnight`, #301). The same glance when there's no such line.
     public var pastMidnight: TomoGlance {
-        guard let later = backPastMidnight else { return self }
+        guard backOnTheDay != nil || backPastMidnight != nil else { return self }
         var g = self
-        g.backInline = later
+        g.back = backOnTheDay ?? back
+        g.backInline = backPastMidnight ?? backInline
+        g.backOnTheDay = nil
         g.backPastMidnight = nil
         return g
     }
 
     /// A widget's timeline from `now`, as WidgetKit's entries: the glance as it stands at `now`, then each change still
-    /// to come, `pastMidnight` at the start of `nextDue`'s day and `cameDue` at `nextDue` (both on the device's clock).
+    /// to come, `pastMidnight` at the start of `nextDue`'s day and `cameDue` at `nextDue` (both on the device's clock;
+    /// a rest that ends at midnight itself has no midnight entry, only `cameDue`).
     /// A timeline asked for after one of them starts with it, so a widget reloaded after midnight never says "Back
     /// tomorrow" on the day itself, nor one reloaded after `nextDue` that Tomo is still resting.
     public func timeline(from now: Date) -> [(date: Date, glance: TomoGlance)] {
         guard let next = nextDue else { return [(now, self)] }
         var shown = self, later: [(date: Date, glance: TomoGlance)] = []
-        let changes = [(date: Calendar.current.startOfDay(for: next), glance: pastMidnight), (date: next, glance: cameDue)]
+        let midnight = Calendar.current.startOfDay(for: next)
+        let changes = (midnight < next ? [(date: midnight, glance: pastMidnight)] : []) + [(date: next, glance: cameDue)]
         for change in changes where change.glance != self {
             if change.date <= now { shown = change.glance } else { later.append(change) }
         }
         return [(now, shown)] + later
     }
+
+    /// The glance as it stands at `date` (`timeline(from:)`'s first entry): what the app wrote, `pastMidnight` from the
+    /// start of `nextDue`'s day, `cameDue` from `nextDue`. What the Lock Screen card draws whenever iOS draws it, and
+    /// what a widget's placeholder and snapshot show (`forWidgets`), so neither says "tomorrow" on the day itself.
+    public func at(_ date: Date) -> TomoGlance { timeline(from: date)[0].glance }
 
     /// Nothing at all, a base for checks to fill in. No widget shows it: before the app has written a glance, a widget
     /// shows a new Tomo (`neverOpened`).
@@ -199,8 +220,8 @@ public struct TomoGlance: Codable, Sendable, Hashable {
         }
     }
 
-    /// What a widget shows now: `shown` on what's saved in the App Group.
-    public static var forWidgets: TomoGlance { shown(saved: savedData) }
+    /// What a widget shows now: `shown` on what's saved in the App Group, as it stands now (`at`).
+    public static var forWidgets: TomoGlance { shown(saved: savedData).at(Date()) }
 
     // Shared between the app and its widgets through an App Group, which each of them names in its Info.plist
     // (`TomoAppGroup`): the host app's identity, never TomoCore's. Nil where there's none (the Mac).
@@ -224,10 +245,11 @@ public struct TomoGlance: Codable, Sendable, Hashable {
               && rests.moment == nil,
               "a widget says Tomo wants to play, lit amber like small Tomo on the Mac, or that it rests, unlit")
         var resting = placeholder
-        resting.back = "-"; resting.backInline = "-"; resting.backPastMidnight = "-"
+        resting.back = "-"; resting.backOnTheDay = "-"; resting.backInline = "-"; resting.backPastMidnight = "-"
         let came = resting.cameDue
         check(came.waiting && came.light == .waiting && came.status == placeholder.statusLater && came.back == nil
-              && came.backInline == nil && came.backPastMidnight == nil && came.inlineLine == came.status
+              && came.backOnTheDay == nil && came.backInline == nil && came.backPastMidnight == nil
+              && came.inlineLine == came.status
               && came.pastMidnight == came,
               "when its next words come due, a widget's later entry has Tomo want to play, lit amber")
         var playing = placeholder
@@ -251,14 +273,16 @@ public struct TomoGlance: Codable, Sendable, Hashable {
         let old = #"{"growth":0,"age":"","level":"","progress":0,"waiting":true,"status":"","statusLater":"","about":"","#
             + #""invite":"","nextLabel":"","play":"","updated":0}"#
         let read: TomoGlance? = try? JSONDecoder().decode(TomoGlance.self, from: Data(old.utf8))
-        let unlit = read.map { $0.light == nil && $0.back == nil && $0.backInline == nil && $0.backPastMidnight == nil }
-            ?? false
+        let unlit = read.map {
+            $0.light == nil && $0.back == nil && $0.backOnTheDay == nil && $0.backInline == nil && $0.backPastMidnight == nil
+        } ?? false
         check(unlit, "a glance saved before the light, the app's line and the inline widget's still reads, unlit")
         beforeTheApp(check)
         followsTheApp(check)
         followsTheClock(check)
         fitsBesideTheDate(check)
         turnsAtMidnight(check)
+        saysTodayFromMidnight(check)
         TomoGame.restLinesSelfTest(check)
     }
 
@@ -377,7 +401,8 @@ public struct TomoGlance: Codable, Sendable, Hashable {
 
     /// A widget's timeline (`timeline(from:)`) turns "Back tomorrow" into the time at midnight, as the date beside it
     /// turns to the day Tomo's back, then has Tomo want to play when its words come due; one asked for later starts with
-    /// the glance as it stands then. Back later today or further off, there's no midnight entry. At set moments, so
+    /// the glance as it stands then, which is what `at` gives. Back later today or further off, there's no midnight
+    /// entry, nor for a rest that ends at midnight itself (one entry at a moment, never two). At set moments, so
     /// whenever the check runs, it's the same.
     @MainActor private static func turnsAtMidnight(_ check: (Bool, String) -> Void) {
         let ui = TomoLanguages.shared.learner
@@ -386,24 +411,85 @@ public struct TomoGlance: Codable, Sendable, Hashable {
             g.set(counts: false, until: TomoGame.wallDate(hour: 22, minute: 58, days: days), ui)
             return g
         }
-        func gives(_ t: [(date: Date, glance: TomoGlance)], _ expected: [(Date, TomoGlance)]) -> Bool {
-            t.map(\.date) == expected.map(\.0) && t.map(\.glance) == expected.map(\.1)
+        func gives(_ g: TomoGlance, from now: Date, _ expected: [(Date, TomoGlance)]) -> Bool {
+            let t = g.timeline(from: now)
+            return t.map(\.date) == expected.map(\.0) && t.map(\.glance) == expected.map(\.1) && g.at(now) == t[0].glance
         }
         let tomorrow = resting(days: 1), others = [resting(days: 0), resting(days: 3)]
         guard let next = tomorrow.nextDue else { check(false, "resting until tomorrow, a glance has a time"); return }
         let midnight = Calendar.current.startOfDay(for: next), night = tomorrow.pastMidnight, came = tomorrow.cameDue
+        // Resting until midnight itself, to the instant (Tomo's clock and the wall clock differ by a few microseconds).
+        var atMidnight = tomorrow
+        atMidnight.nextDue = midnight
         let evening = midnight.addingTimeInterval(-3600), early = midnight.addingTimeInterval(60)
-        check(gives(tomorrow.timeline(from: evening), [(evening, tomorrow), (midnight, night), (next, came)])
-              && gives(tomorrow.timeline(from: early), [(early, night), (next, came)])
-              && gives(tomorrow.timeline(from: next + 60), [(next + 60, came)])
-              && night.inlineLine != tomorrow.inlineLine && night.backInline == tomorrow.backPastMidnight && !night.waiting
+        check(gives(tomorrow, from: evening, [(evening, tomorrow), (midnight, night), (next, came)])
+              && gives(tomorrow, from: early, [(early, night), (next, came)])
+              && gives(tomorrow, from: next + 60, [(next + 60, came)])
+              && night.inlineLine != tomorrow.inlineLine && night.backInline == tomorrow.backPastMidnight
+              && night.line != tomorrow.line && night.back == tomorrow.backOnTheDay && !night.waiting
               && others.allSatisfy { g in
-                  g.nextDue.map { gives(g.timeline(from: $0 - 60), [($0 - 60, g), ($0, g.cameDue)]) } == true
+                  g.nextDue.map { gives(g, from: $0 - 60, [($0 - 60, g), ($0, g.cameDue)]) } == true
               }
-              && gives(placeholder.timeline(from: evening), [(evening, placeholder)]),
-              "resting until tomorrow, the inline widget says \"\(tomorrow.inlineLine)\" until midnight, then "
-              + "\"\(night.inlineLine)\", then Tomo wants to play; a timeline asked for later starts where it stands then, "
-              + "and back later today or further off has no midnight entry")
+              && atMidnight.pastMidnight != atMidnight
+              && gives(atMidnight, from: evening, [(evening, atMidnight), (midnight, atMidnight.cameDue)])
+              && gives(placeholder, from: evening, [(evening, placeholder)]),
+              "resting until tomorrow, the widgets say \"\(tomorrow.line)\" (inline \"\(tomorrow.inlineLine)\") until "
+              + "midnight, then \"\(night.line)\" (\"\(night.inlineLine)\"), then Tomo wants to play; a timeline asked for "
+              + "later starts where it stands then, as `at` does, and back later today, further off or at midnight itself "
+              + "has no midnight entry")
+    }
+
+    /// Every place a resting Tomo says when it's back, the evening before and from midnight on (#320): resting until
+    /// 4:58 tomorrow, as the app writes it now, the app's line (the rectangular and Home Screen widgets and the Lock
+    /// Screen card: `line`) and the inline widget's (`inlineLine`) say tomorrow until midnight, then the time as today
+    /// does, in each ui pack's words and on each clock, written out here. Each is read as a widget's timeline shows it
+    /// and as `at` gives it (the card, and a widget's placeholder and snapshot), at set moments: 23:00 the evening
+    /// before, 00:01, and once Tomo's back, when it wants to play.
+    @MainActor private static func saysTodayFromMidnight(_ check: (Bool, String) -> Void) {
+        // Which day a line says is the device's (`isDateInTomorrow`): a run that crossed midnight measures once more.
+        let day = Calendar.current.startOfDay(for: Date())
+        // Each clock's lines in each ui pack's words: the app's line the day before and from midnight on, then the
+        // inline widget's.
+        let decided: [(Locale.HourCycle, [String: [String]])] = [
+            (.zeroToTwentyThree, ["en": ["Back tomorrow, 04:58", "Back at 04:58", "Back tomorrow", "Back 04:58"],
+                                  "ja": ["明日 4:58にもどってきます", "4:58にもどってきます", "あしたもどる", "4:58にもどる"]]),   // text-ok: the decided lines
+            (.oneToTwelve, ["en": ["Back tomorrow, 4:58 AM", "Back at 4:58 AM", "Back tomorrow", "Back 4:58 AM"],
+                            "ja": ["明日午前4:58にもどってきます", "午前4:58にもどってきます", "あしたもどる", "午前4:58にもどる"]]),   // text-ok: the decided lines
+        ]
+        func plain(_ line: String) -> String { line.replacingOccurrences(of: "\u{202F}", with: " ") }
+        var said: [String] = [], wrong: [String] = []
+        for ui in TomoLanguages.shared.learners {
+            for (hourCycle, words) in decided {
+                guard let w = words[ui.id], w.count == 4 else {
+                    wrong.append("\(ui.id): what it says the day before and from midnight isn't written out here")
+                    continue
+                }
+                var g = placeholder
+                g.statusLater = ui("glance.wants")
+                g.set(counts: false, until: TomoGame.wallDate(hour: 4, minute: 58, days: 1), ui, hourCycle: hourCycle)
+                guard let next = g.nextDue else { wrong.append("\(ui.id): resting, no time"); continue }
+                let midnight = Calendar.current.startOfDay(for: next), timeline = g.timeline(from: midnight - 3600)
+                // What a widget's timeline shows at `t` (its last entry by then), and what `at` gives there.
+                func shown(_ t: Date) -> [TomoGlance] { [timeline.last { $0.date <= t }?.glance ?? g, g.at(t)] }
+                for (t, when, line, inline) in [(midnight - 3600, "23:00", w[0], w[2]), (midnight + 60, "00:01", w[1], w[3])] {
+                    let seen = shown(t)
+                    if seen.contains(where: { plain($0.line) != line || plain($0.inlineLine) != inline || $0.waiting }) {
+                        wrong.append("\(ui.id) at \(when) says " + seen.map { "\"\($0.line)\" / \"\($0.inlineLine)\"" }
+                            .joined(separator: ", ") + ", not \"\(line)\" / \"\(inline)\"")
+                    }
+                }
+                let back = shown(next + 60)
+                if !back.allSatisfy({ $0.waiting && $0.line == ui("glance.wants") && $0.inlineLine == $0.line }) {
+                    wrong.append("\(ui.id) once Tomo's back says \"\(back.map(\.line))\"")
+                }
+                said.append("\(ui.id) \"\(g.line)\" → \"\(g.at(midnight + 60).line)\"")
+            }
+        }
+        if Calendar.current.startOfDay(for: Date()) != day { return saysTodayFromMidnight(check) }
+        check(!said.isEmpty && wrong.isEmpty,
+              "resting until tomorrow, every widget and the Lock Screen card say tomorrow until midnight, then the time "
+              + "as today, in each language and on each clock: "
+              + (wrong.isEmpty ? said.joined(separator: ", ") : wrong.joined(separator: "; ")))
     }
 
     /// Before the app has ever run, a widget shows a new Tomo, never a blank (#249): in every ui pack, with each target it
@@ -492,11 +578,14 @@ public struct TomoGlance: Codable, Sendable, Hashable {
         // line gives, the next day "Back tomorrow" and that time from midnight on, further off none.
         let said = (g.back ?? "").replacingOccurrences(of: "\u{202F}", with: " "), cal = Calendar.current
         func hasTheTime(_ line: String?) -> Bool { timeBeside(line, lang.learner.id).map { said.contains($0) } == true }
+        // From midnight on, the app's line as today's, the day before Tomo's back alone (#320).
         let beside = back.map(wallClock).map { day in
-            cal.isDateInToday(day) ? hasTheTime(g.backInline) && g.backPastMidnight == nil
+            cal.isDateInToday(day) ? hasTheTime(g.backInline) && g.backPastMidnight == nil && g.backOnTheDay == nil
                 : cal.isDateInTomorrow(day) ? g.backInline == decidedBeside[lang.learner.id]?.tomorrow
-                    && hasTheTime(g.backPastMidnight)
-                : g.backInline == nil && g.backPastMidnight == nil
+                    && hasTheTime(g.backPastMidnight) && g.backOnTheDay == timeText("rest.back", until: back, lang.learner,
+                                                                                     onTheDay: true)
+                    && g.backOnTheDay != g.back
+                : g.backInline == nil && g.backPastMidnight == nil && g.backOnTheDay == nil
         } ?? false
         check(!p.somethingCounts && !g.waiting && g.light == nil && sameTime && g.back == backText(until: back, lang)
               && beside && (firstDue ?? .distantPast) > (back ?? .distantFuture),
