@@ -320,6 +320,35 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         XCTAssertNil(tokens.token, "a token with no account (a reinstall) is dropped")
     }
 
+    /// A run on another data folder (TOMO_DATA_DIR, as every agent's run has) never drops the app's own session: each
+    /// folder's token is its own Keychain item. The Keychain here is a stand-in keyed the same way (`swift test` has no
+    /// data protection keychain).
+    func testATokenSavedForOneDataFolderSurvivesARunOnAnother() {
+        var keychain: [String: TomoZenbuMemoryTokens] = [:]
+        func item(_ key: String) -> TomoZenbuMemoryTokens {
+            if let tokens = keychain[key] { return tokens }
+            keychain[key] = TomoZenbuMemoryTokens()
+            return keychain[key]!
+        }
+        let appFolder: URL = folder, runFolder = folder.appendingPathExtension("run")
+        defer { try? FileManager.default.removeItem(at: runFolder) }
+        XCTAssertEqual(TomoZenbuKeychainTokens.key(for: appFolder, appFolder: appFolder), "zenbu-session",
+                       "the app's own folder keeps the item it always had")
+        let you = TomoZenbuAccount.Saved.Account(userID: "u1", email: "learner@example.com", method: .email)
+        TomoZenbuAccount.write(.init(account: you), to: appFolder)
+        let owners = item(TomoZenbuKeychainTokens.key(for: appFolder, appFolder: appFolder))
+        owners.save("the-owners-session")
+
+        let run = TomoZenbuAccount(service: TomoZenbuStandIn.url,
+                                   tokens: item(TomoZenbuKeychainTokens.key(for: runFolder, appFolder: appFolder)),
+                                   directory: runFolder, session: TomoZenbuStandIn.session(), language: { "en" })
+        XCTAssertEqual(run.card, .signedOut, "the run's own folder has nobody signed in")
+        XCTAssertEqual(owners.token, "the-owners-session", "and the app's session is still there")
+        let back = TomoZenbuAccount(service: TomoZenbuStandIn.url, tokens: owners, directory: appFolder,
+                                    session: TomoZenbuStandIn.session(), language: { "en" })
+        XCTAssertEqual(back.card, .connected)
+    }
+
     func testTheFileKeepsEveryDateToTheLastBit() {
         // Seconds since 1970 can't hold this one exactly; the account compares what it holds with what it reads back.
         let when = Date(timeIntervalSinceReferenceDate: 819_000_000.00146377)

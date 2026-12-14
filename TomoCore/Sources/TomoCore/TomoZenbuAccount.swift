@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import os
 
@@ -7,7 +8,8 @@ import os
 // includes sync, for the card at the top of Settings (TomoZenbuCard). The rules, which the self-test checks:
 //
 // - **The session token is a secret.** It's kept in the Keychain (`Keychain.Access.afterFirstUnlock`: this device
-//   only, readable after the first unlock, in the data protection keychain on the Mac too), sent only to `/v1/auth`,
+//   only, readable after the first unlock, in the data protection keychain on the Mac too), in an item for its data
+//   folder (`TomoZenbuKeychainTokens.key`), so a TOMO_DATA_DIR run never drops the app's session, sent only to `/v1/auth`,
 //   and never logged or printed. The 15-minute access token it buys stays in memory, used only for that session (one
 //   that arrives after the session changed is dropped), and is asked for again a minute before it expires, or once
 //   after a 401.
@@ -146,7 +148,8 @@ public final class TomoZenbuAccount: ObservableObject {
             return account
         }
         #endif
-        return TomoZenbuAccount(service: TomoZenbuService.url, tokens: TomoZenbuKeychainTokens(),
+        return TomoZenbuAccount(service: TomoZenbuService.url,
+                                tokens: TomoZenbuKeychainTokens(key: TomoZenbuKeychainTokens.key(for: TomoStore.directory)),
                                 directory: TomoStore.directory)
     }
 
@@ -501,11 +504,22 @@ public protocol TomoZenbuTokenStore: AnyObject {
 
 /// The Keychain: this device only, after the first unlock, in the data protection keychain (Keychain.Access).
 public final class TomoZenbuKeychainTokens: TomoZenbuTokenStore {
-    static let key = "zenbu-session"
-    public init() {}
-    public func load() -> String? { Keychain.load(key: Self.key, access: .afterFirstUnlock) }
-    @discardableResult public func save(_ token: String) -> Bool { Keychain.save(key: Self.key, value: token, access: .afterFirstUnlock) }
-    public func delete() { Keychain.delete(key: Self.key, access: .afterFirstUnlock) }
+    let key: String
+    public init(key: String) { self.key = key }
+
+    /// The item for the session that goes with a data folder's `zenbu-account.json`: `zenbu-session` for the app's own
+    /// folder, and an item of its own for any other (TOMO_DATA_DIR), named by its path. The file and the token are
+    /// made to agree at launch, so a run on a temporary folder would otherwise drop this build's real session.
+    public static func key(for directory: URL, appFolder: URL = TomoStore.defaultDirectory) -> String {
+        let path = directory.standardizedFileURL.path
+        guard path != appFolder.standardizedFileURL.path else { return "zenbu-session" }
+        let hash = SHA256.hash(data: Data(path.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+        return "zenbu-session-" + hash
+    }
+
+    public func load() -> String? { Keychain.load(key: key, access: .afterFirstUnlock) }
+    @discardableResult public func save(_ token: String) -> Bool { Keychain.save(key: key, value: token, access: .afterFirstUnlock) }
+    public func delete() { Keychain.delete(key: key, access: .afterFirstUnlock) }
 }
 
 /// Memory only: gone when the app quits.

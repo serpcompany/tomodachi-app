@@ -47,7 +47,8 @@ with Google or Apple is told so. Google and Apple themselves are
   `TomoZenbuAccountTests` reads both Xcode projects, and the self-test checks which one a build has
   (`TomoIdentity`). A Debug build may point elsewhere with the environment.
 - **The session token is a secret.** It's kept in the Keychain under `zenbu-session`, in this
-  build's own service, readable after the first unlock and on this device only (on the Mac, in the
+  build's own Keychain service (its bundle ID); a run on another data folder (`TOMO_DATA_DIR`) gets
+  an item of its own, so it never drops the build's session. Readable after the first unlock and on this device only (on the Mac, in the
   data protection keychain), sent only to `/v1/auth`, and never logged or printed. The 15-minute
   access token it buys stays in memory, used only while its session is the one signed in (one that
   arrives after signing out, or after another account signed in, is dropped), and is asked for again
