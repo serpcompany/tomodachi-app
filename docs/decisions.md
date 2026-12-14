@@ -3,7 +3,8 @@
 Newest first. Add an entry when a direction is chosen. Keep the reason, so later sessions don't reopen it by accident. The first days' decisions are in [decisions-2026-10-03.md](decisions-2026-10-03.md), [decisions-2026-10-05.md](decisions-2026-10-05.md), [decisions-2026-10-06.md](decisions-2026-10-06.md) and [decisions-2026-10-07.md](decisions-2026-10-07.md), and the ones about what Tomo teaches (the content source, word lists, levels and rounds) in [decisions-content.md](decisions-content.md).
 
 ### 2026-12-14: No widget or the Lock Screen card says "tomorrow"
-Resting, they give the time alone within 24 hours of when the app wrote the line ("Back at 04:58"), else the short
+Resting, they give the time alone before the same wall-clock time the next day as the app wrote the line ("Back at
+04:58"; not 86,400 s, which a clock change into summer time outruns), else the short
 weekday ("Back Wed 04:58", 水), or from seven days on the date alone ("Back 12/21"): the long weekday and the date with
 the time were cut on an SE's small widget. Beside the date, the day alone ("Back Wed")
 ([#320](https://github.com/serpcompany/tomodachi-app/issues/320), the lead's call under the owner's word). **Why:**

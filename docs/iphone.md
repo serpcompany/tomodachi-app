@@ -37,7 +37,8 @@ no time (so does a glance saved before it) ([#301](https://github.com/serpcompan
 No line written ahead of time says "tomorrow" ([#320](https://github.com/serpcompany/tomodachi-app/issues/320)):
 the widgets, the Lock Screen card and the Dynamic Island show lines the app wrote when it wrote the
 glance (`TomoGlance.backLine`), by how far off Tomo's back is from that moment, never by which day
-it is. Within 24 hours, the time alone ("Back at 04:58", "Back 04:58" beside the date); further
+it is. Within 24 hours (before the same wall-clock time the next day, so a clock change can't
+make a time alone read as tonight's), the time alone ("Back at 04:58", "Back 04:58" beside the date); further
 off, the short weekday with the time ("Back Wed 04:58" / 「水 4:58にもどってきます」), and beside the
 date the day alone ("Back Wed"); from seven days on, the date alone everywhere ("Back 12/21" /
 「12/21にもどってきます」). Every line naming a day fits an SE's small widget whole

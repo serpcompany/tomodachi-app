@@ -102,8 +102,9 @@ public struct TomoGlance: Codable, Sendable, Hashable {
 
     /// When Tomo's back, as every widget, the Lock Screen card and the Dynamic Island say it (#320): never "tomorrow",
     /// so no line is wrong after midnight and nothing has to write it again then (iOS draws the card only when the app
-    /// updates it, or at its stale date). Within 24 hours of `written` (when the app writes the glance, on Tomo's
-    /// clock), the time alone, since it can only be the next one: "Back at 04:58" / "4:58にもどってきます". Further off,
+    /// updates it, or at its stale date). Before the same time the next day as `written` (when the app writes the
+    /// glance, on Tomo's clock), by the wall clock, so a clock change can't move it, the time alone, since it can only
+    /// be the next one: "Back at 04:58" / "4:58にもどってきます". Further off,
     /// the short weekday with the time ("Back Wed 04:58"; the long one was cut on an SE's small widget). Once it's
     /// more than six days away, when a weekday would name this week's, the date alone, everywhere ("Back 12/24" /
     /// 「12/24にもどってきます」): with the time it was cut on an SE's small widget, and a week off the time matters
@@ -112,11 +113,15 @@ public struct TomoGlance: Codable, Sendable, Hashable {
     /// ("Back Wed", not "Back at Wed"), on the person's clock.
     @MainActor static func backLine(_ key: String, until: Date, written: Date, _ ui: LearnerPack,
                                     hourCycle: Locale.HourCycle, short: Bool = false) -> String {
-        guard until.timeIntervalSince(written) >= 24 * 3600 else {
+        // Both on the wall clock by one reading of it (each `wallClock` reads it anew, a hair apart).
+        let cal = Calendar.current, shift = wallClock(until).timeIntervalSince(until)
+        let day = until.addingTimeInterval(shift), from = written.addingTimeInterval(shift)
+        // Before the same time tomorrow on the wall clock, not 86,400 s on: into summer time, 23 h 30 min can reach
+        // past it, and a time alone would read as tonight's.
+        guard let tomorrow = cal.date(byAdding: .day, value: 1, to: from), day >= tomorrow else {
             return line(key, time: tomoTime(until, ui, hourCycle: hourCycle, withDay: false), ui)
         }
-        let cal = Calendar.current, day = wallClock(until)
-        let days = cal.dateComponents([.day], from: cal.startOfDay(for: wallClock(written)), to: cal.startOfDay(for: day))
+        let days = cal.dateComponents([.day], from: cal.startOfDay(for: from), to: cal.startOfDay(for: day))
         let f = DateFormatter()
         f.locale = tomoClockLocale(ui.id, hourCycle: hourCycle)
         f.formattingContext = .middleOfSentence
@@ -637,34 +642,43 @@ public struct TomoGlance: Codable, Sendable, Hashable {
                 }
             }
         }
-        // Across a clock change (New York, back from summer time at 02:00 on Sunday 1 November 2026), written Saturday
-        // at 22:00: the time alone under 24 hours, the weekday past them, each in the new zone's time.
+        // Across New York's clock changes, written Saturday at 22:00: the time alone before 22:00 on Sunday, the weekday
+        // from then, by the wall clock, however many hours pass. Back from summer time at 02:00 on 1 November 2026
+        // (Sunday 20:30 is 23 h 30 min on, 22:30 is 25 h 30 min), and into it at 02:00 on 14 March 2027 (Sunday 21:30
+        // is 22 h 30 min on, and 22:30 is 23 h 30 min: a time alone written then would read as that Saturday night).
         let zone = NSTimeZone.default
         if let york = TimeZone(identifier: "America/New_York") {
             NSTimeZone.default = york
             defer { NSTimeZone.default = zone }
             var cal = Calendar(identifier: .gregorian)
             cal.timeZone = york
-            func moment(_ month: Int, _ day: Int, _ hour: Int, _ minute: Int) -> Date {
-                (cal.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour, minute: minute)) ?? Date())
+            func moment(_ year: Int, _ month: Int, _ day: Int, _ hour: Int, _ minute: Int) -> Date {
+                (cal.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute)) ?? Date())
                     .addingTimeInterval(TomoClock.now.timeIntervalSince(Date()))
             }
-            let across: [(what: String, until: Date, lines: Lines)] = [
-                ("across the clock change, in 23 hours 30 minutes", moment(11, 1, 20, 30), [
+            let across: [(what: String, written: Date, until: Date, lines: Lines)] = [
+                ("out of summer time, in 23 hours 30 minutes", moment(2026, 10, 31, 22, 0), moment(2026, 11, 1, 20, 30), [
                     "en": [.zeroToTwentyThree: ("Back at 20:30", "Back 20:30"), .oneToTwelve: ("Back at 8:30 PM", "Back 8:30 PM")],
                     "ja": [.zeroToTwentyThree: ("20:30にもどってきます", "20:30にもどる"),   // text-ok: the decided lines
                            .oneToTwelve: ("午後8:30にもどってきます", "午後8:30にもどる")]]),   // text-ok: the decided lines
-                ("across the clock change, in 25 hours 30 minutes", moment(11, 1, 22, 30), [
+                ("out of summer time, in 25 hours 30 minutes", moment(2026, 10, 31, 22, 0), moment(2026, 11, 1, 22, 30), [
+                    "en": [.zeroToTwentyThree: ("Back Sun 22:30", "Back Sun"), .oneToTwelve: ("Back Sun 10:30 PM", "Back Sun")],
+                    "ja": [.zeroToTwentyThree: ("日 22:30にもどってきます", "日にもどる"),   // text-ok: the decided lines
+                           .oneToTwelve: ("日 午後10:30にもどってきます", "日にもどる")]]),   // text-ok: the decided lines
+                ("into summer time, in 22 hours 30 minutes", moment(2027, 3, 13, 22, 0), moment(2027, 3, 14, 21, 30), [
+                    "en": [.zeroToTwentyThree: ("Back at 21:30", "Back 21:30"), .oneToTwelve: ("Back at 9:30 PM", "Back 9:30 PM")],
+                    "ja": [.zeroToTwentyThree: ("21:30にもどってきます", "21:30にもどる"),   // text-ok: the decided lines
+                           .oneToTwelve: ("午後9:30にもどってきます", "午後9:30にもどる")]]),   // text-ok: the decided lines
+                ("into summer time, in 23 hours 30 minutes", moment(2027, 3, 13, 22, 0), moment(2027, 3, 14, 22, 30), [
                     "en": [.zeroToTwentyThree: ("Back Sun 22:30", "Back Sun"), .oneToTwelve: ("Back Sun 10:30 PM", "Back Sun")],
                     "ja": [.zeroToTwentyThree: ("日 22:30にもどってきます", "日にもどる"),   // text-ok: the decided lines
                            .oneToTwelve: ("日 午後10:30にもどってきます", "日にもどる")]]),   // text-ok: the decided lines
             ]
             for ui in TomoLanguages.shared.learners {
-                for (what, until, lines) in across {
+                for (what, written, until, lines) in across {
                     for hourCycle in [Locale.HourCycle.zeroToTwentyThree, .oneToTwelve] {
                         let name = "\(ui.id) \(hourCycle == .oneToTwelve ? "12" : "24") h, back \(what)"
                         var g = placeholder
-                        let written = moment(10, 31, 22, 0)
                         let until = written.addingTimeInterval((until.timeIntervalSince(written) / 60).rounded() * 60)
                         g.set(counts: false, until: until, ui, hourCycle: hourCycle, written: written)
                         guard let w = lines[ui.id]?[hourCycle] else { wrong.append("\(name): not written out here"); continue }
