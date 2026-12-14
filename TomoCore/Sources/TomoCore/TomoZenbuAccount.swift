@@ -38,7 +38,8 @@ public final class TomoZenbuAccount: ObservableObject {
     /// Wrong codes in a row before the code sheet asks for a new one (the service stops at 5 too).
     public nonisolated static let maxTries = 5
 
-    public enum Method: String, Codable, Sendable { case email, google, apple }
+    /// How the account signed in: an emailed code today (Google and Apple come with #312, with their words).
+    public enum Method: String, Codable, Sendable { case email }
 
     /// What this device keeps: `zenbu-account.json` in the data folder.
     public struct Saved: Codable, Equatable, Sendable {
@@ -288,7 +289,7 @@ public final class TomoZenbuAccount: ObservableObject {
         } catch {
             var back = f
             back.step = .code
-            if case .refused(_, let reason, _)? = error as? TomoZenbuAPI.Failure {
+            if case .refused(_, let reason)? = error as? TomoZenbuAPI.Failure {
                 if reason == "invalid_otp" { back.tries += 1 }
                 if reason == "too_many_attempts" { back.tries = Self.maxTries }
             }
@@ -302,7 +303,7 @@ public final class TomoZenbuAccount: ObservableObject {
         guard let failure = error as? TomoZenbuAPI.Failure else { return "zenbu.error.other" }
         switch failure {
         case .unreachable: return "zenbu.error.offline"
-        case .refused(let status, let code, _):
+        case .refused(let status, let code):
             switch code {
             case "invalid_otp": return "zenbu.error.wrongCode"
             case "otp_expired": return "zenbu.error.codeExpired"
@@ -312,7 +313,7 @@ public final class TomoZenbuAccount: ObservableObject {
             case "invalid_email", "validation_error": return "zenbu.error.badEmail"
             default: return status == 429 ? "zenbu.error.wait" : "zenbu.error.other"
             }
-        case .unreadable, .missingSessionToken: return "zenbu.error.other"
+        case .unreadable: return "zenbu.error.other"
         }
     }
 
@@ -405,13 +406,13 @@ public final class TomoZenbuAccount: ObservableObject {
         var included: Bool?
         do {
             do {
-                _ = try await api.sync(access: try await accessToken())
-            } catch TomoZenbuAPI.Failure.refused(401, _, _) {
+                try await api.sync(access: try await accessToken())
+            } catch TomoZenbuAPI.Failure.refused(401, _) {
                 access = nil
-                _ = try await api.sync(access: try await accessToken())
+                try await api.sync(access: try await accessToken())
             }
             included = true
-        } catch TomoZenbuAPI.Failure.refused(402, "subscription_required", _) {
+        } catch TomoZenbuAPI.Failure.refused(402, "subscription_required") {
             included = false
         } catch is SessionEnded {
             if saved.account?.userID == user { ended() }
@@ -439,7 +440,7 @@ public final class TomoZenbuAccount: ObservableObject {
         let fresh: (token: String, expires: Date)
         do {
             fresh = try await api.accessToken(session: session)
-        } catch TomoZenbuAPI.Failure.refused(401, _, _) {
+        } catch TomoZenbuAPI.Failure.refused(401, _) {
             guard sessionToken == session else { throw CancellationError() }
             throw SessionEnded()
         }

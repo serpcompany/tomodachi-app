@@ -11,13 +11,12 @@ import Foundation
 // route (`record`), and read what was sent (`requests`).
 //
 // TOMO_ZENBU_STAND_IN takes words, comma-separated (docs/debug-flags.md):
-//   1         signed out; the code 123456 signs in (111111 has expired, any other is wrong)
+//   1         signed out; the code 123456 signs in (any other is wrong)
 //   signedIn  starts signed in as learner@example.com, with an email code
 //   nosync    the account doesn't include sync: /v1/sync answers 402 subscription_required
 //   ended     starts signed out by Zenbu ("Signed out of Zenbu")
-//   expire    Zenbu ends every session it already gave: the next access token is a 401 sign_in_again
 //   offline   no connection: every request fails as it does with no network
-// An address starting "down" gets 503 email_unavailable, one starting "linked" 403 account_not_linked.
+// An address starting "linked" gets 403 account_not_linked: it signs in another way.
 
 public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
     /// The stand-in's address: `.invalid` never resolves.
@@ -68,12 +67,11 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
         var log: [Request] = []
         var recorded: [String: [Answer]] = [:]
         var sessions = 0
-        var signedOut: Set<String> = []
         /// Each access token given, and the session it was given for.
         var access: [String: String] = [:]
         /// Routes whose next answer waits until `release`, and that request's answer once it has come.
         var held: [String: Parked?] = [:]
-        var refusesSync = false, expires = false, offline = false
+        var refusesSync = false, offline = false
         /// The stand-in's time, for a test that sets it; else the real time.
         var clock: Date?
     }
@@ -94,8 +92,8 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
     // MARK: For tests
 
     /// A fresh service: no requests seen, nothing recorded, and how it behaves.
-    public static func reset(refusesSync: Bool = false, expires: Bool = false, offline: Bool = false) {
-        with { $0 = State(refusesSync: refusesSync, expires: expires, offline: offline) }
+    public static func reset(refusesSync: Bool = false, offline: Bool = false) {
+        with { $0 = State(refusesSync: refusesSync, offline: offline) }
     }
 
     /// Queues recorded answers for a route ("POST /v1/sync"), answered in order before the stand-in's own.
@@ -137,7 +135,7 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
     /// The app's stand-in, set up from TOMO_ZENBU_STAND_IN's words.
     static func startFromEnvironment() {
         guard let words else { return }
-        reset(refusesSync: words.contains("nosync"), expires: words.contains("expire"), offline: words.contains("offline"))
+        reset(refusesSync: words.contains("nosync"), offline: words.contains("offline"))
     }
 
     /// A session token the stand-in accepts, for a learner who starts signed in.
@@ -215,12 +213,10 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
         switch (request.method, request.path) {
         case ("POST", "/v1/auth/email-otp/send-verification-otp"):
             if !TomoZenbuAccount.isEmail(email) { return refusal(400, "invalid_email") }
-            if email.hasPrefix("down") { return refusal(503, "email_unavailable") }
             return Answer(200, #"{"success":true}"#)
         case ("POST", "/v1/auth/sign-in/email-otp"):
             if email.hasPrefix("linked") { return refusal(403, "account_not_linked") }
             let code = body["otp"] as? String ?? ""
-            if code == "111111" { return refusal(400, "otp_expired") }
             guard code == Self.code else { return refusal(400, "invalid_otp") }
             s.sessions += 1
             let token = "stand-in-session-\(s.sessions)"
@@ -229,15 +225,11 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
             return Answer(200, #"{"token":"raw-\#(token)","user":\#(user)}"#,
                           headers: ["Content-Type": "application/json", "set-auth-token": token])
         case ("GET", "/v1/auth/token"):
-            guard let bearer, bearer.hasPrefix("stand-in-session"), !s.signedOut.contains(bearer) else {
-                return refusal(401, "unauthorized")
-            }
-            if s.expires { return refusal(401, "sign_in_again") }
+            guard let bearer, bearer.hasPrefix("stand-in-session") else { return refusal(401, "unauthorized") }
             let token = jwt(expires: (s.clock ?? Date()).addingTimeInterval(15 * 60), id: s.access.count)
             s.access[token] = bearer
             return Answer(200, #"{"token":"\#(token)"}"#)
         case ("POST", "/v1/auth/sign-out"):
-            if let bearer { s.signedOut.insert(bearer) }
             return Answer(200, #"{"success":true}"#)
         case ("POST", "/v1/sync"):
             guard let bearer, s.access[bearer] != nil else { return refusal(401, "unauthorized") }

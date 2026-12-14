@@ -50,12 +50,10 @@ public struct TomoZenbuAPI: Sendable {
     public enum Failure: Error, Equatable, Sendable {
         /// No answer, or one that isn't JSON: the network, or something in front of the service.
         case unreachable
-        /// The service said no: its status, `error.code` (or "http_<status>" without one) and Retry-After seconds.
-        case refused(status: Int, code: String, retryAfter: Int?)
-        /// JSON, but not the answer's shape.
+        /// The service said no: its status, and its `error.code` (or "http_<status>" without one).
+        case refused(status: Int, code: String)
+        /// JSON, but not the answer's shape (a sign-in with no session token in `set-auth-token` too).
         case unreadable
-        /// Signed in, but the answer had no session token in `set-auth-token`.
-        case missingSessionToken
     }
 
     /// Who signed in: the sign-in answer's `user`. Tomodachi asks for no `profile` scope, so this is the only place it
@@ -97,7 +95,7 @@ public struct TomoZenbuAPI: Sendable {
     public func signIn(email: String, code: String) async throws -> (session: String, user: User) {
         let (data, response) = try await send("POST", "/v1/auth/sign-in/email-otp", body: ["email": email, "otp": code])
         guard let token = response.value(forHTTPHeaderField: "set-auth-token"), !token.isEmpty else {
-            throw Failure.missingSessionToken
+            throw Failure.unreadable
         }
         struct Answer: Decodable { let user: User }
         guard let answer = try? JSONDecoder().decode(Answer.self, from: data) else { throw Failure.unreadable }
@@ -120,10 +118,10 @@ public struct TomoZenbuAPI: Sendable {
     }
 
     /// One call to sync with the access token. Today Tomodachi only asks whether this account includes sync (`limit`
-    /// 1, no cursor, no changes): a 402 `subscription_required` says it doesn't. The Known-words sync (#295) sends its
-    /// cursor and changes in this same call.
-    public func sync(access token: String, body: [String: Int] = ["limit": 1]) async throws -> Data {
-        try await send("POST", "/v1/sync", body: body, bearer: token).data
+    /// 1, no cursor, no changes): a 402 `subscription_required` says it doesn't. The Known-words sync (#295) will send
+    /// its cursor and changes in this same call, and read the answer.
+    public func sync(access token: String) async throws {
+        _ = try await send("POST", "/v1/sync", body: ["limit": 1], bearer: token)
     }
 
     // MARK: Sending, and reading the answer
@@ -143,20 +141,17 @@ public struct TomoZenbuAPI: Sendable {
         let data: Data, response: URLResponse
         do { (data, response) = try await session.data(for: request) } catch { throw Failure.unreachable }
         guard let http = response as? HTTPURLResponse else { throw Failure.unreachable }
-        let answer = Self.read(status: http.statusCode, body: data,
-                               retryAfter: http.value(forHTTPHeaderField: "Retry-After"))
-        if let failure = answer { throw failure }
+        if let failure = Self.read(status: http.statusCode, body: data) { throw failure }
         return (data, http)
     }
 
     /// The service's rules for an answer: nil when it's a JSON answer to use; else why not. Anything but JSON is no
     /// connection, whatever its status.
-    public static func read(status: Int, body: Data, retryAfter: String?) -> Failure? {
+    public static func read(status: Int, body: Data) -> Failure? {
         guard let json = try? JSONSerialization.jsonObject(with: body) else { return .unreachable }
         if (200..<300).contains(status) { return nil }
         let code = ((json as? [String: Any])?["error"] as? [String: Any])?["code"] as? String
-        return .refused(status: status, code: code ?? "http_\(status)",
-                        retryAfter: retryAfter.flatMap { Int($0.trimmingCharacters(in: .whitespaces)) })
+        return .refused(status: status, code: code ?? "http_\(status)")
     }
 
     /// A JWT's `exp`, read without checking its signature: only to know when to ask for the next one.

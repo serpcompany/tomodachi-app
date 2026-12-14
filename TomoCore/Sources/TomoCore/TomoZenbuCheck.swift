@@ -32,14 +32,12 @@ extension TomoZenbuAccount {
     /// The service's answers, read by its rules.
     private static func answers(_ check: (Bool, String) -> Void) {
         let json = Data(#"{"error":{"code":"subscription_required","message":"Sync needs a plan."}}"#.utf8)
-        check(TomoZenbuAPI.read(status: 200, body: Data(#"{"success":true}"#.utf8), retryAfter: nil) == nil
-              && TomoZenbuAPI.read(status: 402, body: json, retryAfter: nil)
-                == .refused(status: 402, code: "subscription_required", retryAfter: nil)
-              && TomoZenbuAPI.read(status: 429, body: Data(#"{"error":{}}"#.utf8), retryAfter: " 30")
-                == .refused(status: 429, code: "http_429", retryAfter: 30),
-              "Zenbu's answers are read by their error code, with Retry-After, never by their message")
-        check(TomoZenbuAPI.read(status: 200, body: Data("<html>Just a moment…</html>".utf8), retryAfter: nil) == .unreachable
-              && TomoZenbuAPI.read(status: 403, body: Data(), retryAfter: nil) == .unreachable,
+        check(TomoZenbuAPI.read(status: 200, body: Data(#"{"success":true}"#.utf8)) == nil
+              && TomoZenbuAPI.read(status: 402, body: json) == .refused(status: 402, code: "subscription_required")
+              && TomoZenbuAPI.read(status: 429, body: Data(#"{"error":{}}"#.utf8)) == .refused(status: 429, code: "http_429"),
+              "Zenbu's answers are read by their error code, never by their message")
+        check(TomoZenbuAPI.read(status: 200, body: Data("<html>Just a moment…</html>".utf8)) == .unreachable
+              && TomoZenbuAPI.read(status: 403, body: Data()) == .unreachable,
               "an answer that isn't JSON (a challenge page, a proxy) counts as no connection, whatever its status")
         let exp = 1_900_000_000
         let payload = Data(#"{"sub":"u","exp":\#(exp)}"#.utf8).base64EncodedString()
@@ -62,10 +60,10 @@ extension TomoZenbuAccount {
             ("http_429", 429, "zenbu.error.wait"), ("internal_error", 500, "zenbu.error.other"),
         ]
         let wrong = refusals.filter {
-            message(for: TomoZenbuAPI.Failure.refused(status: $0.1, code: $0.0, retryAfter: nil)) != $0.2
+            message(for: TomoZenbuAPI.Failure.refused(status: $0.1, code: $0.0)) != $0.2
         }
         check(wrong.isEmpty && message(for: TomoZenbuAPI.Failure.unreachable) == "zenbu.error.offline"
-              && message(for: TomoZenbuAPI.Failure.missingSessionToken) == "zenbu.error.other",
+              && message(for: TomoZenbuAPI.Failure.unreadable) == "zenbu.error.other",
               "each refusal tells the learner what to do: \(wrong.map(\.0).joined(separator: ", "))")
         check(isEmail("learner@example.com") && isEmail(" a@b.jp ") && !isEmail("learner@example")
               && !isEmail("learner example.com") && !isEmail("@example.com") && !isEmail(""),

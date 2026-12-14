@@ -138,10 +138,9 @@ Set these in the app's environment (run the binary in `Tomodachi.app/Contents/Ma
   well at 27 s), then quit. The scene draws `TOMO_SEED`'s Tomo, or one with ears.
 - `TOMO_ZENBU_STAND_IN=<words>` (Debug builds): the Zenbu account talks to a stand-in for Zenbu's service inside
   the app, never the real one, with its token in memory ([zenbu-account.md](zenbu-account.md)). Words,
-  comma-separated: `1` starts signed out, and the code 123456 signs in (111111 has expired, any other is wrong);
-  `signedIn` starts signed in as learner@example.com; `nosync`, the account doesn't include sync; `ended`, signed out
-  by Zenbu; `expire`, Zenbu ends the session at the next sync; `offline`, no connection. An address starting `down`
-  can't be sent a code, one starting `linked` signs in another way. `TOMO_ZENBU_OPEN=<sheet>` opens the sign-in
+  comma-separated: `1` starts signed out, and the code 123456 signs in (any other is wrong); `signedIn` starts
+  signed in as learner@example.com; `nosync`, the account doesn't include sync; `ended`, signed out by Zenbu;
+  `offline`, no connection. An address starting `linked` signs in another way. `TOMO_ZENBU_OPEN=<sheet>` opens the sign-in
   sheet at a step (`signIn`, `code`, `codeError` with a wrong code, `checking`) or asks to sign out (`signOut`), with
   `TOMO_OPEN_WINDOW=settings` and `TOMO_SNAPSHOT_DIR` for screenshots. `TOMO_ZENBU_SERVICE_URL=<url>` points a Debug
   build at another service; signing in to a real one needs a person, never a test run.
