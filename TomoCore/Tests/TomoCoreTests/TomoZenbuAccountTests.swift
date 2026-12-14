@@ -266,14 +266,23 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         XCTAssertEqual(TomoZenbuAccount.load(from: folder).ended, true)
     }
 
-    func testNoConnectionChangesNothing() async {
+    /// No network at all: the load fails before any answer (URLError), not a page that isn't JSON.
+    func testNoConnectionSaysSoAndChangesNothing() async {
         TomoZenbuStandIn.reset(offline: true)
+        let signingIn = make()
+        signingIn.connect()
+        await signingIn.sendCode(to: "learner@example.com")
+        XCTAssertEqual(signingIn.flow?.step, .email)
+        XCTAssertEqual(signingIn.flow?.error, "zenbu.error.offline")
+        XCTAssertEqual(signingIn.flow?.busy, false)
+
         let old = Date().addingTimeInterval(-3600)
         let account = signedIn(included: false, checked: old)
         let before = account.saved
         await account.syncNow()
         XCTAssertEqual(account.saved, before)
         XCTAssertEqual(account.card, .noSync)
+        XCTAssertEqual(TomoZenbuStandIn.requests.map(route), [sendCode, token], "both were tried")
     }
 
     func testSettingsAsksAboutSyncOnlyWhenTheAnswerIsOld() async {

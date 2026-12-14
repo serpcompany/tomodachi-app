@@ -16,7 +16,7 @@ import Foundation
 //   nosync    the account doesn't include sync: /v1/sync answers 402 subscription_required
 //   ended     starts signed out by Zenbu ("Signed out of Zenbu")
 //   expire    Zenbu ends every session it already gave: the next access token is a 401 sign_in_again
-//   offline   every answer is a web page, not JSON: no connection
+//   offline   no connection: every request fails as it does with no network
 // An address starting "down" gets 503 email_unavailable, one starting "linked" 403 account_not_linked.
 
 public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
@@ -44,15 +44,23 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
         public var json: [String: Any] { (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:] }
     }
 
-    /// An answer: a status, headers and a body, as the service sends them.
+    /// An answer: a status, headers and a body, as the service sends them; or none at all (`noConnection`).
     public struct Answer: Sendable {
         public var status: Int
         public var headers: [String: String]
         public var body: Data
+        /// The load fails with this, as URLSession's does with no network: no status, no body.
+        public var failure: URLError.Code?
         public init(_ status: Int, _ body: String, headers: [String: String] = ["Content-Type": "application/json"]) {
             self.status = status
             self.headers = headers
             self.body = Data(body.utf8)
+        }
+        /// No connection: the request never reaches the service.
+        public static var noConnection: Answer {
+            var answer = Answer(0, "")
+            answer.failure = .notConnectedToInternet
+            return answer
         }
     }
 
@@ -150,6 +158,7 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
 
     /// Sends an answer to URLSession, on the thread that asked.
     private func send(_ answer: Answer) {
+        if let failure = answer.failure { return client?.urlProtocol(self, didFailWithError: URLError(failure)) ?? () }
         guard let address = request.url,
               let response = HTTPURLResponse(url: address, statusCode: answer.status, httpVersion: "HTTP/1.1",
                                              headerFields: answer.headers) else {
@@ -186,7 +195,7 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
                 s.recorded[route] = queue
                 return next
             }
-            if s.offline { return Answer(503, "<html><body>Just a moment…</body></html>", headers: ["Content-Type": "text/html"]) }
+            if s.offline { return .noConnection }
             return serve(request, &s)
         }
     }
