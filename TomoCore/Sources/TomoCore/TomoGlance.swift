@@ -254,7 +254,8 @@ public struct TomoGlance: Codable, Sendable, Hashable {
 
     /// The Lock Screen's inline widget (`inline`, as the widget draws it) says Tomo's line with no call before it (#247),
     /// and every line it can say keeps to `inlineMost`, under the room beside the date on an SE, in every ui pack: Tomo
-    /// wants to play, resting, back later today on a 24- or 12-hour clock, back tomorrow, and back further off (#301).
+    /// wants to play, resting, back later today on a 24- or 12-hour clock (night, noon and morning), back tomorrow, and
+    /// back further off (#301).
     /// Each says what was decided, in the words written out in `decidedBeside` and at the times written out here: today's
     /// gives the time, tomorrow's gives none, further off says Tomo's resting. Measured with SwiftUI's own text layout, on
     /// the glance `set` makes, as the app makes it.
@@ -281,10 +282,15 @@ public struct TomoGlance: Codable, Sendable, Hashable {
                 wrong.append("\(ui.id): what its inline widget says isn't written out in `decidedBeside`")
                 continue
             }
-            // The time of day each clock gives, written out in each ui pack's words.
+            // The time of day each clock gives, written out in each ui pack's words: night, noon and morning, each with a
+            // two-digit hour (a one-digit hour is narrower), before and after noon on the 12-hour clock.
             let clocks: [(Locale.HourCycle, hour: Int, time: [String: String])] = [
                 (.zeroToTwentyThree, 22, ["en": "22:58", "ja": "22:58"]),
+                (.zeroToTwentyThree, 12, ["en": "12:58", "ja": "12:58"]),
+                (.zeroToTwentyThree, 10, ["en": "10:58", "ja": "10:58"]),
+                (.oneToTwelve, 22, ["en": "10:58 PM", "ja": "午後10:58"]),   // text-ok: the time the check expects
                 (.oneToTwelve, 12, ["en": "12:58 PM", "ja": "午後12:58"]),   // text-ok: the time the check expects
+                (.oneToTwelve, 10, ["en": "10:58 AM", "ja": "午前10:58"]),   // text-ok: the time the check expects
             ]
             for (hourCycle, hour, time) in clocks {
                 for (day, days) in [("today", 0), ("tomorrow", 1), ("in 3 days", 3)] {
