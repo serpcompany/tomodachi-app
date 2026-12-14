@@ -1,5 +1,5 @@
 {
-  "_about": "Hand curation for scripts/build-levels.py ja, keyed by item id. picture: an emoji (Pick the picture). need: eat | sleep | hug (Do what Tomo says). meaning, kana, grownUp: fixes to Wordbank's gloss, reading, or the baby word's grown-up word (null removes it). Words with neither picture nor need are asked by meaning (Pick the meaning). zenbu: a word's Zenbu Language Reference ID, or null for a word Zenbu's dictionary doesn't have; every CDI word needs one, and a NINJAL word only when its entry number can't settle it (docs/languages.md). A pinned ID isn't checked again when a meaning or kana changes. Draft until a native speaker reviews it.",
+  "_about": "Hand curation for scripts/build-levels.py ja, keyed by item id. picture: an emoji (Pick the picture). need: eat | sleep | hug (Do what Tomo says). meaning, kana, grownUp: fixes to Wordbank's gloss, reading, or the baby word's grown-up word (null removes it). Words with neither picture nor need are asked by meaning (Pick the meaning). ninjal, keyed by kana: meaning, picture, exclude, or seq, the JMdict entry to take where the match finds another word. zenbu: a word's Zenbu Language Reference ID, or null for a word Zenbu's dictionary doesn't have; every CDI word needs one, and a NINJAL word only when its entry number can't settle it (docs/languages.md). A pinned ID isn't checked again when a meaning or kana changes. Draft until a native speaker reviews it.",
   "exclude": [
     "キャラクターの名前",
     "きょうだいの名前",
@@ -1333,6 +1333,10 @@
     "ぜんぜん": {
       "meaning": "not at all"
     },
+    "そり": {
+      "seq": 1573500,
+      "meaning": "sled"
+    },
     "だいすき": {
       "meaning": "love (it)"
     },
@@ -1545,7 +1549,7 @@
     "ja:oshiri": "8a40761cc5e0e7caf28252f815c13c5a",
     "ja:akeru": "1098fb4172faeebfbbf6f5e65d48139f",
     "ja:asobu": "a759e5eae83427d466f90c6eb88db3f8",
-    "ja:jaa": null,
+    "ja:jaa": "3dbd2e6505f2c890fec53915de84a361",
     "ja:jiiji": "a463f2407bf54ac432fb8bcb389ec79d",
     "ja:kawaii": "55345df5a21ee4b342589d5b499e5e95",
     "ja:kireikirei": "b058fe965353d8fb6895fd6bbb945069",
@@ -1634,7 +1638,7 @@
     "ja:kyuuri": "bae014feb78ef1a3f293a9d350ee6608",
     "ja:mikan": "48f2f8af30c670787917de8e52814ec3",
     "ja:momo": "635b6635de4a285dafb7a660fe415eb8",
-    "ja:moo": null,
+    "ja:moo": "7274871a49a2ade9163ab0ab3b3a981f",
     "ja:nattou": "d396ab2b612342b212847627809a8511",
     "ja:oheso": "3e6d178cb1389ea96b9edaae927d89a0",
     "ja:oimo": "b76b1b8a91418289cc5881195ae56e32",
@@ -2172,7 +2176,6 @@
     "ja:besuto": "d6656981f9dcfe59358b205aa9dbf111",
     "ja:marason": "d576ab752c83d741f8a8fd7280a0b7e2",
     "ja:roketto": "0abaa180579a9b217f99e262d6cece31",
-    "ja:sori": "7a0cc6df43148a3c6fa59c6d6fe3e826",
     "ja:kuroneko": "0b4ddf92255ebb700c4a444c3e0ee6d7"
   }
 }

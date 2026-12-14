@@ -1622,7 +1622,7 @@
         },
         {
           "id": "ja:jaa",
-          "zenbuId": null,
+          "zenbuId": "3dbd2e6505f2c890fec53915de84a361",
           "say": "ジャー！",
           "romanization": "jā",
           "meaning": {
@@ -2993,7 +2993,7 @@
         },
         {
           "id": "ja:moo",
-          "zenbuId": null,
+          "zenbuId": "7274871a49a2ade9163ab0ab3b3a981f",
           "say": "モー！",
           "romanization": "mō",
           "meaning": {
@@ -30765,11 +30765,11 @@
         },
         {
           "id": "ja:sori",
-          "zenbuId": "7a0cc6df43148a3c6fa59c6d6fe3e826",
+          "zenbuId": "d36c346ecbc39cd82a9814979d44bfe1",
           "say": "そり！",
           "romanization": "sori",
           "meaning": {
-            "en": "razor"
+            "en": "sled"
           },
           "category": "nouns",
           "praise": "そり！"

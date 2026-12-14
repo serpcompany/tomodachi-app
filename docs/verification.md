@@ -26,7 +26,7 @@ review; the Mac's island checks and the snapshots run locally.
   don't commit its output.
 
 The self-test: `TOMO_SELFTEST=1 TOMO_DATA_DIR=$(mktemp -d) <app binary>` checks the word-stage, level,
-store, sync-merge and look rules, the island's (which screen, where, Esc, opening and closing, the peek; a visit offered as a peek runs on the game itself, about 3 s, and logs as one), the Tomodachi window's sidebar (every line of every row's label stands out, selected or not, in light and dark, with the window behind others as its snapshots draw it and in front on the accent highlight: `TomoAppWindow.selfTest`), the stats (a learner simulated for three weeks, against its own tally: `TomoStatsCheck.swift`), who sees the first run, when reminders
+store, sync-merge and look rules, the island's (which screen, where, Esc, opening and closing, the peek; a visit offered as a peek runs on the game itself, about 3 s, and logs as one), every pack's Zenbu IDs (each Japanese word has a well-formed one or `null`, and nothing else has one: `TomoZenbuIDs`), the Tomodachi window's sidebar (every line of every row's label stands out, selected or not, in light and dark, with the window behind others as its snapshots draw it and in front on the accent highlight: `TomoAppWindow.selfTest`), the stats (a learner simulated for three weeks, against its own tally: `TomoStatsCheck.swift`), who sees the first run, when reminders
 come, and that every moment has a short, soft sound, lower for an older Tomo; it prints each
 check and quits (exit code 1 on a failure). A new growth rule gets a new check in `TomoProgress.rulesSelfTest`, a new
 merge rule one in `TomoSync.selfTest`, an island rule one in `TomoIslandSelfTest`. It also checks growth end to end
@@ -45,7 +45,8 @@ pack's age boundary. Each run prints a `pace` line: the days to Lv 2, 5 and 10 a
   the largest text on an SE (every word fits its row, every phrase of the Tomo screen its line, Play with Tomo
   breaks only between its phrases, and the first run's one-line labels fit theirs: `TomoLargeTextCheck`); the postcard
   as drawn, with Bold Text on and off: its facts in one size that fits, its first postcard in 5 lines, and its sign-off
-  in one piece (`TomoPostcardCheck`). Each check is a function that reports to a `check` closure
+  in one piece (`TomoPostcardCheck`); each Japanese word's Zenbu ID against the committed files it's built from, and the
+  cards file against its pinned SHA-256 (`TomoZenbuSourceTests`). Each check is a function that reports to a `check` closure
   (`TomoCheck.swift`): the tests fail with the check's own words, and `TOMO_SELFTEST=1` prints the same checks
   plus the Mac's island rules (`TomoIslandSelfTest`, in the app). A new rule gets its check beside the others and
   runs in both. The tests set `TOMO_DATA_DIR` to a fresh temporary folder before anything opens a store. A check

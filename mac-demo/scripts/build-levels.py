@@ -26,12 +26,17 @@ concept (Wordbank's uni_lemma, after the Japanese curation), or from "ja" in en-
 Each Japanese word round carries its Zenbu Language Reference ID (`zenbuId`, #292), read from the pinned word-card
 export (scripts/data/ja-zenbu-cards.json, pinned in scripts/sources/zenbu-word-cards.source.json): a NINJAL word by its
 JMdict entry number, a CDI word by the ID pinned by hand under "zenbu" in ja-curation.json (null: none, written as
-`"zenbuId": null`, so the pack shows every word was settled). A rebuild never reads the monorepo for it. To export
-again (a new language-data release, or a new or re-pinned word):
+`"zenbuId": null`, so the pack shows every word was settled). A NINJAL word pinned there must name the card of the
+entry it was matched to (to take another entry, set its "seq" under "ninjal"), or the build stops. It writes each NINJAL
+word's entry to scripts/data/ja-ninjal-entries.json, so TomoCore's TomoZenbuSourceTests can work out every zenbuId in
+CI, with no JMdict. A rebuild never reads the monorepo for it. To export again (a new language-data release, or a new
+or re-pinned word), from a separate clone of the monorepo or a worktree under its ignored tmp/agent/, never the
+read-only checkout beside this one, and never committing there:
   python3 mac-demo/scripts/build-levels.py ja --zenbu-list <list.tsv>       # the words, one a line
-  pnpm --filter zenbujapanese-dictionary-api word-cards <list.tsv> <out>    # in the monorepo, at a release; settle
-                                                                            # each ambiguous or unresolved word under
-                                                                            # "zenbu", until it exits 0
+  git worktree add --detach tmp/agent/<name> <release commit>               # in the monorepo; then, in that worktree:
+  python3 language-data/pipeline/release_cache.py fill && pnpm install --frozen-lockfile
+  pnpm --filter zenbujapanese-dictionary-api word-cards <list.tsv> <out>    # settle each ambiguous or unresolved word
+                                                                            # under "zenbu", until it exits 0
   python3 mac-demo/scripts/build-levels.py ja --zenbu-cards <out>/word-cards.json --zenbu-commit <monorepo commit>
   python3 mac-demo/scripts/build-levels.py ja --check   # the pack is what a rebuild writes, byte for byte
 """
@@ -219,7 +224,7 @@ def build_items_ninjal(cdi_items, cur):
         pool = exact or cands
         return min(pool, key=lambda e: e["score"]) if pool else None
 
-    items, seqs = [], set()
+    items, seqs, by_seq = [], set(), {e["seq"]: e for e in ents}
     pos_order = list(NINJAL_POS)                    # breaks a tie between one word's parts of speech (みな), so a
     for key in sorted(set(kids) | set(books),       # rebuild never depends on the order a set comes out in
                       key=lambda k: (age(k), -kids.get(k, 0), -books.get(k, 0), k[0], pos_order.index(k[1]))):
@@ -227,11 +232,13 @@ def build_items_ninjal(cdi_items, cur):
         a = age(key)
         if a == 99 or h in cdi or h in block or len(h) < 2 or "," in h or (h.endswith("たち") and len(h) > 3):
             continue
-        e = match(h, kanji.get(key), pos)
-        if not e or e["seq"] in seqs or (a == 6 and not e["pri"]):
+        pick = str(fixes.get(h, {}).get("seq", ""))   # the entry chosen by hand where the match finds another word
+        e = by_seq.get(pick) if pick else match(h, kanji.get(key), pos)
+        if pick and not e: sys.exit(f"ja-curation.json, ninjal {h}: JMdict has no entry {pick}")
+        if not e or e["seq"] in seqs or (a == 6 and not e["pri"] and not pick):
             continue
         seqs.add(e["seq"])
-        kana = next((r for r in e["reb"] if to_hiragana(r) == h), e["reb"][0])
+        kana = h if pick and h in e["reb"] else next((r for r in e["reb"] if to_hiragana(r) == h), e["reb"][0])
         meaning = re.sub(r"\s*\([^)]*\)$", "", e["gloss"][0]).strip()
         fix = fixes.get(kana) or fixes.get(h) or {}
         if fix.get("exclude"): continue
@@ -423,6 +430,14 @@ def build_items_en(files, cur):
 ZENBU_SOURCE = ROOT / "scripts/sources/zenbu-word-cards.source.json"
 ZENBU_CARDS = ROOT / "scripts/data/ja-zenbu-cards.json"
 ZENBU_ID = re.compile(r"^[0-9a-f]{32}$")
+ZENBU_ENTRIES = ROOT / "scripts/data/ja-ninjal-entries.json"
+
+def entries_text(items):
+    """ZENBU_ENTRIES: the JMdict entry each NINJAL word was matched to, which ja.json doesn't keep. With the curation's
+    pins and the kept cards, it lets a check with no JMdict work out every word's zenbuId (TomoZenbuSourceTests, in CI)."""
+    rows = ",\n".join(f'  "{it["id"]}": {it["seq"]}' for it in items if "seq" in it)
+    return ('{\n "_about": "Written by scripts/build-levels.py ja, never by hand: the JMdict entry number each NINJAL word '
+            'was matched to.",\n "entries": {\n' + rows + "\n }\n}\n")
 
 def zenbu_list(items, cur):
     """The word list for the monorepo's word-card export: a word's pinned ID, else its headword and reading (a NINJAL
@@ -478,6 +493,9 @@ def assign_zenbu(items, cur):
         elif pin:
             it["zenbu"] = pin if ZENBU_ID.match(pin) and pin in by_id else None
             if not it["zenbu"]: problems.append(f"{it['id']}: pinned {pin}, not in the export")
+            elif "seq" in it and by_id[pin]["entSeq"] != it["seq"]:     # a NINJAL pin names the entry the build matched
+                problems.append(f"{it['id']} ({it['dict_head']}): pinned {pin}, entry {by_id[pin]['entSeq']} "
+                                f"({by_id[pin]['headword']}), but the word is entry {it['seq']}")
         elif "seq" in it:
             it["zenbu"] = by_seq.get(it["seq"], {}).get("languageReferenceID")
             if not it["zenbu"]: problems.append(f"{it['id']} ({it['dict_head']}): entry {it['seq']} isn't in the export")
@@ -588,13 +606,15 @@ def main():
             chunks[-1] += leftover
         levels += [{"age": age, "rounds": c} for c in chunks]
     pack["levels"] = levels
-    text = pack_text(pack)
-    if "--check" in sys.argv:                                 # nothing is written
-        if P["pack"].read_bytes() != text.encode():
-            sys.exit(f"{P['pack'].name} isn't what a rebuild writes: run build-levels.py {lang} and read the diff")
-        print(f"{P['pack'].name}: a rebuild writes it byte for byte")
-    else:
-        P["pack"].write_bytes(text.encode())
+    outputs = {P["pack"]: pack_text(pack)}
+    if lang == "ja": outputs[ZENBU_ENTRIES] = entries_text(items)
+    for path, text in outputs.items():
+        if "--check" in sys.argv:                             # nothing is written
+            if not path.exists() or path.read_bytes() != text.encode():
+                sys.exit(f"{path.name} isn't what a rebuild writes: run build-levels.py {lang} and read the diff")
+            print(f"{path.name}: a rebuild writes it byte for byte")
+        else:
+            path.write_bytes(text.encode())
     n = {a: sum(1 for it in items if it["band"] == a) for a in sorted({it["band"] for it in items})}
     pics = sum(1 for it in items if it.get("picture") or it.get("need"))
     print(f"{len(items)} words → {len(levels)} levels (" + ", ".join(f"age {a}: {c}" for a, c in n.items()) + "); "
