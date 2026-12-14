@@ -116,7 +116,9 @@ stands beside it at its age's form, bigger through each age.
   postmark; the back has Tomo's message in its own words (that word and two more, やったー for a level-up,
   またね) and what you did: new words, wins, practice, misses, words that got stronger, the week's longest
   run of days in a row, the level, days together. Nothing that's zero is listed. The facts share one size:
-  if one doesn't fit its column, they all shrink together as far as it needs (#248).
+  if one doesn't fit its column, they all shrink together as far as it needs, down to 0.6 of full, below which
+  the widest shrinks alone rather than every fact turning unreadable (#248). They're measured as drawn, in bold
+  when Bold Text is on, with 2% of the column spare for SwiftUI's pixel grid.
   It turns over with a tap and shares as a picture of both sides (#29), with the same recap as text.
 - **A quiet week** still gets a postcard, kept light: Tomo sleeps on the front ("Zz… またね！"), and the
   back has its level and days together.
@@ -141,6 +143,9 @@ in English and Japanese: late in the day, just after midnight, on the nights the
 after a flight to another time zone, and for a Tomo met at 1 am; and that the pillar dates the hatch and levels
 reached at 1:30 am as their diary pages. `TomoVisitCheck.swift` checks the visit log on the game. The growth simulations
 check each pillar's birthdays up to 3さい, and the diary's birthday lines (`TomoGrowthCheck.swift`).
-`TomoPostcardCheck.swift` lays out a big week's postcard in every interface, on an iPhone and the Mac, and measures
-each fact at the size they share against its column. Snapshots: `TOMO_OPEN_WINDOW=together` with a `seed-progress.py --history`
+`TomoPostcardCheck.swift` draws the postcard (a big week, a level-up and a quiet week, and a brand-new Tomo's first)
+in every interface, on an SE with and without Display Zoom, a Pro Max, a narrow card, the Mac's window and the
+picture to share, with Bold Text on and off, and reads each piece of text as SwiftUI laid it out: every fact is set
+at the size they share, a column wide, unshrunk and on the card; the first postcard's fact wraps in 5 lines at most;
+each piece of the front's label fits on one line at 0.8 of its size or more. Snapshots: `TOMO_OPEN_WINDOW=together` with a `seed-progress.py --history`
 folder ([debug-flags.md](debug-flags.md)).
