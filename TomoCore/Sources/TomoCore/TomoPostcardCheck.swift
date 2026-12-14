@@ -35,7 +35,38 @@ public enum TomoPostcardCheck {
         signOff(check)
     }
 
-    /// Every fact of a big week, in every ui pack, at the one size the back gives them, fits its column.
+    /// Tomo's weeks for the checks, in `ui`, from a Tomo met 1,000 days before (so days together has four digits): a big
+    /// week that grew (four-digit counts, Lv 98 → 100, its front asleep, as no word was answered most), a big week at a
+    /// three-digit level alone with a favourite word (its front awake), and a quiet one (asleep, two facts).
+    static func weeks(_ ui: LearnerPack, pack: TargetPack, directory: URL) -> [TomoPostcard] {
+        let end = TomoStats.dayStart(of: TomoClock.now)
+        TomoStore(learner: ui.id, target: pack.id, directory: directory)?
+            .saveTomo(.init(metAt: end.addingTimeInterval(-1_000 * 86_400), level: 1, age: 1))
+        let stats = TomoStats(TomoProgress(pack: pack, learner: ui.id, directory: directory))
+        func week(_ ago: Int) -> TomoStats.Summary {
+            TomoStats.Summary(from: end.addingTimeInterval(Double(-7 * (ago + 1)) * 86_400),
+                              to: end.addingTimeInterval(Double(-7 * ago) * 86_400))
+        }
+        var big = week(0)
+        big.answers = 2_400
+        big.wins = 1_500
+        big.practice = 600
+        big.misses = 300
+        big.newWords = (0..<120).map { "new\($0)" }
+        big.stronger = (0..<1_000).map { "stronger\($0)" }
+        big.longestRun = 7
+        big.levelFrom = 98
+        big.levelTo = 100
+        var level = big
+        level.levelFrom = 100
+        if let word = pack.levels.first?.itemIDs.first { level.answered = [word: 40] }
+        var quiet = week(1)
+        quiet.levelFrom = 100
+        quiet.levelTo = 100
+        return [stats.postcard(big, ui), stats.postcard(level, ui), stats.postcard(quiet, ui)]
+    }
+
+    /// Every fact of Tomo's weeks, in every ui pack, at the one size the back gives them, fits its column.
     static func facts(_ check: (Bool, String) -> Void) {
         let lang = TomoLanguages.shared
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tomo-postcard-\(UUID().uuidString)")
@@ -43,19 +74,7 @@ public enum TomoPostcardCheck {
         var count = 0, worst: (scale: CGFloat, what: String) = (1, ""), wrong: [String] = []
         for ui in lang.learners {
             guard let pack = lang.targets.first(where: { $0.id != ui.id }) else { continue }
-            let p = TomoProgress(pack: pack, learner: ui.id, directory: dir.appendingPathComponent(ui.id))
-            let end = TomoStats.dayStart(of: TomoClock.now)
-            var week = TomoStats.Summary(from: end.addingTimeInterval(-7 * 86_400), to: end)
-            week.answers = 2_400
-            week.wins = 1_500
-            week.practice = 600
-            week.misses = 300
-            week.newWords = (0..<120).map { "new\($0)" }
-            week.stronger = (0..<1_000).map { "stronger\($0)" }
-            week.longestRun = 7
-            week.levelFrom = 98
-            week.levelTo = 100
-            let card = TomoStats(p).postcard(week, ui)
+            for card in weeks(ui, pack: pack, directory: dir.appendingPathComponent(ui.id)) {
             for place in cards {
                 let layout = TomoPostcardBack.FactsLayout(card: card, size: place.size, portrait: place.portrait)
                 let scale = layout.size / layout.full
@@ -68,6 +87,7 @@ public enum TomoPostcardCheck {
                         wrong.append("\(ui.id) on \(place.name): \"\(fact.text)\" " + String(format: "%.0f in %.0f pt", width, room))
                     }
                 }
+            }
             }
         }
         check(count > 0 && wrong.isEmpty && worst.scale > TomoPostcardBack.FactsLayout.minScale,
