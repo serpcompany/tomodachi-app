@@ -633,7 +633,8 @@ enum TomoIconRenderer {
     /// TOMO_RENDER_WIDGETS=<dir>: the iPhone's widgets before the app has ever run (#249), a brand-new Tomo in each
     /// pair (`widgets-<ui>-<target>.png`, 3x): small and medium on the Home Screen with the gallery's text under them,
     /// then the Lock Screen's rectangular, circular and inline, drawn by the widgets' own faces (TomoWidgetFace) on a
-    /// dark stand-in for the wallpaper. Run from the checkout's root, so the mascot's frames (the widget's fonts, in
+    /// dark stand-in for the wallpaper. Then `widgets-unread.png`: what they show when the saved glance won't decode
+    /// (`TomoGlance.shown`). Run from the checkout's root, so the mascot's frames (the widget's fonts, in
     /// ios-demo/Tomodachi/Widgets/Fonts) draw Tomo; elsewhere they show as digits.
     private static func renderWidgets(to out: URL) {
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
@@ -649,6 +650,8 @@ enum TomoIconRenderer {
                 write(widgetSheet(glance), to: out.appendingPathComponent("widgets-\(ui.id)-\(target.id).png"), scale: 3)
             }
         }
+        write(widgetSheet(TomoGlance.shown(saved: Data("{}".utf8))), to: out.appendingPathComponent("widgets-unread.png"),
+              scale: 3)
     }
 
     private static func widgetSheet(_ glance: TomoGlance) -> some View {

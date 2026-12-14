@@ -77,7 +77,8 @@ Set these in the app's environment (run the binary in `Tomodachi.app/Contents/Ma
   (`#8FD3FF,#3E9BEA` otherwise).
 - `TOMO_RENDER_WIDGETS=<dir>`: the iPhone's widgets as a brand-new Tomo shows them before the app has ever run, in
   each pair (`widgets-<ui>-<target>.png`): small and medium, the gallery's text, then the Lock Screen's rectangular,
-  circular and inline, drawn by their own faces (`TomoWidgetFace`), then quit. Run it from the checkout's root, so
+  circular and inline, drawn by their own faces (`TomoWidgetFace`), and `widgets-unread.png`, what they show when
+  the saved glance won't decode, then quit. Run it from the checkout's root, so
   the mascot's frames (the widget's fonts) draw Tomo. Not WidgetKit's drawing: the Lock Screen's tint and the
   gallery's chrome aren't there, and the rectangular one's gauge is a plain bar.
 - `TOMO_SEED=<text>`: the seed Tomo's look is made from, in place of the saved Tomo's.
