@@ -27,7 +27,7 @@ extension TomoZenbuSignIn {
             Text(ui("zenbu.delete.why", ["device": ui(device)])).font(.subheadline).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             messages
-            big(ui("zenbu.delete.go"), busy: false, disabled: false) { account.confirmDelete() }
+            big(ui("zenbu.delete.go"), busy: flow.busy, disabled: false) { Task { await account.confirmDelete() } }
                 .tint(.red)
                 .padding(.top, 4)
                 .accessibilityIdentifier("zenbu.deleteGo")

@@ -84,6 +84,8 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
         public var body: Data
         /// The load fails with this, as URLSession's does with no network: no status, no body.
         public var failure: URLError.Code?
+        /// Not a recorded answer: the stand-in answers this request itself (`served`).
+        var serve = false
         public init(_ status: Int, _ body: String, headers: [String: String] = ["Content-Type": "application/json"]) {
             self.status = status
             self.headers = headers
@@ -99,6 +101,12 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
         public static var lost: Answer {
             var answer = Answer(0, "")
             answer.failure = .networkConnectionLost
+            return answer
+        }
+        /// The stand-in's own answer, in a queue of recorded ones: a later request gets the next recorded one.
+        public static var served: Answer {
+            var answer = Answer(0, "")
+            answer.serve = true
             return answer
         }
     }
@@ -338,7 +346,7 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
             if var queue = s.recorded[route], !queue.isEmpty {
                 let next = queue.removeFirst()
                 s.recorded[route] = queue
-                return next
+                if !next.serve { return next }
             }
             if s.offline { return .noConnection }
             if s.lost.remove(route) != nil {

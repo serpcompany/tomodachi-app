@@ -390,7 +390,7 @@ struct TomoZenbuSignIn: View {
     }
 
     /// Signing in again to delete: the account's own way first, and the others only when asked for
-    /// (`TomoZenbuAccount.ways`). The address is the account's, filled in.
+    /// (`TomoZenbuAccount.ways`). The address is the account's, filled in and read-only.
     private var signInToDelete: some View {
         let ways = TomoZenbuAccount.ways(own: account.saved.account?.method ?? .email, apple: account.apple,
                                          google: account.google != nil, everyWay: flow.everyWay)
@@ -408,12 +408,7 @@ struct TomoZenbuSignIn: View {
                     .accessibilityIdentifier("zenbu.otherWays")
             }
         }
-        .onAppear {
-            if email.isEmpty { email = flow.email }
-            #if os(macOS)
-            focused = account.saved.account?.method == .email
-            #endif
-        }
+        .onAppear { email = account.saved.account?.email ?? flow.email }
     }
 
     /// One way in: Apple's button (or the note in its place), Google's, or the email and its button.
@@ -445,6 +440,7 @@ struct TomoZenbuSignIn: View {
                     .focused($focused)
                     .onSubmit { send() }
                     .textFieldStyle(.roundedBorder)
+                    .disabled(flow.deletes)   // deleting: the code goes only to the account's own address
                     .accessibilityIdentifier("zenbu.email")
             }
             big(ui("zenbu.email.send"), busy: flow.busy, disabled: !TomoZenbuAccount.isEmail(email) || flow.waiting != nil) {

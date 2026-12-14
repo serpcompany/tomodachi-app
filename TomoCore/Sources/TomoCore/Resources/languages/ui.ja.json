@@ -155,6 +155,8 @@
     "zenbu.delete.apple.body": "このアカウントはAppleでサインインします。削除の前に、もう一度Appleでサインインしてください。",
     "zenbu.delete.apple.cancelled": "何も削除されていません。アカウントを削除するには、もう一度Appleでサインインしてください。",
     "zenbu.delete.nothing": "何も削除されていません。",
+    "zenbu.delete.unsettled": "Zenbuアカウントが削除されたかどうか、確かめられませんでした。接続を確かめて、もう一度お試しください。",
+    "zenbu.delete.billing": "何も削除されていません。Zenbuがサブスクリプションを解約できませんでした。数分たってから、もう一度お試しください。",
     "zenbu.delete.apple.debug": "このアカウントはAppleでサインインします。削除にはAppleでのサインインが必要ですが、この開発用ビルドでは使えません。TestFlight版かApp Store版、またはZenbuアプリから削除してください。",
     "zenbu.delete.apple.mac": "このアカウントはAppleでサインインします。削除にはAppleでのサインインが必要ですが、このMac用ベータ版では使えません。iPhoneのTomodachiか、Zenbuアプリから削除してください。",
     "zenbu.close": "閉じる",

@@ -28,7 +28,7 @@ final class TomoZenbuDeleteTests: TomoCheckCase {
         account.askToDelete()
         XCTAssertEqual(account.flow, .init(step: .confirm, email: TomoZenbuStandIn.learner, deletes: true))
         XCTAssertTrue(TomoZenbuStandIn.requests.isEmpty, "the question sends nothing")
-        account.confirmDelete()
+        await account.confirmDelete()
         XCTAssertEqual(account.flow?.step, .email)
         XCTAssertEqual(account.flow?.email, TomoZenbuStandIn.learner, "the account's address, filled in")
         await account.sendCode(to: TomoZenbuStandIn.learner)
@@ -80,11 +80,14 @@ final class TomoZenbuDeleteTests: TomoCheckCase {
         XCTAssertTrue(TomoZenbuStandIn.requests.isEmpty)
     }
 
-    /// A fresh sign-in into another account deletes nothing: that account's new session is signed out at Zenbu, and
-    /// this device keeps its own.
+    /// A fresh sign-in into another account (here Apple's, for an account that signs in with a code) deletes nothing:
+    /// that account's new session is signed out at Zenbu, and this device keeps its own.
     func testAnotherAccountsSignInIsRefusedAndSignedOut() async {
-        let account = signedIn()
-        await signInAgain(account, as: "other@example.com")
+        let account = signedIn(apple: .button)
+        account.askToDelete()
+        await account.confirmDelete()
+        account.showEveryWay()
+        await account.signInWithApple(authorize: TomoZenbuStandIn.apple)
         XCTAssertEqual(account.flow?.step, .email)
         XCTAssertEqual(account.flow?.error, "zenbu.delete.otherAccount")
         XCTAssertEqual(account.flow?.email, TomoZenbuStandIn.learner, "back to the account being deleted")
@@ -92,8 +95,36 @@ final class TomoZenbuDeleteTests: TomoCheckCase {
         XCTAssertEqual(tokens.token, TomoZenbuStandIn.seededSession)
         XCTAssertNil(signingOut.token)
         let sent = TomoZenbuStandIn.requests
-        XCTAssertEqual(sent.map(\.route), [sendCode, signIn, signOut])
+        XCTAssertEqual(sent.map(\.route), [nonce, social, signOut])
         XCTAssertEqual(sent[2].headers["authorization"], "Bearer stand-in-session-1")
+    }
+
+    /// While deleting, a code goes only to the account's own address: any other would sign in to another account, or
+    /// make one at Zenbu.
+    func testDeletingSendsACodeOnlyToTheAccountsOwnAddress() async {
+        let account = signedIn()
+        account.askToDelete()
+        await account.confirmDelete()
+        await account.sendCode(to: "other@example.com")
+        XCTAssertEqual(account.flow?.step, .email)
+        XCTAssertTrue(TomoZenbuStandIn.requests.isEmpty, "another address sends nothing")
+        await account.sendCode(to: " Learner@Example.com")
+        XCTAssertEqual(account.flow?.step, .code, "the account's own, however it's written")
+        XCTAssertEqual(TomoZenbuStandIn.requests.map(\.route), [sendCode])
+    }
+
+    /// "Use another email" on the code step goes back to signing in with every way shown.
+    func testUseAnotherEmailOffersEveryWay() async {
+        let account = signedIn()
+        account.askToDelete()
+        await account.confirmDelete()
+        XCTAssertEqual(account.flow?.everyWay, false, "the account's own way first")
+        await account.sendCode(to: TomoZenbuStandIn.learner)
+        XCTAssertEqual(account.flow?.step, .code)
+        account.useAnotherEmail()
+        XCTAssertEqual(account.flow?.step, .email)
+        XCTAssertEqual(account.flow?.everyWay, true)
+        XCTAssertEqual(account.flow?.deletes, true, "still deleting")
     }
 
     /// Zenbu wants a sign-in from the last 10 minutes: this one is too old, so nothing was deleted.
@@ -124,7 +155,7 @@ final class TomoZenbuDeleteTests: TomoCheckCase {
         TomoZenbuStandIn.reset(seededWithApple: true)
         let account = signedIn(as: TomoZenbuStandIn.relay, method: .apple, apple: .button)
         account.askToDelete()
-        account.confirmDelete()
+        await account.confirmDelete()
         await account.signInWithApple(authorize: TomoZenbuStandIn.apple)
         XCTAssertEqual(account.flow?.step, .deleted)
         let sent = TomoZenbuStandIn.requests
@@ -212,6 +243,82 @@ final class TomoZenbuDeleteTests: TomoCheckCase {
         XCTAssertEqual(TomoZenbuStandIn.requests.map(\.route), [sendCode, signIn, token, delete, token, signOut])
     }
 
+    /// The deletion's answer never came, and neither did the check's: the sheet can't tell whether the account went, and
+    /// says so. Going on asks Zenbu again before any sign-in: a 401 means it's gone, and no code or sign-in is sent (one
+    /// to a deleted account's address would make a new account).
+    func testAnUnsettledDeletionIsAskedAboutBeforeSigningInAgain() async {
+        TomoZenbuStandIn.lose(delete)
+        TomoZenbuStandIn.record(token, Answer.served, Answer.noConnection)
+        let account = signedIn()
+        await signInAgain(account)
+        XCTAssertEqual(account.flow?.step, .confirm)
+        XCTAssertEqual(account.flow?.error, "zenbu.delete.unsettled")
+        XCTAssertEqual(account.card, .connected)
+        XCTAssertEqual(TomoZenbuAccount.load(from: folder).account?.unsettled, true, "remembered")
+        let before = TomoZenbuStandIn.requests.count
+        await account.confirmDelete()
+        XCTAssertEqual(account.flow?.step, .deleted)
+        XCTAssertNil(account.saved.account)
+        XCTAssertNil(tokens.token)
+        XCTAssertEqual(TomoZenbuStandIn.requests.dropFirst(before).map(\.route), [token], "no code, no sign-in")
+    }
+
+    /// Unsettled, and the account turns out to be there: nothing was deleted, and signing in again goes on.
+    func testAnUnsettledDeletionOfAnAccountStillThereSignsInAgain() async {
+        TomoZenbuStandIn.record(delete, Answer.lost)
+        TomoZenbuStandIn.record(token, Answer.served, Answer.noConnection)
+        let account = signedIn()
+        await signInAgain(account)
+        XCTAssertEqual(account.flow?.error, "zenbu.delete.unsettled")
+        let before = TomoZenbuStandIn.requests.count
+        await account.confirmDelete()
+        XCTAssertEqual(account.flow?.step, .email)
+        XCTAssertNil(account.flow?.error)
+        XCTAssertEqual(account.card, .connected)
+        XCTAssertNil(TomoZenbuAccount.load(from: folder).account?.unsettled, "settled: nothing was deleted")
+        XCTAssertEqual(TomoZenbuStandIn.requests.dropFirst(before).map(\.route), [token])
+    }
+
+    /// An unsettled deletion is asked about when Settings shows too: gone, the sheet says the account is deleted.
+    func testAnUnsettledDeletionIsSettledWhenSettingsShows() async {
+        TomoZenbuStandIn.lose(delete)
+        TomoZenbuStandIn.record(token, Answer.served, Answer.noConnection)
+        let account = signedIn()
+        await signInAgain(account)
+        account.cancel()
+        let later = make()   // the next launch
+        await later.settingsAppeared()
+        XCTAssertEqual(later.flow?.step, .deleted)
+        XCTAssertEqual(later.card, .signedOut)
+        XCTAssertNil(tokens.token)
+    }
+
+    /// A 2xx that doesn't say `deleted` is settled the way a lost answer is, by asking for an access token.
+    func testAnAnswerThatDoesntSayDeletedIsSettledByAskingForAToken() async {
+        TomoZenbuStandIn.record(delete, Answer(200, #"{"status":"pending"}"#))
+        TomoZenbuStandIn.record(token, Answer.served, TomoZenbuStandIn.refusal(401, "unauthorized"))
+        let account = signedIn()
+        await signInAgain(account)
+        XCTAssertEqual(account.flow?.step, .deleted)
+        XCTAssertEqual(TomoZenbuStandIn.requests.map(\.route), [sendCode, signIn, token, delete, token, signOut])
+    }
+
+    /// Zenbu ends the session just after the fresh sign-in: signed out here, as anywhere, with nothing sent to delete
+    /// and Tomo's data untouched.
+    func testZenbuEndingTheSessionMidDeleteSignsOutAndDeletesNothing() async throws {
+        TomoZenbuStandIn.record(token, TomoZenbuStandIn.refusal(401, "unauthorized"))
+        let account = signedIn()
+        let store = folder.appendingPathComponent("learner.sqlite"), tomo = Data("Tomo's progress".utf8)
+        try tomo.write(to: store)
+        await signInAgain(account)
+        XCTAssertNil(account.flow)
+        XCTAssertEqual(account.card, .ended)
+        XCTAssertFalse(TomoZenbuStandIn.requests.contains { $0.route == delete }, "nothing sent to delete")
+        XCTAssertEqual(try Data(contentsOf: store), tomo, "Tomo's data untouched")
+        XCTAssertEqual(Set(try FileManager.default.contentsOfDirectory(atPath: folder.path)),
+                       ["learner.sqlite", "zenbu-account.json"])
+    }
+
     /// No connection before the deletion was sent: nothing to ask about.
     func testNoConnectionBeforeDeletingAsksNothingMore() async {
         TomoZenbuStandIn.record(token, Answer.noConnection)
@@ -237,7 +344,7 @@ final class TomoZenbuDeleteTests: TomoCheckCase {
         let refusals: [(Answer, String)] = [
             (TomoZenbuStandIn.refusal(429, "too_many_requests"), "zenbu.error.wait"),
             (TomoZenbuStandIn.refusal(500, "internal"), "zenbu.error.other"),
-            (TomoZenbuStandIn.refusal(503, "billing_unavailable"), "zenbu.error.other"),
+            (TomoZenbuStandIn.refusal(503, "billing_unavailable"), "zenbu.delete.billing"),
         ]
         for (answer, message) in refusals {
             TomoZenbuStandIn.record(delete, answer)
@@ -287,10 +394,17 @@ final class TomoZenbuDeleteTests: TomoCheckCase {
                                 language: { "en" }, now: Date.init)
     }
 
+    /// This device's account as it is now, as the next launch finds it.
+    private func make() -> TomoZenbuAccount {
+        TomoZenbuAccount(service: TomoZenbuStandIn.url, tokens: tokens, signingOut: signingOut, directory: folder,
+                         session: TomoZenbuStandIn.session(), google: nil, apple: .debugNote, language: { "en" },
+                         now: Date.init)
+    }
+
     /// From the question (asked if the sheet isn't open), a fresh sign-in with an emailed code.
     private func signInAgain(_ account: TomoZenbuAccount, as email: String = TomoZenbuStandIn.learner) async {
         if account.flow == nil { account.askToDelete() }
-        account.confirmDelete()
+        await account.confirmDelete()
         await account.sendCode(to: email)
         await account.submit(code: TomoZenbuStandIn.code)
     }

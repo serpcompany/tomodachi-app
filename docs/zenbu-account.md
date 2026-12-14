@@ -22,7 +22,9 @@ Five files in TomoCore, so both apps get the same account:
 - `TomoZenbuCard.swift`: draws them. The card is the first section of `TomoSettingsScreen`, and
   `tomoZenbuSheets()` adds the sign-in sheet and the sign-out question. It hands the account the
   system's sheets: `ASWebAuthenticationSession` for Google's page, `ASAuthorizationController` for
-  Apple. `TomoZenbuDelete.swift` draws the steps only deleting the account has.
+  Apple.
+- `TomoZenbuDelete.swift`: the sheet's steps only deleting the account has (the question, Apple once
+  more, Deleted).
 
 The card has four states: signed out (Tomo asks いっしょに？ and Connect opens the sheet), connected
 (the email and when it last checked with Zenbu, "Checked just now": until
@@ -57,8 +59,8 @@ what to do (try again, an unverified email, sign in another way, or update the a
 Delete Zenbu account… ([#313](https://github.com/serpcompany/tomodachi-app/issues/313), App Review
 5.1.1(v)) opens the same sheet at a question: what goes (the account and all it synced, in every
 Zenbu app), that Tomo isn't part of it, and why it asks for a sign-in. Then a fresh sign-in: the
-account's own way first, its address filled in, the others behind "Use another way" (all at once
-where its own can't be here, as with Apple's note). Then `DELETE /v1/me` with `confirm: true`, which
+account's own way first, its address filled in and read-only (a code goes only there), the others
+behind "Use another way" (all at once where its own can't be here, as with Apple's note). Then `DELETE /v1/me` with `confirm: true`, which
 Zenbu takes only from a sign-in in the last 10 minutes.
 
 - **Another account's sign-in is refused.** Nothing is deleted, its new session is signed out at
@@ -73,9 +75,13 @@ Zenbu takes only from a sign-in in the last 10 minutes.
 - **Deleted: signed out, Tomo kept.** The session is forgotten and the account's sync state dropped;
   Tomo, still here, says ここに いるよ！. An App Store subscriber is told Apple keeps billing until
   they cancel it in the App Store, with no button or link.
-- **A lost answer is asked about.** When the deletion gets no answer, `/v1/auth/token` settles it: a
-  401 means the account is gone. Any other refusal deletes nothing and goes back to the question (to
-  signing in again for a stale sign-in), saying what went wrong.
+- **A lost answer is asked about.** When the deletion gets no answer, or a 2xx that doesn't say
+  `deleted`, `/v1/auth/token` settles it: a 401 means the account is gone. With no answer to that
+  either, the deletion is unsettled: the sheet says it couldn't tell, and `zenbu-account.json` keeps
+  it. It's asked about again before any sign-in to delete and when Settings shows, since signing in
+  to a deleted account's address makes a new account. `billing_unavailable` says nothing was deleted.
+  Any other refusal deletes nothing and goes back to the question (to signing in again for a stale
+  sign-in), saying what went wrong.
 
 ## Invariants
 

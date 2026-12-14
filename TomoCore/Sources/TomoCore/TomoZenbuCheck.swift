@@ -27,7 +27,8 @@ extension TomoZenbuAccount {
         "zenbu.delete", "zenbu.delete.title", "zenbu.delete.body", "zenbu.delete.keeps", "zenbu.delete.why",
         "zenbu.device.phone", "zenbu.device.mac", "zenbu.delete.go", "zenbu.delete.signIn.title",
         "zenbu.delete.signIn.body", "zenbu.delete.otherWays", "zenbu.delete.otherAccount", "zenbu.delete.apple.title",
-        "zenbu.delete.apple.body", "zenbu.delete.apple.cancelled", "zenbu.delete.nothing", "zenbu.delete.apple.debug",
+        "zenbu.delete.apple.body", "zenbu.delete.apple.cancelled", "zenbu.delete.nothing", "zenbu.delete.unsettled",
+        "zenbu.delete.billing", "zenbu.delete.apple.debug",
         "zenbu.delete.apple.mac", "zenbu.close", "zenbu.deleting", "zenbu.deleted.title", "zenbu.deleted.body",
         "zenbu.deleted.appStore", "zenbu.done",
     ]

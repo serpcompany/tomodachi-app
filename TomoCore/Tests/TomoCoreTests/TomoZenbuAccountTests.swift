@@ -750,14 +750,16 @@ final class TomoZenbuAccountTests: TomoCheckCase {
     func testARefusedSignOutIsLetGoUnlessItMayPassLater() async {
         TomoZenbuStandIn.record(signOut, TomoZenbuStandIn.refusal(429, "too_many_requests"),
                                 TomoZenbuStandIn.refusal(503, "unavailable"), TomoZenbuStandIn.refusal(400, "unknown_client"),
-                                TomoZenbuStandIn.refusal(403, "forbidden"))
+                                TomoZenbuStandIn.refusal(403, "forbidden"), TomoZenbuStandIn.refusal(500, "internal"),
+                                TomoZenbuStandIn.refusal(499, "http_499"))
         let signingOut = TomoZenbuMemoryTokens()
-        for (left, kept) in [("left-1", true), ("left-1", true), ("left-1", false), ("left-2", false)] {
+        for (left, kept) in [("left-1", true), ("left-1", true), ("left-1", false), ("left-2", false), ("left-3", true),
+                             ("left-3", false)] {
             if signingOut.token == nil { signingOut.save(left) }
             await make(signingOut: signingOut).finishSigningOut()
             XCTAssertEqual(signingOut.token != nil, kept, left)
         }
-        XCTAssertEqual(TomoZenbuStandIn.requests.map(route), [signOut, signOut, signOut, signOut])
+        XCTAssertEqual(TomoZenbuStandIn.requests.map(route), Array(repeating: signOut, count: 6))
     }
 
     /// Signing out with no connection signs out here at once, and Zenbu hears it later: at a Settings visit or the next

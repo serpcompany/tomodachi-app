@@ -38,12 +38,14 @@ import os
 //   last answer is over 15 minutes old. A 402 `subscription_required` means the account doesn't include sync: the card
 //   says so, plainly, and Tomodachi carries on. Nothing is sold here. The Known-words sync (#295) rides on this call.
 // - **Deleting the account needs the learner twice** (#313, App Review 5.1.1(v)): they confirm, then sign in again,
-//   their account's own way first. A fresh sign-in into another account is refused, and its new session signed out
-//   at Zenbu; the account's own replaces this device's session, whose token is signed out at Zenbu. Then
-//   `DELETE /v1/me`. An account that signs in with Apple sends the code of a fresh Sign in with Apple (the fresh
-//   sign-in's, or one more when Zenbu asks), kept in memory for that request only and never logged. Deleted: signed
-//   out here, the account's sync state dropped, Tomo kept. An answer that never came is settled by
-//   `/v1/auth/token`: a 401 means the account is gone.
+//   their account's own way first; a code goes only to the account's own address. A fresh sign-in into another
+//   account is refused, and its new session signed out at Zenbu; the account's own replaces this device's session,
+//   whose token is signed out at Zenbu. Then `DELETE /v1/me`. An account that signs in with Apple sends the code of a
+//   fresh Sign in with Apple (the fresh sign-in's, or one more when Zenbu asks), kept in memory for that request only
+//   and never logged. Deleted: signed out here, the account's sync state dropped, Tomo kept. An answer that never
+//   came, or a 2xx that doesn't say `deleted`, is settled by `/v1/auth/token`: a 401 means the account is gone. No
+//   answer to that either, and the deletion is unsettled: kept in the file, and asked about again before any sign-in
+//   to delete and when Settings shows, so a learner never signs in again to a deleted account (which makes a new one).
 // - **Only while Tomo teaches Japanese**, the language Zenbu teaches, and only in a build with a service.
 
 @MainActor
@@ -96,6 +98,8 @@ public final class TomoZenbuAccount: ObservableObject {
             public var userID: String
             public var email: String
             public var method: Method
+            /// A deletion was sent, its answer never came, and Zenbu couldn't be asked whether the account is gone.
+            public var unsettled: Bool?
         }
         /// An account's sync: whether it's included (nil: not asked yet), when that was last asked, and when it last
         /// synced.
@@ -364,10 +368,12 @@ public final class TomoZenbuAccount: ObservableObject {
         text.trimmingCharacters(in: .whitespaces).range(of: #"^[^\s@]+@[^\s@]+\.[^\s@]+$"#, options: .regularExpression) != nil
     }
 
-    /// Asks Zenbu to email a code, then shows the code step.
+    /// Asks Zenbu to email a code, then shows the code step. When deleting, only to the account's own address: another
+    /// would sign in to another account, or make one.
     public func sendCode(to text: String) async {
         let email = text.trimmingCharacters(in: .whitespaces)
         guard let api, var f = flow, f.step == .email, !f.busy, f.waiting == nil, Self.isEmail(email) else { return }
+        if f.deletes, email.lowercased() != saved.account?.email.lowercased() { return }
         f.busy = true
         f.error = nil
         flow = f
@@ -650,8 +656,10 @@ public final class TomoZenbuAccount: ObservableObject {
         }
     }
 
-    /// Zenbu said the session is over: signed out here, with the card asking to sign in again.
+    /// Zenbu said the session is over: signed out here, with the card asking to sign in again. After a deletion that
+    /// wasn't settled, the account is gone.
     private func ended() {
+        if saved.account?.unsettled == true { return deleted(appStore: false) }
         forget()
         saved.account = nil
         saved.ended = true
@@ -676,9 +684,27 @@ public final class TomoZenbuAccount: ObservableObject {
         flow = Flow(step: .confirm, email: account.email, deletes: true)
     }
 
-    /// The learner said yes: the sheet signs them in again, the account's own way first, its address filled in.
-    public func confirmDelete() {
-        guard let f = flow, f.deletes, f.step == .confirm, let account = saved.account else { return }
+    /// The learner said yes: the sheet signs them in again, the account's own way first, its address filled in. After
+    /// a deletion that wasn't settled, Zenbu is asked first: gone, the sheet says so and nothing is sent to sign in.
+    public func confirmDelete() async {
+        guard var f = flow, f.deletes, f.step == .confirm, !f.busy, saved.account != nil else { return }
+        if saved.account?.unsettled == true {
+            f.busy = true
+            f.error = nil
+            flow = f
+            let gone = await isGone()
+            if gone == .gone { return deleted(appStore: false) }
+            if gone == .there { settled() }
+            guard var now = flow, now.deletes, now.step == .confirm else { return }
+            if gone == .unknown {
+                now.busy = false
+                now.error = "zenbu.delete.unsettled"
+                flow = now
+                return
+            }
+            f = now
+        }
+        guard let account = saved.account else { return }
         var next = f.moved(to: .email, email: account.email)
         next.everyWay = false
         flow = next
@@ -755,8 +781,9 @@ public final class TomoZenbuAccount: ObservableObject {
 
     /// `DELETE /v1/me` with the learner's yes, and Apple's code when there is one, then what the answer asks for. Each
     /// refusal deletes nothing: Apple's ask for Apple once more, a stale sign-in for signing in again, and the rest go
-    /// back to the question, saying what went wrong. An answer that never came is asked about (`lostAnswer`), and
-    /// Zenbu ending the session signs out here, as it does anywhere.
+    /// back to the question, saying what went wrong. An answer that never came, or one that doesn't say `deleted`, is
+    /// asked about (`isGone`); with no answer to that either, the deletion is kept as unsettled. Zenbu ending the
+    /// session signs out here, as it does anywhere.
     private func delete(appleCode: String?) async {
         guard let api, let f = flow, f.deletes else { return }
         flow = f.moved(to: .deleting)
@@ -786,8 +813,18 @@ public final class TomoZenbuAccount: ObservableObject {
         } catch TomoZenbuAPI.Failure.refused(403, "sign_in_again") {
             back = f.moved(to: .email, email: saved.account?.email)
             back.error = "zenbu.delete.nothing"
+        } catch TomoZenbuAPI.Failure.refused(503, "billing_unavailable") {
+            back.error = "zenbu.delete.billing"
+        } catch let failure as TomoZenbuAPI.Failure where sent && (failure == .unreachable || failure == .unreadable) {
+            switch await isGone() {
+            case .gone: return deleted(appStore: false)
+            case .there: back.error = failure == .unreachable ? "zenbu.error.offline" : "zenbu.error.other"
+            case .unknown:
+                saved.account?.unsettled = true
+                save()
+                back.error = "zenbu.delete.unsettled"
+            }
         } catch TomoZenbuAPI.Failure.unreachable {
-            if sent, await lostAnswer() { return deleted(appStore: false) }
             back.error = "zenbu.error.offline"
         } catch is SessionEnded {
             flow = nil
@@ -798,18 +835,28 @@ public final class TomoZenbuAccount: ObservableObject {
         flow = back
     }
 
-    /// The answer to `DELETE /v1/me` never came: whether the account is gone, by asking for an access token for this
-    /// session (a 401: the account and its sessions are gone). No answer to that either: not gone, as far as we know.
-    private func lostAnswer() async -> Bool {
-        guard let api, let session = sessionToken else { return false }
+    /// Whether a deletion went through, when its answer didn't say.
+    enum Gone: Equatable { case gone, there, unknown }
+
+    /// Whether the account is gone, by asking for an access token for this session: a 401, the account and its
+    /// sessions are gone; a token, it's there; anything else (no connection, a 429 or 5xx), unknown.
+    private func isGone() async -> Gone {
+        guard let api, let session = sessionToken else { return .unknown }
         do {
             _ = try await api.accessToken(session: session)
-            return false
+            return .there
         } catch TomoZenbuAPI.Failure.refused(401, _) {
-            return true
+            return .gone
         } catch {
-            return false
+            return .unknown
         }
+    }
+
+    /// The account turned out to be there: nothing was deleted.
+    private func settled() {
+        guard saved.account?.unsettled != nil else { return }
+        saved.account?.unsettled = nil
+        save()
     }
 
     /// Zenbu deleted the account: signed out on this device, its sync state dropped with it (signing in again makes a
@@ -828,10 +875,17 @@ public final class TomoZenbuAccount: ObservableObject {
 
     // MARK: Sync
 
-    /// Settings showed: a sign-out Zenbu hasn't heard about is sent again, and sync is asked about if the last answer
-    /// is old.
+    /// Settings showed: a sign-out Zenbu hasn't heard about is sent again, a deletion that wasn't settled is asked about
+    /// (gone: the sheet says the account is deleted), and sync is asked about if the last answer is old.
     public func settingsAppeared() async {
         await finishSigningOut()
+        if saved.account?.unsettled == true {
+            switch await isGone() {
+            case .gone: return deleted(appStore: false)
+            case .there: settled()
+            case .unknown: return
+            }
+        }
         guard Self.needsCheck(saved, now: now()) else { return }
         await check()
     }
