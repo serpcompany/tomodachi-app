@@ -33,7 +33,7 @@ struct TomoZenbuSettings: View {
                 LabeledContent { syncButton } label: { TomoZenbuSynced(account: account) }
                 #else
                 Button { Task { await account.syncNow() } } label: {
-                    LabeledContent { TomoZenbuSynced(account: account, alone: true) } label: { Text(ui("zenbu.syncNow")) }
+                    LabeledContent { TomoZenbuSynced(account: account) } label: { Text(ui("zenbu.syncNow")) }
                 }
                 .disabled(account.syncing)
                 .accessibilityIdentifier("zenbu.syncNow")
@@ -64,12 +64,10 @@ struct TomoZenbuSettings: View {
     }
 }
 
-/// "Synced 4 min ago": the time since the last sync, kept current while it shows. `alone`: as a row's value, where
-/// "Syncing…" or nothing stands in for it.
+/// "Synced 4 min ago": the time since the last sync, kept current while it shows.
 struct TomoZenbuSynced: View {
     @ObservedObject var account: TomoZenbuAccount
     @ObservedObject var lang = TomoLanguages.shared
-    var alone = false
 
     var body: some View {
         TimelineView(.everyMinute) { context in
