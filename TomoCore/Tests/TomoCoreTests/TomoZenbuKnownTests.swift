@@ -525,6 +525,28 @@ final class TomoZenbuKnownTests: TomoCheckCase {
         XCTAssertNil(known.saved?.cursor)
     }
 
+    /// A deleted account's link and answer go; another account's stay, and the one synced starts afresh.
+    func testADeletedAccountsLinkGoesAndOthersStay() async throws {
+        let known = TomoZenbuKnown(directory: folder, now: { self.linked })
+        known.words = { [] }
+        let empty: TomoZenbuKnown.Send = { _ in
+            try JSONDecoder().decode(TomoZenbuAPI.SyncAnswer.self,
+                                     from: Data(#"{"results":[],"changes":[],"cursor":"c","hasMore":false}"#.utf8))
+        }
+        try await known.sync(user: "a", send: empty)
+        known.notNow()
+        try await known.sync(user: "b", send: empty)
+        known.deleted(user: "b")
+        XCTAssertEqual(TomoZenbuKnown.load(from: folder)?.links.keys.sorted(), ["a"])
+        XCTAssertNil(known.saved?.cursor, "the deleted account's sync state goes")
+        XCTAssertFalse(known.owes(user: "b"))
+        try await known.sync(user: "a", send: empty)
+        XCTAssertEqual(known.saved?.answer, .notNow, "the other account's answer stands")
+        known.deleted(user: "a")
+        XCTAssertNil(known.saved)
+        XCTAssertNil(TomoZenbuKnown.load(from: folder))
+    }
+
     /// One account's marks never go with another's token: a 401 held while the learner signs out and in as someone else
     /// isn't retried with the new account's session.
     func testOneAccountsMarksNeverGoWithAnotherAccountsToken() async throws {

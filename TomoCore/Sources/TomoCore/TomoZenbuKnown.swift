@@ -160,6 +160,25 @@ public final class TomoZenbuKnown: ObservableObject {
         save()
     }
 
+    /// The account was deleted (#313): nothing of it stays. Its link and answer go, and if it's the account synced, its
+    /// cursor, Zenbu's words, what's settled and the marks waiting too; other accounts keep their links.
+    public func deleted(user: String) {
+        guard var s = saved else { return }
+        s.links[user] = nil
+        if s.userID == user {
+            asking = nil
+            guard !s.links.isEmpty else {
+                saved = nil
+                try? FileManager.default.removeItem(at: Self.file(in: directory))
+                return
+            }
+            s = Saved(userID: "", linkedAt: .distantPast, links: s.links)
+            s.links[""] = nil
+        }
+        saved = s
+        save()
+    }
+
     /// Whether Zenbu has the word as Known, for the account signed in (rule 1).
     public func isKnown(_ zenbuID: String, user: String?) -> Bool {
         guard let user, let saved, saved.userID == user else { return false }

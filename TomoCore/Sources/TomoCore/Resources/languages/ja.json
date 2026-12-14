@@ -104,6 +104,13 @@
       "translation": {
         "en": "I know these!"
       }
+    },
+    "stillHere": {
+      "say": "ここに いるよ！",
+      "romanization": "koko ni iru yo!",
+      "translation": {
+        "en": "I'm right here!"
+      }
     }
   },
   "postcard": {

@@ -24,7 +24,7 @@ evidence each kind of change needs) is in [verification.md](verification.md).
   then right, the practice offer, Together (and, at the largest text, nothing on it wider than the phone and its range
   menu whole), Tomo and Words at the largest text (nothing on either wider than the phone), the first run at the largest
   text (at every step nothing wider than the phone, and its button grown and whole on the screen), Words at Tomo's level (opened, tapped from Play, and keeping your place when you come back), a long press
-  on Tomo showing its love, connecting a Zenbu account with an emailed code and signing out, with Google then Apple (and a Debug build's note in Apple's place), an account without sync
+  on Tomo showing its love, connecting a Zenbu account with an emailed code and signing out, with Google then Apple (and a Debug build's note in Apple's place), an account without sync, deleting it (an emailed code, and Apple's button)
   (both against the stand-in inside the app, never Zenbu's service), and the build's own identity checks
   (`TOMO_SELFTEST=1` in the app). Each launches on a fresh
   folder in the test runner's temporary folder, silent, in English, without the first run (but for its own journey), and starts once the app shows its tab with those settings (`launch` launches it again, once, and

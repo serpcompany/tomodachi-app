@@ -5,13 +5,14 @@ import SwiftUI
 //
 // Tomo asks the learner to connect their Zenbu account, in its own words from the target pack (`TargetPack.zenbu`),
 // and reacts as they go: glad once it's connected, fine when the account has no sync, puzzled when Zenbu signed them
-// out, waving when they sign out. Sync isn't mentioned until they've signed in. Once they have, the account's rows sit
-// under the card (who, how, Sync now) with Sign out. The same card on the iPhone (centred, a section of its own) and
-// the Mac (two columns). The sheet signs in with Apple (its button, or the note in its place), Google, or an emailed
-// code, in that order (#312). Once Zenbu has been read the first time, the card asks once whether to mark the words
-// Tomo already knew as Known in Zenbu too, with Tomo saying it knows them (#295, TomoZenbuKnown). What the card shows
-// and what it does are TomoZenbuAccount's; this file only draws them, and hands the account the system's sheets for
-// Apple and Google.
+// out, waving when they sign out, still here when they delete the account. Sync isn't mentioned until they've signed
+// in. Once they have, the account's rows sit under the card (who, how, Sync now) with Sign out and Delete Zenbu
+// account (#313). The same card on the iPhone (centred, a section of its own) and the Mac (two columns). The sheet
+// signs in with Apple (its button, or the note in its place), Google, or an emailed code, in that order (#312); when
+// deleting, the account's own way first (its other steps: TomoZenbuDelete.swift). Once Zenbu has been read the first
+// time, the card asks once whether to mark the words Tomo already knew as Known in Zenbu too, with Tomo saying it knows
+// them (#295, TomoZenbuKnown). What the card shows and what it does are TomoZenbuAccount's; these files only draw them,
+// and hand the account the system's sheets for Apple and Google.
 
 /// The card and the account's rows, for the top of `TomoSettingsScreen`: nothing unless Zenbu is offered here.
 struct TomoZenbuSettings: View {
@@ -48,6 +49,9 @@ struct TomoZenbuSettings: View {
             Button(ui("zenbu.signOut.more")) { account.confirmingSignOut = true }
                 .buttonStyle(.link)
                 .accessibilityIdentifier("zenbu.signOut")
+            Button(ui("zenbu.delete")) { account.askToDelete() }
+                .buttonStyle(.link).foregroundStyle(.red)
+                .accessibilityIdentifier("zenbu.delete")
             #endif
         } header: {
             Text(ui("zenbu.section"))
@@ -58,6 +62,10 @@ struct TomoZenbuSettings: View {
         Section {
             Button(ui("zenbu.signOut")) { account.confirmingSignOut = true }
                 .accessibilityIdentifier("zenbu.signOut")
+        }
+        Section {
+            Button(ui("zenbu.delete"), role: .destructive) { account.askToDelete() }
+                .accessibilityIdentifier("zenbu.delete")
         }
         #endif
     }
@@ -276,6 +284,8 @@ struct TomoZenbuTomo: View {
     let card: TomoZenbuAccount.Card
     /// The first-link question shows: Tomo is proud of the words it knows.
     var asking = false
+    /// Tomo waves as it appears (the sheet that says the account is deleted).
+    var greets = false
     @ObservedObject var game = TomoGame.shared
     @State private var blob = TomoBlob(look: nil, material: .own, motion: .shared)
 
@@ -290,6 +300,7 @@ struct TomoZenbuTomo: View {
         .onAppear {
             blob.setGrowth(game.growthStep)
             settle(card)
+            if greets { blob.greet() }
             blob.talk()
         }
         .onChange(of: card) { _, now in settle(now) }
@@ -342,7 +353,8 @@ private struct TomoZenbuSheets: ViewModifier {
     }
 }
 
-/// The sign-in sheet: Apple, Google, or an email address and then the code Zenbu sent to it; then "Signing in…".
+/// The sign-in sheet: Apple, Google, or an email address and then the code Zenbu sent to it; then "Signing in…". The
+/// same sheet deletes the account: the question, signing in again, and what Zenbu said (TomoZenbuDelete.swift).
 struct TomoZenbuSignIn: View {
     @ObservedObject var account: TomoZenbuAccount
     @ObservedObject var lang = TomoLanguages.shared
@@ -350,13 +362,15 @@ struct TomoZenbuSignIn: View {
     @State private var code = ""
     @FocusState private var focused: Bool
     @Environment(\.webAuthenticationSession) private var web
-    @Environment(\.authorizationController) private var authorization
+    @Environment(\.authorizationController) var authorization
     @Environment(\.colorScheme) private var colorScheme
 
-    private func ui(_ key: String, _ args: [String: String] = [:]) -> String { lang.learner(key, args) }
-    private var flow: TomoZenbuAccount.Flow { account.flow ?? .init() }
+    func ui(_ key: String, _ args: [String: String] = [:]) -> String { lang.learner(key, args) }
+    var flow: TomoZenbuAccount.Flow { account.flow ?? .init() }
     /// A request or a provider is out: nothing else starts meanwhile.
-    private var working: Bool { flow.busy || flow.waiting != nil }
+    var working: Bool { flow.busy || flow.waiting != nil }
+    /// The steps with no Cancel: a request that has to finish.
+    private var bare: Bool { [.checking, .deleting, .deleted].contains(flow.step) }
     /// Apple's or Google's button shows above the email.
     private var providers: Bool { account.apple == .button || account.google != nil }
 
@@ -366,7 +380,7 @@ struct TomoZenbuSignIn: View {
             HStack {
                 Text(title).font(.headline)
                 Spacer()
-                if flow.step != .checking {
+                if !bare {
                     Button(ui("zenbu.cancel")) { account.cancel() }.keyboardShortcut(.cancelAction)
                 }
             }
@@ -374,37 +388,43 @@ struct TomoZenbuSignIn: View {
             ScrollView { steps.padding(20) }
         }
         .frame(width: 400, height: 500)   // Apple's note, Google and the email, with no scrolling
-        .interactiveDismissDisabled(flow.step == .checking)
+        .interactiveDismissDisabled(flow.step == .checking || flow.step == .deleting)
         #else
         NavigationStack {
             ScrollView { steps.padding(20) }
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    if flow.step != .checking {
+                    if !bare {
                         ToolbarItem(placement: .cancellationAction) {
                             Button(ui("zenbu.cancel")) { account.cancel() }
                         }
                     }
                 }
         }
-        .interactiveDismissDisabled(flow.step == .checking)
+        .interactiveDismissDisabled(flow.step == .checking || flow.step == .deleting)
         #endif
     }
 
     private var title: String {
         switch flow.step {
-        case .email: ui("zenbu.signIn.title")
+        case .email, .apple: ui(flow.deletes ? "zenbu.delete.signIn.title" : "zenbu.signIn.title")
         case .code: ui("zenbu.code.title")
+        case .checking where flow.deletes: ui("zenbu.delete.signIn.title")
         case .checking: ui(flow.waiting == nil ? "zenbu.code.title" : "zenbu.signIn.title")
+        case .confirm, .deleting, .deleted: ui("zenbu.section")
         }
     }
 
     @ViewBuilder private var steps: some View {
         switch flow.step {
-        case .email: emailStep
+        case .email: if flow.deletes { signInToDelete } else { emailStep }
         case .code: codeStep
-        case .checking: checking
+        case .checking: waiting("zenbu.signingIn")
+        case .confirm: confirmStep
+        case .apple: appleStep
+        case .deleting: waiting("zenbu.deleting")
+        case .deleted: deletedStep
         }
     }
 
@@ -416,32 +436,10 @@ struct TomoZenbuSignIn: View {
                     TomoZenbuTomo(moment: account.moment, card: .signedOut).frame(width: 110, height: 110)
                 }
             }
-            switch account.apple {
-            case .button: appleButton
-            case .debugNote: note("zenbu.signIn.debugNote")
-            case .macNote: note("zenbu.signIn.macNote")
-            }
-            if account.google != nil { googleButton }
+            way(.apple)
+            way(.google)
             if providers { or }
-            VStack(alignment: .leading, spacing: 6) {
-                Text(ui("zenbu.email.label")).font(.subheadline.weight(.semibold))
-                TextField(ui("zenbu.email.placeholder"), text: $email)
-                    .textContentType(.emailAddress)
-                    .autocorrectionDisabled()
-                    #if os(iOS)
-                    .keyboardType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    .submitLabel(.send)
-                    #endif
-                    .focused($focused)
-                    .onSubmit { send() }
-                    .textFieldStyle(.roundedBorder)
-                    .accessibilityIdentifier("zenbu.email")
-            }
-            big(ui("zenbu.email.send"), busy: flow.busy, disabled: !TomoZenbuAccount.isEmail(email) || flow.waiting != nil) {
-                send()
-            }
-            .accessibilityIdentifier("zenbu.send")
+            emailWay
             messages
         }
         .onAppear {
@@ -455,6 +453,67 @@ struct TomoZenbuSignIn: View {
         }
     }
 
+    /// Signing in again to delete: the account's own way first, and the others only when asked for
+    /// (`TomoZenbuAccount.ways`). The address is the account's, filled in and read-only.
+    private var signInToDelete: some View {
+        let ways = TomoZenbuAccount.ways(own: account.saved.account?.method ?? .email, apple: account.apple,
+                                         google: account.google != nil, everyWay: flow.everyWay)
+        return VStack(spacing: 14) {
+            Text(ui("zenbu.delete.signIn.body", ["email": account.saved.account?.email ?? flow.email]))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            messages.frame(maxWidth: .infinity, alignment: .leading)
+            ForEach(ways.shown, id: \.self) { way($0) }
+            if ways.more {
+                Button(ui("zenbu.delete.otherWays")) { account.showEveryWay() }
+                    .buttonStyle(.borderless)
+                    .font(.subheadline)
+                    .disabled(working)
+                    .accessibilityIdentifier("zenbu.otherWays")
+            }
+        }
+        .onAppear { email = account.saved.account?.email ?? flow.email }
+    }
+
+    /// One way in: Apple's button (or the note in its place), Google's, or the email and its button.
+    @ViewBuilder private func way(_ method: TomoZenbuAccount.Method) -> some View {
+        switch method {
+        case .apple:
+            switch account.apple {
+            case .button: appleButton(action: signInWithApple)
+            case .debugNote: note("zenbu.signIn.debugNote")
+            case .macNote: note("zenbu.signIn.macNote")
+            }
+        case .google: if account.google != nil { googleButton }
+        case .email: emailWay
+        }
+    }
+
+    private var emailWay: some View {
+        VStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(ui("zenbu.email.label")).font(.subheadline.weight(.semibold))
+                TextField(ui("zenbu.email.placeholder"), text: $email)
+                    .textContentType(.emailAddress)
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .keyboardType(.emailAddress)
+                    .textInputAutocapitalization(.never)
+                    .submitLabel(.send)
+                    #endif
+                    .focused($focused)
+                    .onSubmit { send() }
+                    .textFieldStyle(.roundedBorder)
+                    .disabled(flow.deletes)   // deleting: the code goes only to the account's own address
+                    .accessibilityIdentifier("zenbu.email")
+            }
+            big(ui("zenbu.email.send"), busy: flow.busy, disabled: !TomoZenbuAccount.isEmail(email) || flow.waiting != nil) {
+                send()
+            }
+            .accessibilityIdentifier("zenbu.send")
+        }
+    }
+
     private func send() {
         guard TomoZenbuAccount.isEmail(email), !working else { return }
         Task { await account.sendCode(to: email) }
@@ -464,8 +523,8 @@ struct TomoZenbuSignIn: View {
 
     /// Apple's own button, drawn by Apple in the learner's language; the tap is this button's, which asks Zenbu for a
     /// nonce first (Apple's button wants its request at once). VoiceOver reads it as this one button.
-    private var appleButton: some View {
-        Button(action: signInWithApple) {
+    func appleButton(action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             TomoAppleButtonFace(dark: colorScheme == .dark)
                 .id(colorScheme)   // Apple's style is fixed when the button is made
                 .frame(maxWidth: .infinity)
@@ -478,24 +537,30 @@ struct TomoZenbuSignIn: View {
         .disabled(working)
         // VoiceOver gets this one button: the system control inside would answer it too, whatever it's told.
         .accessibilityRepresentation {
-            Button(ui("zenbu.signIn.apple"), action: signInWithApple).disabled(working)
+            Button(ui("zenbu.signIn.apple"), action: action).disabled(working)
         }
         .accessibilityIdentifier("zenbu.apple")
     }
 
     private func signInWithApple() {
         guard !working else { return }
+        let authorize = appleSheet
+        Task { await account.signInWithApple(authorize: authorize) }
+    }
+
+    /// Apple's sheet, for the nonce's SHA-256: its identity token, the learner's name when Apple gives it, and the
+    /// authorization code, which only deleting the account keeps.
+    var appleSheet: TomoZenbuAccount.Authorize {
         let authorization = authorization
-        Task {
-            await account.signInWithApple { hashed in
-                let request = ASAuthorizationAppleIDProvider().createRequest()
-                request.requestedScopes = [.email, .fullName]
-                request.nonce = hashed
-                guard case .appleID(let credential) = try await authorization.performRequest(request),
-                      let token = credential.identityToken.flatMap({ String(data: $0, encoding: .utf8) }), !token.isEmpty
-                else { throw ASAuthorizationError(.invalidResponse) }
-                return (token, TomoZenbuAccount.name(credential.fullName))
-            }
+        return { hashed in
+            let request = ASAuthorizationAppleIDProvider().createRequest()
+            request.requestedScopes = [.email, .fullName]
+            request.nonce = hashed
+            guard case .appleID(let credential) = try await authorization.performRequest(request),
+                  let token = credential.identityToken.flatMap({ String(data: $0, encoding: .utf8) }), !token.isEmpty
+            else { throw ASAuthorizationError(.invalidResponse) }
+            return (token, TomoZenbuAccount.name(credential.fullName),
+                    credential.authorizationCode.flatMap { String(data: $0, encoding: .utf8) })
         }
     }
 
@@ -539,7 +604,7 @@ struct TomoZenbuSignIn: View {
     }
 
     /// What's in Apple's place where it can't be: a quiet note in the card's colour.
-    private func note(_ key: String) -> some View {
+    func note(_ key: String, id: String = "zenbu.appleNote") -> some View {
         #if os(macOS)
         let radius: CGFloat = 7
         #else
@@ -558,7 +623,7 @@ struct TomoZenbuSignIn: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.background.secondary, in: .rect(cornerRadius: radius))
             .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(.separator))
-            .accessibilityIdentifier("zenbu.appleNote")
+            .accessibilityIdentifier(id)
     }
 
     /// "or get a code by email", between hairlines.
@@ -581,9 +646,9 @@ struct TomoZenbuSignIn: View {
 
     /// The big buttons' height: the mockups' 50 points on the iPhone, a large control's on the Mac.
     #if os(macOS)
-    fileprivate static let height: CGFloat = 32
+    static let height: CGFloat = 32
     #else
-    fileprivate static let height: CGFloat = 50
+    static let height: CGFloat = 50
     #endif
 
     private var codeStep: some View {
@@ -613,7 +678,10 @@ struct TomoZenbuSignIn: View {
             messages
             HStack(spacing: 18) {
                 Button(ui("zenbu.code.resend")) { code = ""; Task { await account.resend() } }
-                Button(ui("zenbu.code.otherEmail")) { code = ""; account.useAnotherEmail() }
+                Button(ui(flow.deletes ? "zenbu.delete.otherWays" : "zenbu.code.otherEmail")) {   // deleting: the address is fixed
+                    code = ""
+                    account.useAnotherEmail()
+                }
             }
             .buttonStyle(.borderless)
             .font(.subheadline)
@@ -631,16 +699,17 @@ struct TomoZenbuSignIn: View {
         }
     }
 
-    private var checking: some View {
+    /// A request that has to finish, with no Cancel: "Signing in…", "Deleting…".
+    private func waiting(_ key: String) -> some View {
         VStack(spacing: 12) {
             ProgressView()
-            Text(ui("zenbu.signingIn")).foregroundStyle(.secondary)
+            Text(ui(key)).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, minHeight: 200)
         .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder private var messages: some View {
+    @ViewBuilder var messages: some View {
         if let error = flow.error {
             Text(ui(error)).font(.subheadline).foregroundStyle(.red)
                 .fixedSize(horizontal: false, vertical: true)
@@ -659,7 +728,7 @@ struct TomoZenbuSignIn: View {
         AccessibilityNotification.Announcement(text).post()
     }
 
-    private func big(_ label: String, busy: Bool, disabled: Bool, run: @escaping () -> Void) -> some View {
+    func big(_ label: String, busy: Bool, disabled: Bool, run: @escaping () -> Void) -> some View {
         Button(action: run) {
             ZStack {
                 Text(label).opacity(busy ? 0 : 1)
