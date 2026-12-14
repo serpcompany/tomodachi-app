@@ -30,7 +30,8 @@ Set these in the app's environment (run the binary in `Tomodachi.app/Contents/Ma
   asking to start over; `tour` shows every screen for 3 s each, then the question. On the iPhone it picks the
   tab. `TOMO_OPEN_SETTINGS` is its old name. Seed a mid-level Tomo first (below), so the screens have content.
 - `TOMO_POSTCARD=<n>`: Together shows the postcard n weeks before the newest. `TOMO_POSTCARD_TURN=<seconds>`: that
-  long after it shows, it turns over.
+  long after it shows, it turns over. On the iPhone, either scrolls Together to the postcard (the largest text pushes
+  it off the screen); the Mac's window doesn't scroll.
 - `TOMO_PILLAR=levels|ages`: the Tomo screen's height pillar at that scale (on the iPhone, the screen scrolls to it).
   `TOMO_PILLAR_BACK=<0…1>` slides back in time that share of the way; `TOMO_PILLAR_MARK=<level>` selects a mark (a
   negative level: the next birthday). On the Mac, `TOMO_WINDOW_HEIGHT=<points>` makes the Tomodachi window that tall,

@@ -74,14 +74,14 @@
       "say": "またね！",
       "romanization": "mata ne!",
       "translation": {
-        "en": "See you!"
+        "en": "See\u00a0you!"
       }
     },
     "asleep": {
       "say": "Zz… またね！",
       "romanization": "Zz… mata ne!",
       "translation": {
-        "en": "Zz… See you!"
+        "en": "Zz… See\u00a0you!"
       }
     }
   },

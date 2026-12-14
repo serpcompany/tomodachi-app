@@ -69,17 +69,17 @@
       }
     },
     "bye": {
-      "say": "¡Hasta luego!",
+      "say": "¡Hasta\u00a0luego!",
       "romanization": null,
       "translation": {
-        "en": "See you!"
+        "en": "See\u00a0you!"
       }
     },
     "asleep": {
-      "say": "Zz… ¡Hasta luego!",
+      "say": "Zz… ¡Hasta\u00a0luego!",
       "romanization": null,
       "translation": {
-        "en": "Zz… See you!"
+        "en": "Zz… See\u00a0you!"
       }
     }
   },

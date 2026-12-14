@@ -1,3 +1,4 @@
+import CoreText
 import CoreTransferable
 import ImageIO
 import SwiftUI
@@ -38,7 +39,8 @@ public struct TomoPostcardView: View {
     }
 
     /// A postcard is 148 × 100; the iPhone stands it up a little shorter, so it fits above the tab bar with its buttons.
-    private var ratio: CGFloat { portrait ? 100 / 132 : 148 / 100 }
+    static func ratio(portrait: Bool) -> CGFloat { portrait ? 100 / 132 : 148 / 100 }
+    private var ratio: CGFloat { Self.ratio(portrait: portrait) }
 
     public var body: some View {
         ZStack {
@@ -148,12 +150,13 @@ struct TomoPostcardFront: View {
                     .frame(width: w * (portrait ? 0.6 : 0.44), height: h * (portrait ? 0.46 : 0.72))
                     .position(x: w * (portrait ? 0.36 : 0.28), y: h * (portrait ? 0.7 : 0.6))
                 // The word's label stays clear of the postmark: a longer line wraps between its words.
+                let label = Self.label(g.size, portrait: portrait)
                 TomoWordFlow(text: card.word, spacing: unit * 0.02, lineSpacing: 0)
-                    .font(.system(size: unit * (portrait ? 0.085 : 0.105), weight: .semibold, design: .rounded))
+                    .font(.system(size: label.size, weight: .semibold, design: .rounded))
                     .foregroundStyle(c.ink)
-                    .padding(.horizontal, unit * 0.035).padding(.vertical, unit * 0.012)
+                    .padding(.horizontal, unit * Self.labelInset).padding(.vertical, unit * 0.012)
                     .background(c.paper.opacity(0.72), in: RoundedRectangle(cornerRadius: unit * 0.03))
-                    .frame(maxWidth: w * (portrait ? 0.48 : 0.58), alignment: .leading)
+                    .frame(maxWidth: label.width + 2 * unit * Self.labelInset, alignment: .leading)
                     .padding(.leading, w * 0.06).padding(.top, h * 0.07)
                 TomoStamp(level: card.level, share: card.ageShare, color: look.body, paper: c.stamp, ink: c.ink)
                     .frame(width: w * (portrait ? 0.2 : 0.15), height: w * (portrait ? 0.25 : 0.1875))
@@ -168,6 +171,14 @@ struct TomoPostcardFront: View {
         .compositingGroup()
         .shadow(color: .black.opacity(0.22), radius: 14, y: 10)
     }
+
+    /// The front's word label on a card `size` big: its text's size, and the widest a line of it gets (inside the
+    /// label's padding, `labelInset` of the card each side).
+    static func label(_ size: CGSize, portrait: Bool) -> (size: CGFloat, width: CGFloat) {
+        let unit = min(size.width, size.height)
+        return (unit * (portrait ? 0.085 : 0.105), size.width * (portrait ? 0.48 : 0.58) - 2 * unit * labelInset)
+    }
+    static let labelInset: CGFloat = 0.035
 
     @ViewBuilder private var tomo: some View {
         let growth = CGFloat(min(max(card.age - 1, 0), TomoLook.ages - 1))
@@ -317,13 +328,95 @@ struct TomoPostcardBack: View {
     let portrait: Bool
     @ObservedObject private var lang = TomoLanguages.shared
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.legibilityWeight) private var legibility
+
+    /// How the facts sit on a back `size` big: how many columns, how wide each is, and the one size every fact is set
+    /// in. That size is the back's own for facts unless one of them doesn't fit its column there: then all of them
+    /// shrink together, as far as that one needs (to `minScale` at most), so the grid never mixes two sizes (#248).
+    /// The sizes are shares of the card, so the text size setting doesn't change it, and an SE gets the same as a Pro.
+    /// With Bold Text on (`bold`), the facts are drawn heavier and wider, so they're measured that way.
+    struct FactsLayout {
+        var columns: Int
+        var column: CGFloat
+        /// The facts' side: the whole width inside the edges standing up, one column lying down.
+        var width: CGFloat
+        var size: CGFloat
+        /// The back's own size for facts, before any shrinking.
+        var full: CGFloat
+        /// The dot before a win, a practice or a miss, and the space after it.
+        var dot: CGFloat
+
+        /// The furthest the facts shrink together; one that still doesn't fit shrinks alone from there (its Text's
+        /// minimumScaleFactor), which no fact in any ui pack needs.
+        static let minScale: CGFloat = 0.6
+        /// The share of its room a fact may take as measured here. The rest is for what CoreText's width can't see:
+        /// SwiftUI draws a line on the pixel grid (half a point wider at 2×) and may lay it out a little wider on
+        /// another OS. 0.5% left the widest fact 0.4 pt over its room as drawn, so it shrank alone; 2% leaves the
+        /// tightest 2 pt to spare (TomoPostcardCheck prints it).
+        static let margin: CGFloat = 0.98
+
+        init(card: TomoPostcard, size: CGSize, portrait: Bool, bold: Bool = false) {
+            let w = size.width, unit = Self.unit(size, portrait: portrait)
+            let inside = w * (1 - 2 * Self.padding(portrait))
+            let columns = portrait && !card.isFirst ? 2 : 1
+            // Standing up, one or two columns with a gap between; lying down, the facts get half of what the divider
+            // (1 pt) and the space either side of it leave beside the message.
+            let column = portrait ? (inside - (columns == 2 ? unit * Self.gap : 0)) / CGFloat(columns)
+                                  : (inside - 2 * w * Self.spacing - 1) / 2
+            let dot = unit * (0.025 + 0.02), full = unit * (card.isFirst ? 0.045 : 0.048)
+            // How far the facts in `pt` are from all fitting with `margin` to spare: under 1, the widest one's share of
+            // its room.
+            func fit(_ pt: CGFloat) -> CGFloat {
+                card.facts.map { fact in
+                    (column - (fact.dot == nil ? 0 : dot)) * Self.margin
+                        / max(TomoPostcardBack.width(fact.text, size: pt, bold: bold), 1)
+                }.min() ?? 1
+            }
+            // Text isn't quite proportional to its size (the smaller, the looser its letters), so measure again at
+            // each smaller size until all fit: two or three tries. The first card's few facts wrap instead.
+            var pt = full
+            for _ in 0..<4 where !card.isFirst {
+                let f = fit(pt)
+                if f >= 1 || pt <= full * Self.minScale { break }
+                pt = max(full * Self.minScale, pt * f)
+            }
+            self.columns = columns
+            self.column = column
+            self.width = portrait ? inside : column
+            self.dot = dot
+            self.size = pt
+            self.full = full
+        }
+
+        static func unit(_ size: CGSize, portrait: Bool) -> CGFloat { min(size.width, size.height) * (portrait ? 0.95 : 1) }
+        /// The space either side, as a share of the width.
+        static func padding(_ portrait: Bool) -> CGFloat { portrait ? 0.08 : 0.05 }
+        /// Lying down, the space either side of the divider, as a share of the width.
+        static let spacing: CGFloat = 0.05
+        /// Standing up, the space between the two columns, as a share of `unit`.
+        static let gap: CGFloat = 0.05
+    }
+
+    /// How wide `text` is on one line in the system font at `size` pt, as CoreText lays it out (which SwiftUI's Text
+    /// uses): fast and safe to call while drawing, unlike rendering it. Regular, as the facts are; semibold with Bold
+    /// Text on (`bold`), as SwiftUI then draws regular text.
+    nonisolated static func width(_ text: String, size: CGFloat, bold: Bool = false) -> CGFloat {
+        #if canImport(UIKit)
+        let font = UIFont.systemFont(ofSize: size, weight: bold ? .semibold : .regular)
+        #else
+        let font = NSFont.systemFont(ofSize: size, weight: bold ? .semibold : .regular)
+        #endif
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
+        return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+    }
 
     var body: some View {
         GeometryReader { g in
             let w = g.size.width, h = g.size.height, c = TomoPostcardColors(dark: scheme == .dark)
-            let unit = min(w, h) * (portrait ? 0.95 : 1)
+            let unit = FactsLayout.unit(g.size, portrait: portrait)
+            let facts = FactsLayout(card: card, size: g.size, portrait: portrait, bold: legibility == .bold)
             let layout = portrait ? AnyLayout(VStackLayout(alignment: .leading, spacing: unit * 0.07))
-                                  : AnyLayout(HStackLayout(alignment: .top, spacing: w * 0.05))
+                                  : AnyLayout(HStackLayout(alignment: .top, spacing: w * FactsLayout.spacing))
             layout {
                 VStack(alignment: .leading, spacing: unit * 0.025) {
                     TomoWordFlow(text: card.message, spacing: unit * 0.03, lineSpacing: unit * 0.025)
@@ -335,31 +428,30 @@ struct TomoPostcardBack: View {
                     }
                     Text(lang.learner("postcard.signed")).font(.system(size: unit * 0.044)).foregroundStyle(c.postmark)
                 }
-                .frame(maxWidth: portrait ? .infinity : w * 0.48, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Rectangle().fill(c.ink.opacity(0.18))
                     .frame(width: portrait ? nil : 1, height: portrait ? 1 : h * 0.76)
                 VStack(alignment: .leading, spacing: unit * 0.022) {
                     Text(card.isFirst ? lang.learner("postcard.title") : card.range.uppercased())
                         .font(.system(size: unit * 0.038, weight: .medium, design: .monospaced))
                         .tracking(1).foregroundStyle(c.postmark).lineLimit(1).minimumScaleFactor(0.6)
-                    // Standing up (the iPhone), the facts take two columns, so all of them fit at a readable size. A
-                    // plain grid, not a lazy one: the picture to share draws every row.
-                    let columns = portrait && !card.isFirst ? 2 : 1
-                    let rows = stride(from: 0, to: card.facts.count, by: columns).map {
-                        Array(card.facts[$0..<min($0 + columns, card.facts.count)])
+                    // Standing up (the iPhone), the facts take two columns, so all of them fit at a readable size, all
+                    // in one size (FactsLayout). A plain grid, not a lazy one: the picture to share draws every row.
+                    let rows = stride(from: 0, to: card.facts.count, by: facts.columns).map {
+                        Array(card.facts[$0..<min($0 + facts.columns, card.facts.count)])
                     }
-                    Grid(alignment: .leading, horizontalSpacing: unit * 0.05, verticalSpacing: unit * 0.022) {
+                    Grid(alignment: .leading, horizontalSpacing: unit * FactsLayout.gap, verticalSpacing: unit * 0.022) {
                         ForEach(rows, id: \.first?.id) { row in
                             GridRow {
-                                ForEach(row) { fact in factView(fact, unit: unit, colors: c) }
-                                if row.count < columns { Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
+                                ForEach(row) { fact in factView(fact, unit: unit, facts: facts, colors: c) }
+                                if row.count < facts.columns { Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
                             }
                         }
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(width: facts.width, alignment: .leading)
             }
-            .padding(.horizontal, w * (portrait ? 0.08 : 0.05))
+            .padding(.horizontal, w * FactsLayout.padding(portrait))
             .padding(.vertical, h * (portrait ? 0.06 : 0.07))
             .frame(width: w, height: h, alignment: .topLeading)
             .background(c.paper)
@@ -369,22 +461,25 @@ struct TomoPostcardBack: View {
         .shadow(color: .black.opacity(0.22), radius: 14, y: 10)
     }
 
-    private func factView(_ fact: TomoPostcard.Fact, unit: CGFloat, colors c: TomoPostcardColors) -> some View {
+    private func factView(_ fact: TomoPostcard.Fact, unit: CGFloat, facts: FactsLayout,
+                          colors c: TomoPostcardColors) -> some View {
         VStack(alignment: .leading, spacing: unit * 0.012) {
             HStack(spacing: unit * 0.02) {
                 if let dot = fact.dot {
                     Circle().fill(TomoPostcardColors.color(dot))
                         .frame(width: unit * 0.025, height: unit * 0.025)
                 }
-                Text(fact.text).font(.system(size: unit * (card.isFirst ? 0.045 : 0.048)))
-                    .foregroundStyle(c.ink).lineLimit(card.isFirst ? 5 : 1).minimumScaleFactor(0.6)
+                Text(fact.text).font(.system(size: facts.size))
+                    .foregroundStyle(c.ink).lineLimit(card.isFirst ? 5 : 1).minimumScaleFactor(FactsLayout.minScale)
                     .fixedSize(horizontal: false, vertical: card.isFirst)
+                    .tomoProbe("fact:\(fact.id)")
             }
             if !card.isFirst {
                 Line().stroke(c.ink.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(height: 1)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(width: facts.column, alignment: .leading)
+        .tomoProbe("cell:\(fact.id)")
     }
 
     private struct Line: Shape {
@@ -400,10 +495,14 @@ struct TomoWordFlow: View {
     /// A word too long for its line shrinks this far at most.
     static let minScale: CGFloat = 0.5
 
+    /// The pieces `text` wraps between: split at its spaces only, so a no-break space (U+00A0) keeps two words as one
+    /// ("See\u{a0}ya!" in a pack never breaks as "See / ya!", #248).
+    static func words(_ text: String) -> [Substring] { text.split(separator: " ") }
+
     var body: some View {
         TomoFlowLayout(spacing: spacing, lineSpacing: lineSpacing) {
-            ForEach(Array(text.split(separator: " ").enumerated()), id: \.offset) { _, word in
-                Text(word).lineLimit(1).minimumScaleFactor(Self.minScale)
+            ForEach(Array(Self.words(text).enumerated()), id: \.offset) { i, word in
+                Text(word).lineLimit(1).minimumScaleFactor(Self.minScale).tomoProbe("word:\(i)")
             }
         }
     }
@@ -466,15 +565,18 @@ public struct TomoPostcardFile: Transferable, Sendable {
 
 @MainActor
 public enum TomoPostcardImage {
+    /// The picture's width in points, and its margin around each side of the card.
+    static let width: CGFloat = 720, margin: CGFloat = 32
+
     /// Both sides of the card, front over back, still and in light colours, at 2× (1440 pt wide): a PNG to share, and
     /// its picture for the share preview. TOMO_SNAPSHOT_DIR keeps a copy (`postcard-share-<day>.png`) for checks.
     public static func render(_ card: TomoPostcard, look: TomoLook, material: TomoMaterial) -> (file: TomoPostcardFile, preview: Image)? {
         let sheet = VStack(spacing: 24) {
             TomoPostcardView(card: card, look: look, material: material, portrait: false, still: true)
-            TomoPostcardBack(card: card, portrait: false).aspectRatio(148 / 100, contentMode: .fit)
+            TomoPostcardBack(card: card, portrait: false).aspectRatio(TomoPostcardView.ratio(portrait: false), contentMode: .fit)
         }
-        .padding(32)
-        .frame(width: 720)
+        .padding(margin)
+        .frame(width: width)
         .background(LinearGradient(colors: [Color(hex: "#EEF3FB"), Color(hex: "#FBF1F5")], startPoint: .top, endPoint: .bottom))
         .environment(\.colorScheme, .light)
         let renderer = ImageRenderer(content: sheet)

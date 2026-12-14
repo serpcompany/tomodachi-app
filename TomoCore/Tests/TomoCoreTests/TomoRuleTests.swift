@@ -72,6 +72,12 @@ final class TomoLargeTextTests: TomoCheckCase {
     func testWordsAndPhrasesFitAnSEAtTheLargestText() { expect(TomoLargeTextCheck.selfTest) }
 }
 
+/// The postcard fits its words (#248): a big week's facts share one size that fits every column, in every interface on
+/// the iPhone and the Mac, and Tomo's sign-off is one piece, so a quiet week's front breaks only after "Zz…".
+final class TomoPostcardFitTests: TomoCheckCase {
+    func testTheFactsShareOneSizeAndTheSignOffStaysWhole() { expect(TomoPostcardCheck.selfTest) }
+}
+
 /// One Tomo across devices: the merge rules and the store's sync columns (no iCloud).
 final class TomoSyncTests: TomoCheckCase {
     func testTheMergeRules() { expect(TomoSync.selfTest) }

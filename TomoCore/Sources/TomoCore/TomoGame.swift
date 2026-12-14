@@ -1550,10 +1550,8 @@ extension TomoGame {
     /// How far a line at `size` pt, medium (as the what's-left lines set it), has to shrink to fit `width`: 1 if it
     /// fits as it is.
     private static func shrinkToFit(_ text: String, size: CGFloat, width: CGFloat) -> CGFloat {
-        let r = ImageRenderer(content: Text(text).font(.system(size: size, weight: .medium)).lineLimit(1).fixedSize())
-        r.scale = 2
-        guard let w = r.cgImage.map({ CGFloat($0.width) / 2 }), w > 0 else { return 0 }
-        return min(1, width / w)
+        let w = TomoCheck.textWidth(text, size: size, weight: .medium, scale: 2)
+        return w > 0 ? min(1, width / w) : 0
     }
 
     /// A time on Tomo's clock that's `hour`:`minute` on the wall clock, `days` from today.
