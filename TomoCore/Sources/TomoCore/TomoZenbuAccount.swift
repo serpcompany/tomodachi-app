@@ -457,38 +457,22 @@ public final class TomoZenbuAccount: ObservableObject {
 
     static func file(in directory: URL) -> URL { directory.appendingPathComponent("zenbu-account.json") }
 
+    // Dates are written as Date holds them (Foundation's default), seconds since 2001, so what's read back equals what
+    // was written to the last bit. Seconds since 1970 add 978,307,200 and can round the last bit away; ISO 8601 drops
+    // the fraction.
     static func load(from directory: URL) -> Saved {
         guard let data = try? Data(contentsOf: file(in: directory)),
-              let saved = try? JSONDecoder.zenbu.decode(Saved.self, from: data) else { return Saved() }
+              let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return Saved() }
         return saved
     }
 
     static func write(_ saved: Saved, to directory: URL) {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        guard let data = try? JSONEncoder.zenbu.encode(saved) else { return }
+        guard let data = try? JSONEncoder().encode(saved) else { return }
         try? data.write(to: file(in: directory), options: .atomic)
     }
 
     private func save() { Self.write(saved, to: directory) }
-}
-
-private extension JSONEncoder {
-    static var zenbu: JSONEncoder {
-        // Dates are written as Date holds them, seconds since 2001, so what's read back equals what was written to the
-        // last bit. Seconds since 1970 add 978,307,200 and can round the last bit away; ISO 8601 drops the fraction.
-        let e = JSONEncoder()
-        e.dateEncodingStrategy = .deferredToDate
-        e.outputFormatting = [.sortedKeys]
-        return e
-    }
-}
-
-private extension JSONDecoder {
-    static var zenbu: JSONDecoder {
-        let d = JSONDecoder()
-        d.dateDecodingStrategy = .deferredToDate
-        return d
-    }
 }
 
 // MARK: - Where the session token is kept
