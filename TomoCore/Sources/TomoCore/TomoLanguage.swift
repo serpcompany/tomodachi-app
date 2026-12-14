@@ -288,8 +288,11 @@ public final class TomoLanguages: ObservableObject {
         // The system's language is never read: an iPhone or a Mac set to Japanese gets the English interface.
         let env = ProcessInfo.processInfo.environment
         let ud = UserDefaults.standard
-        let tid = Self.targetID(saved: env["TOMO_TARGET"] ?? ud.string(forKey: "tomoTarget"), among: targets.map(\.id))
-        let wanted = env["TOMO_LEARNER"] ?? ud.string(forKey: "tomoLearner") ?? Self.firstLearner
+        // What isn't saved comes from the first pair, the one a widget shows before the app has run (#249).
+        let first = Self.firstPair(targets: targets.map(\.id), learners: learners.map(\.id))
+        let tid = (env["TOMO_TARGET"] ?? ud.string(forKey: "tomoTarget"))
+            .map { Self.targetID(saved: $0, among: targets.map(\.id)) } ?? first.target
+        let wanted = env["TOMO_LEARNER"] ?? ud.string(forKey: "tomoLearner") ?? first.learner
         let target = targets.first { $0.id == tid } ?? targets[0]
         let (lid, moved) = Self.settle(wanting: wanted, target: target.id, among: learners.map(\.id))
         self.target = target
@@ -326,8 +329,9 @@ public final class TomoLanguages: ObservableObject {
     /// The interface a Tomo starts in when none is saved: English.
     nonisolated static let firstLearner = "en"
 
-    /// The pair before anyone picks one, as launch settles it with nothing saved: Japanese (`targetID`), learned in
-    /// English (`learnerID` wanting `firstLearner`), among the pack ids this build has.
+    /// The pair before anyone picks one: Japanese (`targetID`), learned in English (`learnerID` wanting `firstLearner`),
+    /// among the pack ids this build has. Launch takes what isn't saved from it, and a widget shows it before the app
+    /// has run (`firstWords`).
     nonisolated static func firstPair(targets: [String], learners: [String]) -> (learner: String, target: String) {
         let target = targetID(saved: nil, among: targets)
         return (learnerID(wanting: firstLearner, target: target, among: learners), target)
