@@ -2,6 +2,13 @@
 
 Newest first. Add an entry when a direction is chosen. Keep the reason, so later sessions don't reopen it by accident. The first days' decisions are in [decisions-2026-10-03.md](decisions-2026-10-03.md), [decisions-2026-10-05.md](decisions-2026-10-05.md), [decisions-2026-10-06.md](decisions-2026-10-06.md), [decisions-2026-10-07.md](decisions-2026-10-07.md) and [decisions-2026-10-08.md](decisions-2026-10-08.md), and the ones about what Tomo teaches (the content source, word lists, levels and rounds) in [decisions-content.md](decisions-content.md).
 
+### 2026-12-14: Signed in, Tomodachi collects data; its first App Store version is 1.2
+App Privacy and the app's and the Mac's manifests list the five types Zenbu keeps for Tomodachi's
+account ([#296](https://github.com/serpcompany/tomodachi-app/issues/296)); 2026-10-06's "Data Not
+Collected" holds only while signed out. **Why:** the label is the app's, and a signed-in learner's
+email and Known marks stay at Zenbu. 1.2, not 1.1: the plan and the code name the connected release
+1.2, and it keeps TestFlight's unsubmitted 1.1 build apart from it.
+
 ### 2026-12-14: No widget or the Lock Screen card says "tomorrow"
 Resting, they give the time alone before the same wall-clock time the next day as the app wrote the line ("Back at
 04:58"; not 86,400 s, which a clock change into summer time outruns), else the short

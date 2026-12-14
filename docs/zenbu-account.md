@@ -103,6 +103,12 @@ what to do (try again, an unverified email, sign in another way, or update the a
 - **Nothing is sold.** A 402 `subscription_required` means the account doesn't include sync: the
   card says so plainly, with no price and no link, and Tomodachi carries on. Progress stays in
   iCloud.
+- **What the account keeps is declared.** The app's and the Mac's privacy manifests, and the App
+  Store's privacy label, list the five types Zenbu's doc gives for Tomodachi: email, name, user IDs,
+  the Known marks, and each session's IP address and user agent
+  ([ios-demo/app-store.md](../ios-demo/app-store.md), The privacy label;
+  [#296](https://github.com/serpcompany/tomodachi-app/issues/296)). Signed out, nothing is collected.
+  Sending Zenbu anything new changes all three, and Zenbu's `app-store-privacy-labels.md` first.
 
 ## Testing it
 
@@ -120,6 +126,4 @@ too. The store builds get production in
 
 ## Planned
 
-Known words in the Zenbu app: [#295](https://github.com/serpcompany/tomodachi-app/issues/295). The
-privacy manifest and the App Store's privacy answers for the account:
-[#296](https://github.com/serpcompany/tomodachi-app/issues/296).
+Known words in the Zenbu app: [#295](https://github.com/serpcompany/tomodachi-app/issues/295).

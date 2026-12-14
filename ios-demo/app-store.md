@@ -6,19 +6,22 @@ through TestFlight ([README.md](README.md)).
 
 ## Version
 
-The listing is for **version 1.1**, the build on TestFlight. Version 1.0 was rejected as incomplete; in App Store
-Connect it becomes 1.1 and gets that build. It's still the app's first release, so **What's New** stays empty: App
-Store Connect only asks for it from the second release on. The privacy policy already names Tomodachi
-([#105](https://github.com/serpcompany/tomodachi-app/issues/105), done). The version is set by hand, in
-`Tomodachi/project.yml` (the app's and the widgets'), only when a new App Store version opens; release-please
-versions the repo and the Mac app, not the iPhone ([decisions.md](../docs/decisions.md)).
+The listing is for **version 1.2**, the first that connects to the Zenbu account and the first submitted
+([#297](https://github.com/serpcompany/tomodachi-app/issues/297)). Version 1.0 was rejected as incomplete, and build
+1.1 (261214.1842) stays in TestFlight, never submitted: the owner held the first release for the account
+([#290](https://github.com/serpcompany/tomodachi-app/issues/290)). In App Store Connect the version waiting for review
+becomes 1.2 and gets a 1.2 build. It's still the app's first release, so **What's New** stays empty: App Store Connect
+only asks for it from the second release on. The privacy policy already covers Tomodachi and linking an app to the
+account ([#105](https://github.com/serpcompany/tomodachi-app/issues/105); zenbujapanese-monorepo#575 and #686). The
+version is set by hand, in `Tomodachi/project.yml` (the app's and the widgets'), only when a new App Store version
+opens; release-please versions the repo and the Mac app, not the iPhone ([decisions.md](../docs/decisions.md)).
 
 ## The listing
 
 | File | What |
 |---|---|
 | `metadata/app-info/en-US.json` | Name, subtitle, category, privacy policy, age rating and the privacy label. App Store Connect keeps these per app, not per version, so the Mac listing ([mac-demo/app-store.md](../mac-demo/app-store.md)) uses the same values |
-| `metadata/version/1.1/en-US.json` | Description, keywords, promotional text, support URL, copyright, What's New and the review notes. One folder per version: the next version starts from a copy, and the old folder goes |
+| `metadata/version/1.2/en-US.json` | Description, keywords, promotional text, support URL, copyright, What's New and the review notes. One folder per version: the next version starts from a copy, and the old folder goes |
 | `metadata/screenshots/6.9/`, `6.3/` | The screenshots (below) |
 
 Limits: name and subtitle 30 characters, promotional text 170, keywords 100 (commas, no spaces; words already in
@@ -29,17 +32,48 @@ What the listing may say is what the build does:
 - **Japanese only**, for English speakers. The name is "Tomodachi by Zenbu Japanese" (the old app's name is held by its record on the old team).
 - **No AI.** Meanings come from the pack, and the iPhone's dictionary is a tap away.
 - **Progress stays in the learner's own iCloud** (CloudKit's private database), never "on your iPhone" alone, and
-  there are no servers of ours. The privacy label stays **Data Not Collected**. The privacy manifests say the same
-  (`PrivacyInfo.xcprivacy` in the app, the widgets and the Mac app,
-  [#231](https://github.com/serpcompany/tomodachi-app/issues/231)), with Apple's reason for each required-reason API
-  the code calls; one the code starts calling goes in its target's manifest (`project.yml` says which), and CI
-  fails the build until it does (`scripts/check-privacy-manifests.sh`).
+  never on a server of ours.
+- **The Zenbu account is optional.** Tomodachi works fully without one. **Connect your Zenbu account** (the card at
+  the top of Settings; its button says Connect Zenbu) signs in with Apple, Google or an emailed code, and a first
+  sign-in makes the account. Words Tomo knows then show as Known in Zenbu, if the account includes sync. Nothing is
+  sold: no price, no link to buy. Deleting the account is in Settings ([zenbu-account.md](../docs/zenbu-account.md)).
 - **Honest pacing:** words come back over hours and days, and Tomo rests in between. Growing up takes months.
 - **Tomo is a blob,** a different one for every learner ([docs/concepts.md](../docs/concepts.md)).
 
-The review notes are for a reviewer with five minutes: no sign-in, what the first run asks (notifications and the
-Lock Screen card are optional, each with its reason first), where the tabs are, that resting is spaced review and
-not a dead end, how sync works, and where the widgets and the Live Activity are.
+The review notes are for a reviewer with five minutes: no sign-in needed, what the first run asks (notifications and
+the Lock Screen card are optional, each with its reason first), where the tabs are, how to connect a Zenbu account and
+that nothing is sold, the demo account, that resting is spaced review and not a dead end, how sync works, and where
+the widgets and the Live Activity are. **Before pasting them, the owner replaces the `[[OWNER: …]]` placeholder** with
+a Zenbu account that includes sync and how the reviewer gets its emailed code. Zenbu signs in without a password, so
+App Store Connect's user name and password fields don't fit it.
+
+## The privacy label
+
+App Privacy takes Zenbu's answers for Tomodachi (`apps/web/docs/app-store-privacy-labels.md` in
+`zenbujapanese-monorepo`), held in `metadata/app-info/en-US.json` (`appPrivacy`). Data is collected; five types, each
+for App Functionality, linked to the user, and not used for tracking:
+
+| Apple's data type | What Tomodachi's account keeps |
+|---|---|
+| Contact Info → Email Address | The account's email, or Apple's relay address |
+| Contact Info → Name | A name, if Apple or Google sends one at sign-up |
+| Identifiers → User ID | The Zenbu user ID, and the learner's account ID at Apple or Google |
+| User Content → Other User Content | The Known marks Tomodachi sends ([#295](https://github.com/serpcompany/tomodachi-app/issues/295)) |
+| Other Data → Other Data Types | Each session's IP address and user agent, and a profile picture's address if Google sends one at sign-up |
+
+The App Store then shows Contact Info, Identifiers, User Content and Other Data under Data Linked to You, and nothing
+under Data Used to Track You or Data Not Linked to You. Not collected: Tomo's progress (the learner's own iCloud).
+While signed out, nothing is collected. The label belongs to the app record, iPhone and Mac alike, so it's entered
+when 1.2 is submitted ([#297](https://github.com/serpcompany/tomodachi-app/issues/297)). Zenbu's doc speaks of two
+records; Tomodachi has one ([mac-demo/app-store.md](../mac-demo/app-store.md)), so the answers go in once (the doc's
+fix is [zenbujapanese-monorepo#1913](https://github.com/serpcompany/zenbujapanese-monorepo/issues/1913)).
+
+The privacy manifests list the same five types: the app's (`Tomodachi/Resources/PrivacyInfo.xcprivacy`) and the Mac's.
+The widgets' lists none: they never sign in (no Zenbu service in their Info.plist), and the Live Activity's buttons
+run in the app. Each manifest also gives Apple's reason for each required-reason API the code calls
+([#231](https://github.com/serpcompany/tomodachi-app/issues/231)); one the code starts calling goes in its target's
+manifest (`project.yml` says which), and CI fails the build until it does (`scripts/check-privacy-manifests.sh`). That
+check reads the reasons only: change the data types by hand, with the label and Zenbu's doc.
 
 ## Screenshots
 

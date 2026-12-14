@@ -26,10 +26,13 @@ The same shape as the iPhone's ([ios-demo/app-store.md](../ios-demo/app-store.md
 | `metadata/version/1.0/en-US.json` | Description, keywords, promotional text, support URL, copyright, What's New (empty for a first release) and the review notes |
 | `metadata/screenshots/` | Five screenshots, 2880 × 1800 (below) |
 
-It follows the iPhone listing's rules (Japanese only, no AI, progress in the learner's own iCloud, honest pacing,
-Data Not Collected) and says what's the Mac's own: Tomo lives by the notch and drops in while you work, the
-first run asks about open at login, and the Tomodachi window has Tomo, Words, Settings and About. The review
-notes say where Tomo appears on Macs with and without a notch, and how to open the window.
+It follows the iPhone listing's rules (Japanese only, no AI, progress in the learner's own iCloud, the optional Zenbu
+account with nothing sold, honest pacing) and its privacy label, which is the record's, so the Mac's is the iPhone's
+([ios-demo/app-store.md](../ios-demo/app-store.md), The privacy label). It says what's the Mac's own: Tomo lives by
+the notch and drops in while you work, the first run asks about open at login, the Tomodachi window has Tomo, Words,
+Settings and About, and the account signs in with Google or an emailed code, since the Mac has no Sign in with Apple
+until [#108](https://github.com/serpcompany/tomodachi-app/issues/108). The review notes say where Tomo appears on
+Macs with and without a notch and how to open the window, and carry the iPhone's demo-account placeholder.
 
 ## Screenshots
 

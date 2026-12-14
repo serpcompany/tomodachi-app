@@ -4,5 +4,49 @@
   "primaryCategory": "Education",
   "privacyPolicyUrl": "https://zenbujapanese.com/privacy",
   "ageRating": "4+ (no objectionable content)",
-  "appPrivacy": "Data Not Collected"
+  "appPrivacy": {
+    "collectsData": true,
+    "dataTypes": [
+      {
+        "type": "Contact Info → Email Address",
+        "purposes": [
+          "App Functionality"
+        ],
+        "linkedToUser": true,
+        "usedForTracking": false
+      },
+      {
+        "type": "Contact Info → Name",
+        "purposes": [
+          "App Functionality"
+        ],
+        "linkedToUser": true,
+        "usedForTracking": false
+      },
+      {
+        "type": "Identifiers → User ID",
+        "purposes": [
+          "App Functionality"
+        ],
+        "linkedToUser": true,
+        "usedForTracking": false
+      },
+      {
+        "type": "User Content → Other User Content",
+        "purposes": [
+          "App Functionality"
+        ],
+        "linkedToUser": true,
+        "usedForTracking": false
+      },
+      {
+        "type": "Other Data → Other Data Types",
+        "purposes": [
+          "App Functionality"
+        ],
+        "linkedToUser": true,
+        "usedForTracking": false
+      }
+    ]
+  }
 }
