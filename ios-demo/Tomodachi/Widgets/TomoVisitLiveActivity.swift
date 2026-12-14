@@ -13,8 +13,10 @@ import WidgetKit
 // the answer's moment (green for a win, blue for practice), and a few seconds after a right answer the card invites
 // again. Not yet: Tomo sleeps, unlit, and the first row says when it's back in the app's own line ("Back at 10:12",
 // TomoGlance.back, on the person's clock; a ticking countdown there would lose its seconds on the Lock Screen, which
-// shows "9:--"). Tomo moves everywhere here (TomoMovingMascot); each update also swaps its pose with a short
-// transition. The compact Dynamic Island keeps Tomo's call ("あそぼ！").
+// shows "9:--"). That line never says "tomorrow" (TomoGlance.backLine, #320), so it's right after midnight with no
+// redraw. It draws the glance as it stands when iOS draws it (TomoGlance.onTheCard). Tomo moves everywhere here
+// (TomoMovingMascot); each update also swaps its pose with a short transition. The compact Dynamic Island keeps Tomo's
+// call ("あそぼ！").
 // Tapping anywhere else opens the app.
 
 struct TomoVisitLiveActivity: Widget {
@@ -22,16 +24,16 @@ struct TomoVisitLiveActivity: Widget {
         ActivityConfiguration(for: TomoVisitAttributes.self) { context in
             Group {
                 if let round = shownRound(context) {
-                    TomoRoundCard(glance: context.state.glance, round: round)
+                    TomoRoundCard(glance: glance(context), round: round)
                 } else {
-                    TomoCardView(glance: context.state.glance, ready: isReady(context))
+                    TomoCardView(glance: glance(context), ready: isReady(context))
                 }
             }
             .padding(14)
             .activityBackgroundTint(TomoGlanceLight.wash(Color(red: 0.06, green: 0.09, blue: 0.11), light(context)))
             .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
-            let g = context.state.glance, ready = isReady(context), round = shownRound(context)
+            let g = glance(context), ready = isReady(context), round = shownRound(context)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     if let round { TomoRoundMascot(glance: g, round: round, size: 64) }
@@ -63,6 +65,15 @@ struct TomoVisitLiveActivity: Widget {
         }
     }
 
+    /// The card as iOS draws it now (`TomoGlance.onTheCard`): the app's glance as it stands now, so from `nextDue` on
+    /// Tomo wants to play, and whether it's ready to play. iOS draws the card when the app updates it and at its stale
+    /// date, `nextDue` (TomoLiveVisit). `check-swift-text.mjs` holds the card to reading its glance only here.
+    private func card(_ context: ActivityViewContext<TomoVisitAttributes>) -> (glance: TomoGlance, ready: Bool) {
+        context.state.glance.onTheCard(at: .now, stale: context.isStale, round: context.state.round != nil)
+    }
+
+    private func glance(_ context: ActivityViewContext<TomoVisitAttributes>) -> TomoGlance { card(context).glance }
+
     /// The moment's light, as on the Mac: a round's answer (a win or practice), else amber while Tomo wants to play.
     private func light(_ context: ActivityViewContext<TomoVisitAttributes>) -> TomoMoment? {
         if let round = shownRound(context) { return round.light }
@@ -74,11 +85,8 @@ struct TomoVisitLiveActivity: Widget {
         context.isStale ? nil : context.state.round
     }
 
-    /// Something is waiting, or the next words have come due since the last update.
-    private func isReady(_ context: ActivityViewContext<TomoVisitAttributes>) -> Bool {
-        let g = context.state.glance
-        return g.waiting || (context.isStale && context.state.round == nil) || (g.nextDue.map { $0 <= .now } ?? false)
-    }
+    /// Something is waiting, or the next words have come due since the last update (`card`).
+    private func isReady(_ context: ActivityViewContext<TomoVisitAttributes>) -> Bool { card(context).ready }
 }
 
 struct TomoCardView: View {
@@ -225,9 +233,9 @@ struct TomoCardText: View {
                         .foregroundStyle(TomoMoment.waiting.color)
                         .contentTransition(.opacity)
                 } else {
-                    // The app's own line, written by the app on the person's clock (TomoGlance.back): never a time
-                    // formatted here, which iOS would put on another clock.
-                    Text(glance.back ?? glance.status)
+                    // The app's own line, written by the app on the person's clock (TomoGlance.line, its `back`): never
+                    // a time formatted here, which iOS would put on another clock.
+                    Text(glance.line)
                         .foregroundStyle(Color.white.opacity(0.8))
                 }
             }

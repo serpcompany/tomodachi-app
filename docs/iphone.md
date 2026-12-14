@@ -31,18 +31,33 @@ widget says what Tomo's doing in the glance's one line (`TomoGlance.line`: "Tomo
 when it's back), and the Lock Screen's inline widget draws exactly `TomoGlance.inline`, the text of
 `TomoGlance.inlineLine`: never Tomo's call before it
 ([#247](https://github.com/serpcompany/tomodachi-app/issues/247)), and resting, its own short line
-(`backInline`, written beside `back` and cleared when the words come due), "Back 10:58 PM" later
-today and "Back tomorrow" with no time (the date is beside it), else "Tomo is resting" (so does a
-glance saved before it) ([#301](https://github.com/serpcompany/tomodachi-app/issues/301)). The widget's timeline
-(`TomoGlance.timeline`) turns "Back tomorrow" into the time at midnight, once the date beside it is
-that day (`pastMidnight`: the app writes that line too, so the widget never formats a time), and has
+(`backInline`, written beside `back` and cleared when the words come due), or "Tomo is resting" with
+no time (so does a glance saved before it) ([#301](https://github.com/serpcompany/tomodachi-app/issues/301)).
+
+No line written ahead of time says "tomorrow" ([#320](https://github.com/serpcompany/tomodachi-app/issues/320)):
+the widgets, the Lock Screen card and the Dynamic Island show lines the app wrote when it wrote the
+glance (`TomoGlance.backLine`), by how far off Tomo's back is from that moment, never by which day
+it is. Within 24 hours (before the same wall-clock time the next day, so a clock change can't
+make a time alone read as tonight's), the time alone ("Back at 04:58", "Back 04:58" beside the date); further
+off, the short weekday with the time ("Back Wed 04:58" / 「水 4:58にもどってきます」), and beside the
+date the day alone ("Back Wed"); from seven days on, the date alone everywhere ("Back 12/21" /
+「12/21にもどってきます」). Every line naming a day fits an SE's small widget whole
+(`fitsTheSmallWidget`), and the medium widget, which wraps the line, breaks Japanese only before the verb, never
+inside 「もどってきます」 (word joiners, `wrapsWholeOnTheMedium`). So a line is right whenever it's read, and nothing changes at midnight. The app's
+own resting card is drawn as it's read, so it keeps "Back tomorrow, 04:58" (`backText`).
+The app writes the glance again on a new time zone (`NSSystemTimeZoneDidChange`, after
+`NSTimeZone.resetSystemTimeZone()`), but only once it runs: until then, a time alone is in the old
+zone. The widget's timeline (`TomoGlance.timeline`) has
 Tomo want to play when its words come due (`cameDue`). Every line
 it can say is 160 pt or less at the Lock Screen's font, under the 188 pt an SE leaves beside the
 date (`TomoGlance.selfTest` measures them; `check-swift-text.mjs` holds the widget to it). The same
 glance drives Tomo's Lock Screen card, a Live Activity (`TomoLiveVisit` in the app,
-`TomoVisitLiveActivity` in the extension), once the learner said yes to it; it takes the app's rule,
-time and words (`TomoGlance.follow`, times via `tomoClockLocale`), and its stale date is when
-something counts again, so it turns to "ready" without the app running.
+`TomoVisitLiveActivity` in the extension), once the learner said yes to it; it takes the app's rule
+and time (`TomoGlance.follow`, times via `tomoClockLocale`), and its stale date is when something
+counts again, so it turns to "ready" without the app running. It reads the glance only through
+`TomoGlance.onTheCard` (`check-swift-text.mjs` holds it to that), as it stands when iOS draws it: a
+Live Activity has no timeline, and iOS draws it when the app updates it and at that stale date,
+nothing else.
 
 The card's Play and choice buttons are `LiveActivityIntent`s (`TomoPlayIntent`, `TomoAnswerIntent`)
 that iOS runs in the app's process, launching it in the background if needed; they reach the game

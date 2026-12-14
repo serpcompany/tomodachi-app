@@ -8,9 +8,9 @@ import WidgetKit
 // the moment's amber as small Tomo glows on the Mac (TomoMoment), or it rests until a time ("Back at 10:12").
 // What each family draws is TomoCore's TomoWidgetFace; the Lock Screen ones are where the first run's widget how-to
 // points. The app writes a TomoGlance to the App Group whenever progress changes and asks WidgetKit to reload; when
-// Tomo rests, a later entry has it want to play when something counts again (`cameDue`), and one at midnight turns the
-// inline widget's "Back tomorrow" into the time (`pastMidnight`, #301). Before the app has ever run
-// there's none, and the widgets show a new Tomo wanting to play (`TomoGlance.forWidgets`), never a blank.
+// Tomo rests, a later entry has it want to play when something counts again (`cameDue`). Nothing changes at midnight:
+// no line says "tomorrow" (`TomoGlance.backLine`, #320). Before the app has ever run there's none, and the widgets show
+// a new Tomo wanting to play (`TomoGlance.forWidgets`), never a blank.
 
 @main
 struct TomoWidgetBundle: WidgetBundle {
@@ -53,7 +53,7 @@ struct TomoTimeline: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<TomoEntry>) -> Void) {
         let glance = TomoGlance.forWidgets
-        // Resting, "Back tomorrow" turns into the time at midnight, then Tomo wants to play (TomoGlance.timeline).
+        // Resting, Tomo wants to play once its words come due (TomoGlance.timeline).
         let entries = glance.timeline(from: .now).map { TomoEntry(date: $0.date, glance: $0.glance) }
         completion(Timeline(entries: entries, policy: .never))   // the app reloads it when progress changes
     }

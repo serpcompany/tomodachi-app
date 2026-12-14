@@ -1576,7 +1576,8 @@ public enum TomoPhoneHeader {
 }
 
 /// When Tomo's back, as its resting card says it: "Back at 10:12" (`until` on Tomo's clock). The iPhone's Lock Screen
-/// card, Dynamic Island and widgets get this same line in their TomoGlance, so none of them can say another time.
+/// card, Dynamic Island and widgets give the same time in their TomoGlance, by their own rule for the day, which never
+/// says "tomorrow" (`TomoGlance.backLine`, #320): the app draws its line as it's read, they show one written earlier.
 @MainActor public func backText(until: Date?, _ lang: TomoLanguages) -> String {
     timeText("rest.back", until: until, lang.learner)
 }

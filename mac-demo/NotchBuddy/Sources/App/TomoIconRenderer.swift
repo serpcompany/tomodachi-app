@@ -660,7 +660,10 @@ enum TomoIconRenderer {
     /// pair (`widgets-<ui>-<target>.png`, 3x): small and medium on the Home Screen with the gallery's text under them,
     /// then the Lock Screen's rectangular, circular and inline, drawn by the widgets' own faces (TomoWidgetFace) on a
     /// dark stand-in for the wallpaper. Then `widgets-unread.png`: what they show when the saved glance won't decode
-    /// (`TomoGlance.shown`). Run from the checkout's root, so the mascot's frames (the widget's fonts, in
+    /// (`TomoGlance.shown`). Resting, in each ui pack, with the glance written on Monday 14 December 2026 at 22:00
+    /// (`TomoGlance.checkMoment`): `resting-<ui>.png`, the rectangular and inline lines (#301, #320), and
+    /// `midnight-<ui>.png`, every family at 23:00 that evening and at 00:01, back within a day and more than a day out
+    /// (#320). Run from the checkout's root, so the mascot's frames (the widget's fonts, in
     /// ios-demo/Tomodachi/Widgets/Fonts) draw Tomo; elsewhere they show as digits.
     private static func renderWidgets(to out: URL) {
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
@@ -675,20 +678,40 @@ enum TomoIconRenderer {
                 let glance = TomoGlance.newTomo(ui, age: target.age, lines: target.lines)
                 write(widgetSheet(glance), to: out.appendingPathComponent("widgets-\(ui.id)-\(target.id).png"), scale: 3)
             }
-            // Resting (#301): the rectangular widget's line beside the inline widget's own short one, back later today
-            // on a 24- and a 12-hour clock, tomorrow (then the same rest from midnight on), and in 3 days.
+            // Resting (#301, #320), written Monday at 22:00: the rectangular widget's line beside the inline widget's
+            // own short one, as a widget reads it at `read` (`at`, as its placeholder, snapshot and the card do).
             guard let target = lang.targets.first(where: { TomoLanguages.allows(learner: ui.id, target: $0.id) }) else { continue }
             let base = TomoGlance.newTomo(ui, age: target.age, lines: target.lines)
-            let rests = [(Locale.HourCycle.zeroToTwentyThree, 22, 0), (.oneToTwelve, 12, 0), (.zeroToTwentyThree, 4, 1),
-                         (.zeroToTwentyThree, 22, 3)].flatMap { hourCycle, hour, days in
-                let day = Calendar.current.date(byAdding: .day, value: days, to: Date()) ?? Date()
-                let wall = Calendar.current.date(bySettingHour: hour, minute: 58, second: 0, of: day) ?? day
+            let written = TomoGlance.checkMoment(hour: 22, minute: 0)
+            let evening = TomoGlance.checkMoment(hour: 23, minute: 0), early = TomoGlance.checkMoment(days: 1, hour: 0, minute: 1)
+            func resting(_ hourCycle: Locale.HourCycle, days: Int, hour: Int, read: Date) -> TomoGlance {
                 var g = base
-                g.set(counts: false, until: wall.addingTimeInterval(TomoClock.now.timeIntervalSince(Date())), ui,
-                      hourCycle: hourCycle)
-                return days == 1 ? [g, g.pastMidnight] : [g]
+                g.set(counts: false, until: TomoGlance.checkMoment(days: days, hour: hour, minute: 58), ui,
+                      hourCycle: hourCycle, written: written)
+                return g.at(wallClock(read))
             }
+            // Back at 23:58 that evening on a 24-hour clock; the next day at 12:58 on a 12-hour one; at 4:58 the next
+            // day on each, read at 23:00 then at 00:01 (rows 3 to 6; row 4 is the QC's); on Thursday; on the next
+            // Monday (a date).
+            let rests = [resting(.zeroToTwentyThree, days: 0, hour: 23, read: evening),
+                         resting(.oneToTwelve, days: 1, hour: 12, read: evening),
+                         resting(.zeroToTwentyThree, days: 1, hour: 4, read: evening),
+                         resting(.zeroToTwentyThree, days: 1, hour: 4, read: early),
+                         resting(.oneToTwelve, days: 1, hour: 4, read: evening),
+                         resting(.oneToTwelve, days: 1, hour: 4, read: early),
+                         resting(.zeroToTwentyThree, days: 3, hour: 22, read: evening),
+                         resting(.zeroToTwentyThree, days: 7, hour: 4, read: evening)]
             write(restingSheet(rests), to: out.appendingPathComponent("resting-\(ui.id).png"), scale: 3)
+            // Every family at 23:00 on the left and 00:01 on the right: back at 4:58 the next day (within a day) on a
+            // 24-hour clock, then a 12-hour one, then back on Wednesday at 4:58 (more than a day out) on each, then on
+            // the next Monday at 10:58 on a 12-hour clock (a date, the widest that was cut on the small widget).
+            let nights = [(Locale.HourCycle.zeroToTwentyThree, 1, 4), (.oneToTwelve, 1, 4), (.zeroToTwentyThree, 2, 4),
+                          (.oneToTwelve, 2, 4), (.oneToTwelve, 7, 10)]
+                .map { hourCycle, days, hour in
+                    (resting(hourCycle, days: days, hour: hour, read: evening),
+                     resting(hourCycle, days: days, hour: hour, read: early))
+                }
+            write(midnightSheet(nights), to: out.appendingPathComponent("midnight-\(ui.id).png"), scale: 3)
         }
         write(widgetSheet(TomoGlance.shown(saved: Data("{}".utf8))), to: out.appendingPathComponent("widgets-unread.png"),
               scale: 3)
@@ -706,6 +729,16 @@ enum TomoIconRenderer {
         .padding(24)
         .background(LinearGradient(colors: [Color(red: 0.16, green: 0.2, blue: 0.3), Color(red: 0.08, green: 0.09, blue: 0.14)],
                                    startPoint: .top, endPoint: .bottom))
+    }
+
+    private static func midnightSheet(_ pairs: [(TomoGlance, TomoGlance)]) -> some View {
+        VStack(alignment: .leading, spacing: 24) {
+            ForEach(Array(pairs.enumerated()), id: \.offset) { _, pair in
+                HStack(alignment: .top, spacing: 24) { widgetSheet(pair.0); widgetSheet(pair.1) }
+            }
+        }
+        .padding(12)
+        .background(Color.black)
     }
 
     private static func widgetSheet(_ glance: TomoGlance) -> some View {
