@@ -464,8 +464,10 @@ public final class TomoZenbuAccount: ObservableObject {
 
 private extension JSONEncoder {
     static var zenbu: JSONEncoder {
+        // Dates are written as Date holds them, seconds since 2001, so what's read back equals what was written to the
+        // last bit. Seconds since 1970 add 978,307,200 and can round the last bit away; ISO 8601 drops the fraction.
         let e = JSONEncoder()
-        e.dateEncodingStrategy = .secondsSince1970   // to the fraction, so what's read back is what was written
+        e.dateEncodingStrategy = .deferredToDate
         e.outputFormatting = [.sortedKeys]
         return e
     }
@@ -474,7 +476,7 @@ private extension JSONEncoder {
 private extension JSONDecoder {
     static var zenbu: JSONDecoder {
         let d = JSONDecoder()
-        d.dateDecodingStrategy = .secondsSince1970
+        d.dateDecodingStrategy = .deferredToDate
         return d
     }
 }

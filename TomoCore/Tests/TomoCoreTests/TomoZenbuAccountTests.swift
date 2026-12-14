@@ -236,6 +236,15 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         XCTAssertNil(tokens.token, "a token with no account (a reinstall) is dropped")
     }
 
+    func testTheFileKeepsEveryDateToTheLastBit() {
+        // Seconds since 1970 can't hold this one exactly; the account compares what it holds with what it reads back.
+        let when = Date(timeIntervalSinceReferenceDate: 819_000_000.00146377)
+        let you = TomoZenbuAccount.Saved.Account(userID: "u1", email: "learner@example.com", method: .email)
+        let saved = TomoZenbuAccount.Saved(account: you, sync: .init(userID: "u1", included: true, checked: when, synced: when))
+        TomoZenbuAccount.write(saved, to: folder)
+        XCTAssertEqual(TomoZenbuAccount.load(from: folder), saved)
+    }
+
     func testTheSignInSheetCancelsExceptWhileChecking() async {
         let account = make()
         account.connect()
