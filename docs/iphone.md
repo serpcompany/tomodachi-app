@@ -24,7 +24,8 @@ learning Japanese: the learner's own pair is in the app's settings, which a widg
 (`TomoGlance.neverOpened`, read from the packs' files;
 [#249](https://github.com/serpcompany/tomodachi-app/issues/249), checked by `TomoGlance.selfTest`
 in every pair). Every glance the widget shows comes from one function, `TomoGlance.shown` (read
-through `forWidgets`), which the self-test checks and `check-swift-text.mjs` holds the widget to. What each family draws is TomoCore's `TomoWidgetFace`, so the Mac renders the
+through `forWidgets`), which the self-test checks and `check-swift-text.mjs` holds the widget to. A
+saved glance it can't read is logged and says that new Tomo's line with no age or level. What each family draws is TomoCore's `TomoWidgetFace`, so the Mac renders the
 widgets headless (`TOMO_RENDER_WIDGETS`, [debug-flags.md](debug-flags.md)). Each
 widget says what Tomo's doing in the glance's one line (`TomoGlance.line`: "Tomo wants to play", or
 when it's back), and the Lock Screen's inline widget draws exactly `TomoGlance.inline`, that line

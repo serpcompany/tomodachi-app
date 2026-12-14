@@ -117,11 +117,19 @@ public struct TomoGlance: Codable, Sendable, Hashable {
         ?? placeholder
 
     /// What a widget shows, from what the app saved to the App Group (`saved`, as stored): the app's last glance, or a
-    /// new Tomo while there's none (`neverOpened`). The one place a widget's glance comes from (#249): the provider's
+    /// new Tomo while there's none (`neverOpened`). A saved glance it can't read (written by a build whose glance had
+    /// other fields) is logged, and the widget says a new Tomo's line with no age or level, since the real ones are
+    /// unknown, until the app writes again. The one place a widget's glance comes from (#249): the provider's
     /// placeholder, snapshot, timeline and gallery text all read `forWidgets`, and `check-swift-text.mjs` holds
     /// TomoWidgets.swift to it.
     public static func shown(saved: Data?) -> TomoGlance {
-        saved.flatMap { try? JSONDecoder().decode(TomoGlance.self, from: $0) } ?? neverOpened
+        guard let saved else { return neverOpened }
+        do { return try JSONDecoder().decode(TomoGlance.self, from: saved) } catch {
+            NSLog("Tomo: the widget couldn't read the app's saved glance, so it says Tomo's line alone: \(error)")
+            var unread = neverOpened
+            unread.age = ""; unread.level = ""
+            return unread
+        }
     }
 
     /// What a widget shows now: `shown` on what's saved in the App Group.
@@ -246,7 +254,7 @@ public struct TomoGlance: Codable, Sendable, Hashable {
     /// empty, none a key the pack lacks). It's what the app writes for a new Tomo: the app's rule, followed on a new
     /// Tomo's words, changes nothing. The widget's own (`neverOpened`, read from the packs' files alone) is the first
     /// pair's, and it's what a widget shows while nothing is saved (`shown`); once the app has saved a glance, the
-    /// widget shows that one.
+    /// widget shows that one, and one it can't read gets that new Tomo's line with no age or level.
     @MainActor private static func beforeTheApp(_ check: (Bool, String) -> Void) {
         let lang = TomoLanguages.shared
         // What a new Tomo's age and level say, written out rather than worked out by the code under test; a pack
@@ -299,6 +307,14 @@ public struct TomoGlance: Codable, Sendable, Hashable {
               + "\(first.target) one; a widget shows it while nothing is saved (\"\(neverOpened.age) · "
               + "\(neverOpened.level) · \(neverOpened.line)\", gallery text \"\(neverOpened.about)\"), and the app's "
               + "glance as saved once there's one")
+
+        var fields = (try? JSONEncoder().encode(saved)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        fields?["about"] = nil
+        let unread = fields.flatMap { try? JSONSerialization.data(withJSONObject: $0) }.map { shown(saved: $0) }
+        check(unread?.line == neverOpened.line && unread?.age == "" && unread?.level == ""
+              && unread?.about == neverOpened.about && unread?.progress == 0,
+              "a saved glance a widget can't read (one missing its gallery text) says a new Tomo's line, \""
+              + "\(neverOpened.line)\", with no age or level, rather than a new Tomo's 1 or a blank")
     }
 
     /// The Lock Screen card, the Dynamic Island and the widgets say what the app says (#192), on a testing Tomo in a
