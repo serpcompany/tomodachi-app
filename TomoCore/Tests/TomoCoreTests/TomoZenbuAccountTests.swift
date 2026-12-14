@@ -26,7 +26,7 @@ final class TomoZenbuAccountTests: TomoCheckCase {
 
     // MARK: Which builds have a service
 
-    /// 1.1 ships from main with no account (#290): every Release build, the iPhone's and the Mac's (its beta too), has
+    /// Until #297 sets production for 1.2 (#290), every Release build, the iPhone's and the Mac's (its beta too), has
     /// no service, so Settings shows no card and nothing asks Zenbu; Debug builds sign in to staging. Read from the Xcode
     /// projects the builds use. #297 sets production in Release for 1.2, and changes this test.
     func testReleaseBuildsOfferNoCardUntilOnePointTwo() throws {

@@ -29,7 +29,7 @@ settings:
     TOMO_DISPLAY_NAME: Tomodachi
     # Zenbu's account service (TomoZenbuService, #294), read from Info.plist, never hard-coded: Debug signs in to
     # staging (below), so a test build never touches a real Zenbu account. Release has none until 1.2 (#297 sets
-    # production there): no card in Settings and no request to Zenbu, as 1.1 ships with no account (#290).
+    # production there): no card in Settings and no request to Zenbu. TestFlight's 1.1 build never shipped (#290).
     TOMO_ZENBU_SERVICE_URL: ""
     # Signing in with Google (#312, TomoZenbuGoogle): the Google iOS client for this build's bundle ID, read from
     # Info.plist. Both are in staging's GOOGLE_CLIENT_IDS, and Release's in production's; the Mac uses the same ones.
@@ -66,8 +66,9 @@ targets:
         type: group
       - path: Assets.xcassets
         buildPhase: resources
-      # The privacy manifest (#231), in every build: no tracking, no data collected (progress syncs to the learner's
-      # own iCloud), and Apple's reason for each required-reason API the app and TomoCore call: UserDefaults (CA92.1,
+      # The privacy manifest (#231), in every build: no tracking; the five types the Zenbu account collects, as
+      # App Store Connect's label says (#296, ios-demo/app-store.md), while Tomo's progress stays in the learner's own
+      # iCloud; and Apple's reason for each required-reason API the app and TomoCore call: UserDefaults (CA92.1,
       # the app's own; the Mac has no App Group) and the boot-time clock (35F9.1). CACurrentMediaTime (animation,
       # cooldowns) isn't on Apple's list but reads mach_absolute_time, so it's declared to be safe. A new one (file
       # timestamps, disk space, active keyboards, another reason) goes in here before it

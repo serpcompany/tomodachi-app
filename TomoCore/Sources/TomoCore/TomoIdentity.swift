@@ -33,7 +33,7 @@ public enum TomoIdentity {
         #if DEBUG
         check(zenbu == "api-staging.zenbujapanese.com", "a Debug build signs in to Zenbu's staging service: \(zenbu)")
         #else
-        // 1.1 ships with no account (#290): until 1.2 (#297), a Release build has no service, so no card and no request.
+        // Until 1.2 (#297) sets production, a Release build has no service, so no card and no request (#290).
         check(zenbu == "no service", "a Release build has no Zenbu service until 1.2, so Settings shows no card: \(zenbu)")
         #endif
         // Signing in with Google (#312): the build's own Google client, one per bundle ID (TOMO_GOOGLE_CLIENT_ID).

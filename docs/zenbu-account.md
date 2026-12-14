@@ -134,11 +134,13 @@ never logged, only a refusal's code.
 - **Only while Tomo teaches Japanese** (`TomoZenbuAccount.offered`), the language Zenbu teaches, and
   only in a build with a service. The interface is never the target (#199), so a learner reading
   Tomodachi in Japanese never sees the card.
-- **Debug builds use Zenbu's staging service; Release builds have none until 1.2.** 1.1 ships with
-  no account ([#290](https://github.com/serpcompany/tomodachi-app/issues/290)), so a Release build
-  (TestFlight, the Mac beta, the App Store) shows no card and never asks Zenbu, except a test-only
-  TestFlight build from `testflight.sh --zenbu-staging` ([ios-demo/README.md](../ios-demo/README.md));
-  [#297](https://github.com/serpcompany/tomodachi-app/issues/297) sets production there. The URL is a
+- **Debug builds use Zenbu's staging service; Release builds have none until #297.** A Release
+  build (TestFlight, the Mac beta) has no service, so it shows no card and never asks Zenbu, except
+  a test-only TestFlight build from `testflight.sh --zenbu-staging`
+  ([ios-demo/README.md](../ios-demo/README.md)), until
+  [#297](https://github.com/serpcompany/tomodachi-app/issues/297) sets production for 1.2, the first
+  App Store version. TestFlight's 1.1 build never shipped
+  ([#290](https://github.com/serpcompany/tomodachi-app/issues/290)). The URL is a
   build setting (`TOMO_ZENBU_SERVICE_URL` in each `project.yml`), written into Info.plist;
   `TomoZenbuAccountTests` reads both Xcode projects, and the self-test checks which one a build has
   (`TomoIdentity`). A Debug build may point elsewhere with the environment.
@@ -186,6 +188,12 @@ never logged, only a refusal's code.
 - **Nothing is sold.** A 402 `subscription_required` means the account doesn't include sync: the
   card says so plainly, with no price and no link, and Tomodachi carries on. Progress stays in
   iCloud.
+- **What the account keeps is declared.** The app's and the Mac's privacy manifests, and the App
+  Store's privacy label, list the five types Zenbu's doc gives for Tomodachi: email, name, user IDs,
+  the Known marks, and each session's IP address and user agent
+  ([ios-demo/app-store.md](../ios-demo/app-store.md), The privacy label;
+  [#296](https://github.com/serpcompany/tomodachi-app/issues/296)). Signed out, nothing is collected.
+  Sending Zenbu anything new changes all three, and Zenbu's `app-store-privacy-labels.md` first.
 
 ## Testing it
 
@@ -206,5 +214,5 @@ Debug build on staging; Apple on a TestFlight test build from `testflight.sh --z
 
 ## Planned
 
-The privacy manifest and the App Store's privacy answers for the account:
-[#296](https://github.com/serpcompany/tomodachi-app/issues/296).
+Production for the store builds, and the end-to-end check before 1.2 is submitted:
+[#297](https://github.com/serpcompany/tomodachi-app/issues/297).
