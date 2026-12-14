@@ -10,7 +10,9 @@
 //
 // Also fails unless the iPhone Lock Screen's inline widget (TomoWidgetFace.swift's `.inline` case) draws
 // `glance.inline` and nothing else: TomoGlance.fitsBesideTheDate measures that Text against the room beside the date,
-// so anything else drawn there would go unmeasured and could be cut off again (#247).
+// so anything else drawn there would go unmeasured and could be cut off again (#247). And unless the iPhone's widget
+// (TomoWidgets.swift) gives the inline family that face, in exactly one `case .accessoryInline: .inline`, and puts
+// no modifier on the face but its `containerBackground`, which would change what's drawn beside the date unmeasured.
 //
 // Also fails unless every glance the iPhone's widget provider shows (TomoWidgets.swift: its placeholder, snapshot,
 // timeline and gallery text) is `TomoGlance.forWidgets`, whose fallbacks TomoGlance.selfTest checks: a glance of its
@@ -69,6 +71,7 @@ if (clockFailures.length > 0) {
   );
 }
 const INLINE_WIDGET = "TomoCore/Sources/TomoCore/TomoWidgetFace.swift";
+const WIDGETS = "ios-demo/Tomodachi/Widgets/TomoWidgets.swift";
 const INLINE_DRAWS = "glance.inline";
 const inlineFailures = [];
 {
@@ -87,15 +90,42 @@ const inlineFailures = [];
     }
   }
 }
+const INLINE_CASE = /^\s*case \.accessoryInline: \.inline\s*$/;
+const FACE_BODY = [
+  "let face = TomoWidgetFace(glance: glance, family: Self.face(family))",
+  "face.containerBackground(for: .widget) { face.background }",
+];
+{
+  const code = readFileSync(WIDGETS, "utf8").split("\n").map((line) => line.replace(/\/\/.*$/, ""));
+  const cases = code.flatMap((line, index) => (/\bcase\b[^:]*\.accessoryInline\b/.test(line) ? [index] : []));
+  const faces = code.flatMap((line, index) => (/\.inline\b/.test(line) ? [index] : []));
+  if (cases.length !== 1 || !INLINE_CASE.test(code[cases[0]]) || faces.length !== 1 || faces[0] !== cases[0]) {
+    inlineFailures.push(
+      `${WIDGETS}: the inline family's face is set by ${cases.map((i) => `\`${code[i].trim()}\` (line ${i + 1})`).join(", ") || "nothing"}` +
+        ` and \`.inline\` is on ${faces.length} lines, not one \`case .accessoryInline: .inline\``,
+    );
+  }
+  const view = code.findIndex((line) => /^struct TomoWidgetView\b/.test(line));
+  const start = view < 0 ? -1 : code.findIndex((line, index) => index > view && /^\s*var body: some View \{\s*$/.test(line));
+  const body = [];
+  for (const line of start < 0 ? [] : code.slice(start + 1)) {
+    if (/^\s{4}\}\s*$/.test(line)) break;
+    if (line.trim()) body.push(line.trim());
+  }
+  if (body.join("\n") !== FACE_BODY.join("\n")) {
+    inlineFailures.push(`${WIDGETS}:${start + 1}: TomoWidgetView's body is \`${body.join(" ")}\`, not the face with only its containerBackground`);
+  }
+}
 if (inlineFailures.length > 0) {
   inlineFailures.forEach((failure) => console.error(failure));
   console.error(
     `\nThe Lock Screen's inline widget must draw \`${INLINE_DRAWS}\` and nothing else: TomoGlance.fitsBesideTheDate` +
-      "\nmeasures that Text beside the date (#247). Change what it says in TomoGlance.inline, where it's measured.",
+      "\nmeasures that Text beside the date (#247), and the iPhone's widget gives the inline family that face" +
+      "\n(`case .accessoryInline: .inline`) with no modifier but its containerBackground. Change what it says in" +
+      "\nTomoGlance.inline, where it's measured.",
   );
 }
 
-const WIDGETS = "ios-demo/Tomodachi/Widgets/TomoWidgets.swift";
 const WIDGET_GLANCE = "TomoGlance.forWidgets";
 const WIDGET_SITES = [
   ["the gallery text", /^\s*\.description\(TomoGlance\.forWidgets\.about\)\s*$/],
