@@ -166,14 +166,14 @@ extension TomoOnboardingView {
                         .tint(Paint.accent)
                 }
                 if on {
-                    HStack(spacing: 12) {
-                        timeBox(ui("onboarding.quiet.from"), minutes: $model.reminders.quietFrom)
-                        timeBox(ui("onboarding.quiet.until"), minutes: $model.reminders.quietUntil)
+                    HStack(spacing: Self.timesSpacing) {
+                        timeBox(ui(Self.timeKeys.from), minutes: $model.reminders.quietFrom)
+                        timeBox(ui(Self.timeKeys.until), minutes: $model.reminders.quietUntil)
                     }
                     .transition(.opacity)
                 }
             }
-            .padding(14)
+            .padding(Self.quietCardPadding)
             .background(Paint.card, in: RoundedRectangle(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.08)))
             Text(ui(on ? "onboarding.quiet.note" : isPhone ? "onboarding.quiet.off" : "onboarding.quiet.off.mac"))
@@ -184,12 +184,17 @@ extension TomoOnboardingView {
         .animation(.easeInOut(duration: 0.25), value: on)
     }
 
+    /// The quiet hours' two times share their card (`quietCardPadding` inside it, `timesSpacing` between), each under
+    /// its label (`timeLabel`). TomoLargeTextCheck measures the labels with these.
+    static let timeKeys = (from: "onboarding.quiet.from", until: "onboarding.quiet.until")
+    static let timeLabel = OneLineLabel(size: 11, weight: .heavy, capitals: true, kerning: 1)
+    static let quietCardPadding: CGFloat = 14, timesSpacing: CGFloat = 12
+
     /// A time and its label. The picker is the system's: it follows Dynamic Type up to the first run's largest size
     /// (`largestType`), as the label does, so it never outgrows it (#246).
     private func timeBox(_ label: String, minutes: Binding<Int>) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label.uppercased()).font(font(11, .heavy)).kerning(1).foregroundStyle(Paint.faint)
-                .lineLimit(1).minimumScaleFactor(0.7)
+            Self.timeLabel.line(label, scale: textScale).foregroundStyle(Paint.faint)
             DatePicker(label, selection: TomoReminders.timeOfDay(minutes), displayedComponents: .hourAndMinute)
                 .labelsHidden()
                 .datePickerStyle(.compact)
@@ -221,11 +226,11 @@ extension TomoOnboardingView {
         let tab = widgetTab == .lockScreen ? "lock" : "home"
         return VStack(alignment: .leading, spacing: 10) {
             title("onboarding.widget.title")
-            HStack(spacing: 4) {
+            HStack(spacing: Self.tabsSpacing) {
                 tabButton(ui("onboarding.widget.tab.lock"), .lockScreen)
                 tabButton(ui("onboarding.widget.tab.home"), .homeScreen)
             }
-            .padding(3)
+            .padding(Self.tabsPadding)
             .background(Paint.card, in: Capsule())
             VStack(alignment: .leading, spacing: 7) {
                 ForEach(1...3, id: \.self) { n in
@@ -246,11 +251,16 @@ extension TomoOnboardingView {
         .animation(.easeInOut(duration: 0.25), value: widgetTab)
     }
 
+    /// The widget's two tabs share the column in a capsule (`tabsPadding` inside it, `tabsSpacing` between), each title
+    /// (`tabLabel`, an `onboarding.widget.tab.*` key) inset `tabInset` from its tab's sides. TomoLargeTextCheck measures
+    /// the titles with these.
+    static let tabLabel = OneLineLabel(size: 13, weight: .bold, design: .rounded)
+    static let tabsPadding: CGFloat = 3, tabsSpacing: CGFloat = 4, tabInset: CGFloat = 6
+
     private func tabButton(_ label: String, _ tab: WidgetTab) -> some View {
         Button { model.widgetOnHomeScreen = tab == .homeScreen } label: {
-            Text(label).font(font(13, .bold, design: .rounded))
-                .lineLimit(1).minimumScaleFactor(0.7)
-                .padding(.horizontal, 6)
+            Self.tabLabel.line(label, scale: textScale)
+                .padding(.horizontal, Self.tabInset)
                 .foregroundStyle(widgetTab == tab ? Color(hex: "#211A05") : Paint.soft)
                 .frame(maxWidth: .infinity).frame(height: 14 + 16 * textScale)
                 .background(widgetTab == tab ? Paint.accent : Color.clear, in: Capsule())

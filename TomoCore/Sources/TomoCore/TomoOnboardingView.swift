@@ -411,33 +411,53 @@ public struct TomoOnboardingView: View {
 
     // MARK: Buttons
 
+    /// The ui pack's keys for a step's buttons' titles: the primary one, and the quiet one under it if the step has one
+    /// (`hatched`: Tomo is out of its egg; `more`: steps follow welcome back). The buttons are drawn from these, and
+    /// TomoLargeTextCheck measures every title they can show.
+    static func buttonKeys(_ step: TomoOnboarding.Step, hatched: Bool, more: Bool) -> (primary: String, quiet: String?) {
+        switch step {
+        case .hatch: (hatched ? "onboarding.hello.button" : "onboarding.hatch.button", nil)
+        case .result: ("onboarding.result.button", nil)
+        case .round, .visits, .rhythm, .quiet, .login: ("onboarding.continue", nil)
+        case .notify: ("onboarding.notify.button", "onboarding.notify.later")
+        case .widget: ("onboarding.widget.done", "onboarding.widget.later")
+        case .lockScreen: ("onboarding.lock.yes", "onboarding.lock.no")
+        case .welcomeBack where more: ("onboarding.continue", nil)
+        case .ready, .welcomeBack: ("onboarding.ready.go", nil)
+        }
+    }
+
+    private var buttonKeys: (primary: String, quiet: String?) {
+        Self.buttonKeys(step, hatched: model.hatched, more: model.steps.count > 1)
+    }
+
     private var buttons: some View {
-        VStack(spacing: 8) {
+        let primary = ui(buttonKeys.primary), quiet = buttonKeys.quiet.map { ui($0) } ?? ""
+        return VStack(spacing: 8) {
             switch step {
             case .hatch:
-                PrimaryButton(title: ui(model.hatched ? "onboarding.hello.button" : "onboarding.hatch.button"),
-                              enabled: model.hatchStarted == nil || model.hatched, scale: textScale) { model.next() }
+                PrimaryButton(title: primary, enabled: model.hatchStarted == nil || model.hatched, scale: textScale) {
+                    model.next()
+                }
             case .round:
-                PrimaryButton(title: ui("onboarding.continue"), enabled: model.phase == .right, scale: textScale) { model.next() }
-            case .result:
-                PrimaryButton(title: ui("onboarding.result.button"), scale: textScale) { model.next() }
-            case .visits, .rhythm, .quiet, .login:
-                PrimaryButton(title: ui("onboarding.continue"), scale: textScale) { model.next() }
+                PrimaryButton(title: primary, enabled: model.phase == .right, scale: textScale) { model.next() }
+            case .result, .visits, .rhythm, .quiet, .login:
+                PrimaryButton(title: primary, scale: textScale) { model.next() }
             case .notify:
-                PrimaryButton(title: ui("onboarding.notify.button"), enabled: !model.askingPermission, scale: textScale) {
+                PrimaryButton(title: primary, enabled: !model.askingPermission, scale: textScale) {
                     model.turnOnNotifications()
                 }
-                SecondaryButton(title: ui("onboarding.notify.later"), scale: textScale) { model.notificationsLater() }
+                SecondaryButton(title: quiet, scale: textScale) { model.notificationsLater() }
             case .widget:
-                PrimaryButton(title: ui("onboarding.widget.done"), scale: textScale) { model.next() }
-                SecondaryButton(title: ui("onboarding.widget.later"), scale: textScale) { model.next() }
+                PrimaryButton(title: primary, scale: textScale) { model.next() }
+                SecondaryButton(title: quiet, scale: textScale) { model.next() }
             case .lockScreen:
-                PrimaryButton(title: ui("onboarding.lock.yes"), scale: textScale) { model.chooseLockScreen(true) }
-                SecondaryButton(title: ui("onboarding.lock.no"), scale: textScale) { model.chooseLockScreen(false) }
+                PrimaryButton(title: primary, scale: textScale) { model.chooseLockScreen(true) }
+                SecondaryButton(title: quiet, scale: textScale) { model.chooseLockScreen(false) }
             case .welcomeBack where model.steps.count > 1:
-                PrimaryButton(title: ui("onboarding.continue"), scale: textScale) { model.next() }
+                PrimaryButton(title: primary, scale: textScale) { model.next() }
             case .ready, .welcomeBack:
-                PrimaryButton(title: ui("onboarding.ready.go"), scale: textScale) { model.next() }
+                PrimaryButton(title: primary, scale: textScale) { model.next() }
                 Text(ui(isPhone ? "onboarding.ready.note.phone" : "onboarding.ready.note"))
                     .font(font(12)).foregroundStyle(Paint.faint)
                     .multilineTextAlignment(.center)
@@ -455,7 +475,7 @@ public struct TomoOnboardingView: View {
             : PrimaryButton.height(textScale) + 28 * textScale
     }
 
-    private var twoButtons: Bool { step == .notify || step == .widget || step == .lockScreen }
+    private var twoButtons: Bool { buttonKeys.quiet != nil }
 
     // MARK: Pieces
 
@@ -613,6 +633,29 @@ private struct ScrollingPage<Page: View>: View {
     }
 }
 
+/// A label the first run draws on one line: its font at the default text size, grown with the learner's text
+/// (`TomoOnboardingView.textScale`), and how far it may shrink to stay on its line. The views draw with these and
+/// TomoLargeTextCheck measures with them, so the check follows the views (#246).
+struct OneLineLabel {
+    let size: CGFloat
+    let weight: Font.Weight
+    var design: Font.Design = .default
+    /// The smallest it shrinks to (`minimumScaleFactor`).
+    var minScale: CGFloat = 0.7
+    /// Drawn in capitals (the quiet hours' FROM and UNTIL), with this much space after each letter.
+    var capitals = false
+    var kerning: CGFloat = 0
+
+    /// `s` as it's drawn.
+    func text(_ s: String) -> String { capitals ? s.uppercased() : s }
+
+    /// `s` drawn as this label, its text grown by `scale`.
+    func line(_ s: String, scale: CGFloat) -> some View {
+        Text(text(s)).font(.system(size: size * scale, weight: weight, design: design)).kerning(kerning)
+            .lineLimit(1).minimumScaleFactor(minScale)
+    }
+}
+
 /// The quiet choice under the primary one ("Not now").
 struct SecondaryButton: View {
     let title: String
@@ -622,14 +665,12 @@ struct SecondaryButton: View {
 
     /// 40 pt at the default text size: the title's line grows, its margins don't.
     static func height(_ scale: CGFloat) -> CGFloat { 20 + 20 * scale }
-    /// The title shrinks no further than this to stay on its line; TomoLargeTextCheck measures it.
-    static let minScale: CGFloat = 0.7
+    /// The title, which spans the column.
+    static let label = OneLineLabel(size: 15, weight: .semibold, design: .rounded)
 
     var body: some View {
         Button(action: action) {
-            Text(title)
-                .font(.system(size: 15 * scale, weight: .semibold, design: .rounded))
-                .lineLimit(1).minimumScaleFactor(Self.minScale)
+            Self.label.line(title, scale: scale)
                 .foregroundStyle(Paint.soft)
                 .frame(maxWidth: .infinity).frame(height: Self.height(scale))
                 .contentShape(Rectangle())
@@ -648,16 +689,13 @@ struct PrimaryButton: View {
 
     /// 46 pt at the default text size: the title's line grows, its margins don't.
     static func height(_ scale: CGFloat) -> CGFloat { 26 + 20 * scale }
-    /// The title shrinks no further than this to stay on its line; TomoLargeTextCheck measures it.
-    static let minScale: CGFloat = 0.7
-    /// The title's inset from the button's edges, each side.
+    /// The title, inset `inset` from the button's edges each side.
+    static let label = OneLineLabel(size: 16, weight: .bold, design: .rounded)
     static let inset: CGFloat = 12
 
     var body: some View {
         Button(action: action) {
-            Text(title)
-                .font(.system(size: 16 * scale, weight: .bold, design: .rounded))
-                .lineLimit(1).minimumScaleFactor(Self.minScale)
+            Self.label.line(title, scale: scale)
                 .padding(.horizontal, Self.inset)
                 .foregroundStyle(enabled ? Color(hex: "#211A05") : Paint.faint)
                 .frame(maxWidth: .infinity)

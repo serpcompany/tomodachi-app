@@ -205,32 +205,40 @@ public enum TomoLargeTextCheck {
         check(abs(stop / 17 - scale) < 0.001,
               "first run: its text grows to \(String(format: "%.2f", scale))x the default, as far as body text grows "
               + "at the largest size its controls follow (\(Int(stop)) pt for 17)")
-        // The column's width on an SE, then each label's: a primary button's title is inset in it, a secondary's
-        // isn't; the widget's two tabs share it inside their capsule (3 pt, 4 between, 6 each side of a label); the two
-        // times share the quiet hours' card (14 pt, 12 between).
+        // Every title a step's buttons can show (`buttonKeys`), the widget's tabs (found in the packs), and the quiet
+        // hours' times, each with the font, floor and width its view draws it with: the column on an SE, a primary
+        // button's title inset in it, a secondary's not; the tabs share it inside their capsule, the times their card.
+        var primary = Set<String>(), quiet = Set<String>()
+        for step in TomoOnboarding.Step.allCases {
+            for hatched in [false, true] {
+                for more in [false, true] {
+                    let keys = view.buttonKeys(step, hatched: hatched, more: more)
+                    primary.insert(keys.primary)
+                    if let q = keys.quiet { quiet.insert(q) }
+                }
+            }
+        }
+        let tabs = Set(TomoLanguages.shared.learners.flatMap { $0.strings.keys.filter { $0.hasPrefix("onboarding.widget.tab.") } })
         let column = phone - 2 * view.phonePadding
-        let tab = (column - 2 * 3 - 4) / 2 - 2 * 6, time = (column - 2 * 14 - 12) / 2
-        let labels: [(keys: [String], size: CGFloat, weight: Font.Weight, rounded: Bool, width: CGFloat, floor: CGFloat)] = [
-            (["onboarding.hatch.button", "onboarding.hello.button", "onboarding.continue", "onboarding.result.button",
-              "onboarding.notify.button", "onboarding.widget.done", "onboarding.lock.yes", "onboarding.ready.go"],
-             16, .bold, true, column - 2 * PrimaryButton.inset, PrimaryButton.minScale),
-            (["onboarding.notify.later", "onboarding.widget.later", "onboarding.lock.no"],
-             15, .semibold, true, column, SecondaryButton.minScale),
-            (["onboarding.widget.tab.lock", "onboarding.widget.tab.home"], 13, .bold, true, tab, 0.7),
-            (["onboarding.quiet.from", "onboarding.quiet.until"], 11, .heavy, false, time, 0.7),
+        let tab = (column - 2 * view.tabsPadding - view.tabsSpacing) / 2 - 2 * view.tabInset
+        let time = (column - 2 * view.quietCardPadding - view.timesSpacing) / 2
+        let labels: [(keys: [String], label: OneLineLabel, width: CGFloat)] = [
+            (primary.sorted(), PrimaryButton.label, column - 2 * PrimaryButton.inset),
+            (quiet.sorted(), SecondaryButton.label, column),
+            (tabs.sorted(), view.tabLabel, tab),
+            ([view.timeKeys.from, view.timeKeys.until], view.timeLabel, time),
         ]
-        var wrong: [String] = [], count = 0
+        var wrong = labels.filter { $0.keys.isEmpty }.map { "no keys for its \(Int($0.label.size)) pt labels" }, count = 0
         for ui in TomoLanguages.shared.learners {
-            for label in labels {
-                for key in label.keys {
+            for (keys, label, line) in labels {
+                for key in keys {
                     count += 1
                     guard ui.strings[key] != nil else { wrong.append("\(ui.id) has no \(key)"); continue }
-                    // The times' labels are drawn in capitals, 1 pt apart.
-                    let spaced = key.hasPrefix("onboarding.quiet."), text = spaced ? ui(key).uppercased() : ui(key)
-                    let w = width(text, size: label.size * scale, weight: label.weight, rounded: label.rounded)
-                        + (spaced ? CGFloat(text.count) : 0)
-                    if w * label.floor > label.width {
-                        wrong.append("\(ui.id) \"\(text)\" (" + String(format: "%.0f pt in %.0f", w, label.width) + ")")
+                    let text = label.text(ui(key))
+                    let w = width(text, size: label.size * scale, weight: label.weight, design: label.design)
+                        + label.kerning * CGFloat(text.count)
+                    if w * label.minScale > line {
+                        wrong.append("\(ui.id) \"\(text)\" (" + String(format: "%.0f pt in %.0f", w, line) + ")")
                     }
                 }
             }
@@ -265,10 +273,9 @@ public enum TomoLargeTextCheck {
     /// About how many ems wide `s` is: a Japanese character 1, anything else 0.6.
     static func ems(_ s: String) -> Double { s.reduce(0) { $0 + (TomoLineBreaks.isWide($1) ? 1 : 0.6) } }
 
-    /// How wide `s` is on one line at `size` pt (in the rounded design if `rounded`), measured by SwiftUI's own text
-    /// layout.
-    static func width(_ s: String, size: CGFloat, weight: Font.Weight, rounded: Bool = false) -> CGFloat {
-        let font = Font.system(size: size, weight: weight, design: rounded ? .rounded : .default)
+    /// How wide `s` is on one line at `size` pt, measured by SwiftUI's own text layout.
+    static func width(_ s: String, size: CGFloat, weight: Font.Weight, design: Font.Design = .default) -> CGFloat {
+        let font = Font.system(size: size, weight: weight, design: design)
         let r = ImageRenderer(content: Text(s).font(font).lineLimit(1).fixedSize())
         r.scale = 1
         return r.cgImage.map { CGFloat($0.width) } ?? .infinity
