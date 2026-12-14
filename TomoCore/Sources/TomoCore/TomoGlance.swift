@@ -22,12 +22,12 @@ public struct TomoGlance: Codable, Sendable, Hashable {
     public var about: String            // the widget's description in the widget gallery
     public var invite: String           // what Tomo calls out when something is waiting ("あそぼ！")
     /// When Tomo's back, in the app's own words and on the person's clock, and never "tomorrow" (`backLine`, #320):
-    /// "Back at 04:58" within a day of when the app wrote it, else the weekday or the date with the time. The reader
+    /// "Back at 04:58" within a day of when the app wrote it, else the weekday with the time, or the date. The reader
     /// shows it as it is and never formats `nextDue` itself, so it can't say another time (#192). Nil while Tomo wants
     /// to play, or with no time known (then `status`, "Tomo is resting").
     public var back: String?
     /// When Tomo's back, short enough for the Lock Screen's inline widget beside the date (#301), by the same rule as
-    /// `back` (`inlineBack`): "Back 04:58", "Back Wednesday". Nil while Tomo wants to play, with no time known, or in a
+    /// `back` (`inlineBack`): "Back 04:58", "Back Wed". Nil while Tomo wants to play, with no time known, or in a
     /// glance saved before it: then the inline widget says `status`, "Tomo is resting".
     public var backInline: String?
     public var play: String             // the Lock Screen card's button that opens a round there ("Play")
@@ -104,11 +104,12 @@ public struct TomoGlance: Codable, Sendable, Hashable {
     /// so no line is wrong after midnight and nothing has to write it again then (iOS draws the card only when the app
     /// updates it, or at its stale date). Within 24 hours of `written` (when the app writes the glance, on Tomo's
     /// clock), the time alone, since it can only be the next one: "Back at 04:58" / "4:58にもどってきます". Further off,
-    /// the weekday with the time ("Back Wednesday 04:58"), or the date once it's more than six days away, when a
-    /// weekday would name this week's ("Back 12/24, 04:58"). `short`, beside the date, gives the day alone there
-    /// ("Back Wednesday", "Back 12/24"), as #301's "Back tomorrow" did: with the time it's too wide on an SE. In `key`'s
-    /// words in `ui`, its `.later` variant for a day if it has one ("Back Wednesday", not "Back at Wednesday"), on the
-    /// person's clock.
+    /// the short weekday with the time ("Back Wed 04:58"; the long one was cut on an SE's small widget). Once it's
+    /// more than six days away, when a weekday would name this week's, the date alone, everywhere ("Back 12/24" /
+    /// 「12/24にもどってきます」): with the time it was cut on an SE's small widget, and a week off the time matters
+    /// least. `short`, beside the date, gives the day alone there too ("Back Wed"), as #301's "Back tomorrow" did:
+    /// with the time it's too wide on an SE. In `key`'s words in `ui`, its `.later` variant for a day if it has one
+    /// ("Back Wed", not "Back at Wed"), on the person's clock.
     @MainActor static func backLine(_ key: String, until: Date, written: Date, _ ui: LearnerPack,
                                     hourCycle: Locale.HourCycle, short: Bool = false) -> String {
         guard until.timeIntervalSince(written) >= 24 * 3600 else {
@@ -119,19 +120,20 @@ public struct TomoGlance: Codable, Sendable, Hashable {
         let f = DateFormatter()
         f.locale = tomoClockLocale(ui.id, hourCycle: hourCycle)
         f.formattingContext = .middleOfSentence
-        f.setLocalizedDateFormatFromTemplate(((days.day ?? 7) > 6 ? "Md" : "EEEE") + (short ? "" : "jmm"))
+        let onADate = (days.day ?? 7) > 6
+        f.setLocalizedDateFormatFromTemplate(onADate ? "Md" : "EEE" + (short ? "" : "jmm"))
         let later = "\(key).later"
         return Self.line(ui.strings[later] == nil ? key : later, time: f.string(from: day), ui)
     }
 
     /// `key`'s line in `ui` with `time` in it, one line without the pack's phrase marks; the time as the formatter
-    /// wrote it, so 「水曜日 午前4:58」 keeps its space.
+    /// wrote it, so 「水 午前4:58」 keeps its space.
     @MainActor private static func line(_ key: String, time: String, _ ui: LearnerPack) -> String {
         TomoLineBreaks.spoken(ui(key)).replacingOccurrences(of: "{time}", with: time)
     }
 
     /// When Tomo's back, for the inline widget beside the date (#301): `backLine` in its own short words, so it fits
-    /// there on an SE: "Back 22:58" / "22:58にもどる" within a day, "Back Wednesday" / "水曜日にもどる" further off.
+    /// there on an SE: "Back 22:58" / "22:58にもどる" within a day, "Back Wed" / "水にもどる" further off.
     @MainActor public static func inlineBack(until: Date, written: Date = TomoClock.now, _ ui: LearnerPack,
                                              hourCycle: Locale.HourCycle = Locale.current.hourCycle) -> String {
         backLine("glance.inline.back", until: until, written: written, ui, hourCycle: hourCycle, short: true)
@@ -278,6 +280,7 @@ public struct TomoGlance: Codable, Sendable, Hashable {
         followsTheApp(check)
         followsTheClock(check)
         fitsBesideTheDate(check)
+        fitsTheSmallWidget(check)
         turnsWhenDue(check)
         neverSaysTomorrow(check)
         TomoGame.restLinesSelfTest(check)
@@ -399,6 +402,44 @@ public struct TomoGlance: Codable, Sendable, Hashable {
               + (wrong.isEmpty ? "the widest, " + (widest.map(said) ?? "none") : wrong.joined(separator: ", ")))
     }
 
+    /// The room the small Home Screen widget leaves its one line (`TomoGlanceLine`, 12 pt semibold rounded, one line,
+    /// down to 70 %): an SE's 148 pt small widget less the system's 16 pt margins, the smallest small widget there is.
+    static let smallRoom: CGFloat = 148 - 2 * 16
+    static let smallSize: CGFloat = 12, smallScale: CGFloat = 0.7
+
+    /// The small Home Screen widget never cuts Tomo's line when it says the day (#320): written Monday at 22:00 and back
+    /// more than a day later, on each day of the week ahead and on a date, at a long time of day on a 24- and a 12-hour
+    /// clock, in every ui pack, each line `line` fits `smallRoom` at the smallest the widget draws it. The long weekday
+    /// ("水曜日 午前4:58にもどってきます") and the date with the time ("12/21 午前10:58にもどってきます") were cut there.
+    /// Measured with SwiftUI's own text layout, the widget's font.
+    @MainActor private static func fitsTheSmallWidget(_ check: (Bool, String) -> Void) {
+        let lang = TomoLanguages.shared, written = checkMoment(hour: 22, minute: 0), most = smallRoom / smallScale
+        var widest: (line: String, w: CGFloat) = ("", 0), cut: [String] = [], count = 0
+        for ui in lang.learners {
+            for hourCycle: Locale.HourCycle in [.zeroToTwentyThree, .oneToTwelve] {
+                for days in 1...9 {
+                    for hour in [4, 10, 12, 22] {
+                        let until = checkMoment(days: days, hour: hour, minute: 58)
+                        guard until.timeIntervalSince(written) >= 24 * 3600 else { continue }
+                        var g = placeholder
+                        g.set(counts: false, until: until, ui, hourCycle: hourCycle, written: written)
+                        let w = TomoLargeTextCheck.width(g.line, size: smallSize, weight: .semibold, design: .rounded)
+                        count += 1
+                        if w > widest.w || !w.isFinite { widest = (g.line, w) }
+                        if g.back == nil || !w.isFinite || w > most {
+                            cut.append("\(ui.id) \"\(g.line)\" (\(String(format: "%.0f", w)) pt)")
+                        }
+                    }
+                }
+            }
+        }
+        check(count > 0 && cut.isEmpty && widest.w > 0,
+              "the small Home Screen widget says all \(count) lines naming a day whole, within "
+              + String(format: "%.0f pt (%.0f pt at 70 %%)", most, smallRoom) + ": "
+              + (cut.isEmpty ? "the widest, \"\(widest.line)\" (\(String(format: "%.0f", widest.w)) pt)"
+                             : "cut: " + cut.joined(separator: ", ")))
+    }
+
     /// A widget's timeline (`timeline(from:)`) has Tomo want to play when its words come due, and changes nothing
     /// before then: no entry at midnight, since no line says "tomorrow" (#320). One asked for later starts with the
     /// glance as it stands then, which is what `at` gives; a glance with no time has one entry. At set moments, so
@@ -442,20 +483,20 @@ public struct TomoGlance: Codable, Sendable, Hashable {
                 "ja": [.zeroToTwentyThree: ("21:59にもどってきます", "21:59にもどる"),   // text-ok: the decided lines
                        .oneToTwelve: ("午後9:59にもどってきます", "午後9:59にもどる")]]),   // text-ok: the decided lines
             ("in 24 hours 1 minute", 1, 22, 1, [
-                "en": [.zeroToTwentyThree: ("Back Tuesday 22:01", "Back Tuesday"),
-                       .oneToTwelve: ("Back Tuesday 10:01 PM", "Back Tuesday")],
-                "ja": [.zeroToTwentyThree: ("火曜日 22:01にもどってきます", "火曜日にもどる"),   // text-ok: the decided lines
-                       .oneToTwelve: ("火曜日 午後10:01にもどってきます", "火曜日にもどる")]]),   // text-ok: the decided lines
+                "en": [.zeroToTwentyThree: ("Back Tue 22:01", "Back Tue"),
+                       .oneToTwelve: ("Back Tue 10:01 PM", "Back Tue")],
+                "ja": [.zeroToTwentyThree: ("火 22:01にもどってきます", "火にもどる"),   // text-ok: the decided lines
+                       .oneToTwelve: ("火 午後10:01にもどってきます", "火にもどる")]]),   // text-ok: the decided lines
             ("in 31 hours", 2, 4, 58, [
-                "en": [.zeroToTwentyThree: ("Back Wednesday 04:58", "Back Wednesday"),
-                       .oneToTwelve: ("Back Wednesday 4:58 AM", "Back Wednesday")],
-                "ja": [.zeroToTwentyThree: ("水曜日 4:58にもどってきます", "水曜日にもどる"),   // text-ok: the decided lines
-                       .oneToTwelve: ("水曜日 午前4:58にもどってきます", "水曜日にもどる")]]),   // text-ok: the decided lines
+                "en": [.zeroToTwentyThree: ("Back Wed 04:58", "Back Wed"),
+                       .oneToTwelve: ("Back Wed 4:58 AM", "Back Wed")],
+                "ja": [.zeroToTwentyThree: ("水 4:58にもどってきます", "水にもどる"),   // text-ok: the decided lines
+                       .oneToTwelve: ("水 午前4:58にもどってきます", "水にもどる")]]),   // text-ok: the decided lines
             ("in 7 days", 7, 4, 58, [
-                "en": [.zeroToTwentyThree: ("Back 12/21, 04:58", "Back 12/21"),
-                       .oneToTwelve: ("Back 12/21, 4:58 AM", "Back 12/21")],
-                "ja": [.zeroToTwentyThree: ("12/21 4:58にもどってきます", "12/21にもどる"),   // text-ok: the decided lines
-                       .oneToTwelve: ("12/21 午前4:58にもどってきます", "12/21にもどる")]]),   // text-ok: the decided lines
+                "en": [.zeroToTwentyThree: ("Back 12/21", "Back 12/21"),
+                       .oneToTwelve: ("Back 12/21", "Back 12/21")],
+                "ja": [.zeroToTwentyThree: ("12/21にもどってきます", "12/21にもどる"),   // text-ok: the decided lines
+                       .oneToTwelve: ("12/21にもどってきます", "12/21にもどる")]]),   // text-ok: the decided lines
         ]
         func plain(_ line: String) -> String { line.replacingOccurrences(of: "\u{202F}", with: " ") }
         let written = checkMoment(hour: 22, minute: 0)

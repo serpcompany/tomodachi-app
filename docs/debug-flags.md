@@ -86,7 +86,8 @@ Set these in the app's environment (run the binary in `Tomodachi.app/Contents/Ma
   `resting-<ui>.png`, the rectangular widget's line beside the inline one's own short line (#301), back at 23:58 that
   evening, the next day at 12:58 and at 4:58 (read on both sides of midnight) on a 24- and a 12-hour clock, on
   Thursday, and on the next Monday; and `midnight-<ui>.png`, every family at 23:00 beside 00:01, back at 4:58 the
-  next day, then on Wednesday, on a 24- and a 12-hour clock (#320).
+  next day, then on Wednesday, on a 24- and a 12-hour clock, then on the next Monday at 10:58 on a 12-hour
+  one (#320).
 - `TOMO_SEED=<text>`: the seed Tomo's look is made from, in place of the saved Tomo's.
 - `TOMO_SHORTCUT=<saved JSON>`: the shortcut to play, whatever Settings says, without saving it (a test run never
   registers a hot key). `TOMO_SHORTCUT_PRESS=<seconds,…>`: the shortcut pressed at those times after launch.

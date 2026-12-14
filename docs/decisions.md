@@ -3,11 +3,13 @@
 Newest first. Add an entry when a direction is chosen. Keep the reason, so later sessions don't reopen it by accident. The first days' decisions are in [decisions-2026-10-03.md](decisions-2026-10-03.md), [decisions-2026-10-05.md](decisions-2026-10-05.md), [decisions-2026-10-06.md](decisions-2026-10-06.md) and [decisions-2026-10-07.md](decisions-2026-10-07.md), and the ones about what Tomo teaches (the content source, word lists, levels and rounds) in [decisions-content.md](decisions-content.md).
 
 ### 2026-12-14: No widget or the Lock Screen card says "tomorrow"
-Resting, they give the time alone within 24 hours of when the app wrote the line ("Back at 04:58"), else the weekday
-("Back Wednesday 04:58"), or the date from seven days on; beside the date, the day alone ("Back Wednesday")
+Resting, they give the time alone within 24 hours of when the app wrote the line ("Back at 04:58"), else the short
+weekday ("Back Wed 04:58", 水), or from seven days on the date alone ("Back 12/21"): the long weekday and the date with
+the time were cut on an SE's small widget. Beside the date, the day alone ("Back Wed")
 ([#320](https://github.com/serpcompany/tomodachi-app/issues/320), the lead's call under the owner's word). **Why:**
 "Back tomorrow" was wrong from midnight on, and the card, with no timeline and a suspended app, couldn't switch. A
-time alone written at 05:00 for 04:58 the next day is accepted. The app's own card, drawn as it's read, keeps it.
+time alone written at 05:00 for 04:58 the next day is accepted. The rule covers only lines written ahead of time: the
+app's own resting card is drawn as it's read, so it keeps "Back tomorrow".
 
 ### 2026-12-14: The Lock Screen's inline widget says when Tomo's back in its own short line
 Resting, the inline widget beside the date says "Back 10:58 PM" / "午後10:58にもどる" later today and "Back

@@ -703,10 +703,13 @@ enum TomoIconRenderer {
                          resting(.zeroToTwentyThree, days: 7, hour: 4, read: evening)]
             write(restingSheet(rests), to: out.appendingPathComponent("resting-\(ui.id).png"), scale: 3)
             // Every family at 23:00 on the left and 00:01 on the right: back at 4:58 the next day (within a day) on a
-            // 24-hour clock, then a 12-hour one, then back on Wednesday at 4:58 (more than a day out) on each.
-            let nights = [(Locale.HourCycle.zeroToTwentyThree, 1), (.oneToTwelve, 1), (.zeroToTwentyThree, 2), (.oneToTwelve, 2)]
-                .map { hourCycle, days in
-                    (resting(hourCycle, days: days, hour: 4, read: evening), resting(hourCycle, days: days, hour: 4, read: early))
+            // 24-hour clock, then a 12-hour one, then back on Wednesday at 4:58 (more than a day out) on each, then on
+            // the next Monday at 10:58 on a 12-hour clock (a date, the widest that was cut on the small widget).
+            let nights = [(Locale.HourCycle.zeroToTwentyThree, 1, 4), (.oneToTwelve, 1, 4), (.zeroToTwentyThree, 2, 4),
+                          (.oneToTwelve, 2, 4), (.oneToTwelve, 7, 10)]
+                .map { hourCycle, days, hour in
+                    (resting(hourCycle, days: days, hour: hour, read: evening),
+                     resting(hourCycle, days: days, hour: hour, read: early))
                 }
             write(midnightSheet(nights), to: out.appendingPathComponent("midnight-\(ui.id).png"), scale: 3)
         }
