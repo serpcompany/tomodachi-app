@@ -61,8 +61,17 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
         var recorded: [String: [Answer]] = [:]
         var sessions = 0
         var signedOut: Set<String> = []
-        var access: Set<String> = []
+        /// Each access token given, and the session it was given for.
+        var access: [String: String] = [:]
+        /// Routes whose next answer waits until `release`, and that request's answer once it has come.
+        var held: [String: Parked?] = [:]
         var refusesSync = false, expires = false, offline = false
+    }
+    /// A held request: its answer, sent on the thread that asked once the test releases it.
+    private struct Parked: @unchecked Sendable {
+        let request: TomoZenbuStandIn
+        let answer: Answer
+        let loop: CFRunLoop
     }
     private static let lock = NSLock()
     nonisolated(unsafe) private static var state = State()
@@ -86,6 +95,21 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
 
     /// Every request so far, in order.
     public static var requests: [Request] { with { $0.log } }
+
+    /// The session an access token was given for, or nil if the stand-in never gave it.
+    public static func session(ofAccess token: String) -> String? { with { $0.access[token] } }
+
+    /// Holds the route's next answer, decided when its request arrives, until `release`: a slow service.
+    public static func hold(_ route: String) {
+        with { $0.held[route] = .some(nil) }
+    }
+
+    /// Sends the held answer.
+    public static func release(_ route: String) {
+        guard let parked = with({ $0.held.removeValue(forKey: route) }) ?? nil else { return }
+        CFRunLoopPerformBlock(parked.loop, CFRunLoopMode.commonModes.rawValue) { parked.request.send(parked.answer) }
+        CFRunLoopWakeUp(parked.loop)
+    }
 
     /// A session that talks only to the stand-in.
     public static func session() -> URLSession {
@@ -115,6 +139,17 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
         let seen = Request(method: request.httpMethod ?? "GET", path: request.url?.path ?? "", headers: headers,
                            body: request.httpBody ?? Self.read(request.httpBodyStream))
         let answer = Self.answer(seen)
+        let route = "\(seen.method) \(seen.path)"
+        let parked = Self.with { s -> Bool in
+            guard case .some(nil) = s.held[route] else { return false }
+            s.held[route] = Parked(request: self, answer: answer, loop: CFRunLoopGetCurrent())
+            return true
+        }
+        if !parked { send(answer) }
+    }
+
+    /// Sends an answer to URLSession, on the thread that asked.
+    private func send(_ answer: Answer) {
         guard let address = request.url,
               let response = HTTPURLResponse(url: address, statusCode: answer.status, httpVersion: "HTTP/1.1",
                                              headerFields: answer.headers) else {
@@ -182,13 +217,13 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
             }
             if s.expires { return refusal(401, "sign_in_again") }
             let token = jwt(expires: Date().addingTimeInterval(15 * 60), id: s.access.count)
-            s.access.insert(token)
+            s.access[token] = bearer
             return Answer(200, #"{"token":"\#(token)"}"#)
         case ("POST", "/v1/auth/sign-out"):
             if let bearer { s.signedOut.insert(bearer) }
             return Answer(200, #"{"success":true}"#)
         case ("POST", "/v1/sync"):
-            guard let bearer, s.access.contains(bearer) else { return refusal(401, "unauthorized") }
+            guard let bearer, s.access[bearer] != nil else { return refusal(401, "unauthorized") }
             if s.refusesSync { return refusal(402, "subscription_required") }
             return Answer(200, #"{"results":[],"changes":[],"cursor":"stand-in-cursor","hasMore":false}"#)
         default:

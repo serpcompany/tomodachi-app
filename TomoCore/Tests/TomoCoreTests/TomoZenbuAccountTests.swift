@@ -209,6 +209,49 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         XCTAssertEqual(TomoZenbuStandIn.requests.map(route), [token, sync, sync, token, sync])
     }
 
+    func testAnAccessTokenThatArrivesAfterSigningOutIsNeverUsed() async throws {
+        let account = signedIn(checked: nil)
+        TomoZenbuStandIn.hold(token)
+        let asking = Task { await account.syncNow() }
+        try await waitFor(token)
+        await account.signOut()
+        let signedOutAt = TomoZenbuStandIn.requests.count
+        TomoZenbuStandIn.release(token)
+        await asking.value
+
+        let after = TomoZenbuStandIn.requests.dropFirst(signedOutAt)
+        XCTAssertFalse(after.contains { route($0) == sync }, "no sync after signing out: \(after.map(route))")
+        XCTAssertEqual(account.card, .signedOut)
+        XCTAssertNil(account.saved.sync?.checked, "the dropped answer changes nothing")
+    }
+
+    func testAnAccessTokenForTheLastAccountIsNeverUsedForTheNextOne() async throws {
+        let account = signedIn(checked: nil)
+        TomoZenbuStandIn.hold(token)
+        let asking = Task { await account.syncNow() }
+        try await waitFor(token)
+        await account.signOut()
+        account.connect()
+        await account.sendCode(to: "other@example.com")
+        await account.submit(code: "123456")
+        XCTAssertEqual(account.saved.account?.email, "other@example.com")
+        TomoZenbuStandIn.release(token)
+        await asking.value
+
+        let before = TomoZenbuStandIn.requests.count
+        await account.syncNow()
+        let sent = Array(TomoZenbuStandIn.requests.dropFirst(before))
+        XCTAssertEqual(sent.map(route), [token, sync], "the next account asks for its own access token")
+        XCTAssertEqual(sent.first?.headers["authorization"], "Bearer stand-in-session-1")
+        for request in TomoZenbuStandIn.requests where route(request) == sync {
+            let access = String(request.headers["authorization"]?.dropFirst("Bearer ".count) ?? "")
+            XCTAssertEqual(TomoZenbuStandIn.session(ofAccess: access), "stand-in-session-1",
+                           "every sync is the signed-in account's, never the last one's")
+        }
+        XCTAssertEqual(account.saved.sync?.userID, "stand-in-other@example.com")
+        XCTAssertEqual(account.saved.sync?.included, true)
+    }
+
     func testZenbuEndingTheSessionSignsOutHere() async {
         TomoZenbuStandIn.record(token, TomoZenbuStandIn.refusal(401, "sign_in_again"))
         let tokens = TomoZenbuMemoryTokens()
@@ -309,6 +352,15 @@ final class TomoZenbuAccountTests: TomoCheckCase {
     }
 
     private func route(_ r: TomoZenbuStandIn.Request) -> String { "\(r.method) \(r.path)" }
+
+    /// Waits until a request for the route has reached the stand-in.
+    private func waitFor(_ wanted: String) async throws {
+        let deadline = Date().addingTimeInterval(10)
+        while !TomoZenbuStandIn.requests.contains(where: { route($0) == wanted }) {
+            guard Date() < deadline else { return XCTFail("\(wanted) never came") }
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
+    }
 
     private func make(tokens: TomoZenbuMemoryTokens = .init(), saved: TomoZenbuAccount.Saved? = nil,
                       now: @escaping () -> Date = Date.init) -> TomoZenbuAccount {

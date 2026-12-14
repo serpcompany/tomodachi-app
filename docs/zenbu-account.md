@@ -49,8 +49,9 @@ with Google or Apple is told so. Google and Apple themselves are
 - **The session token is a secret.** It's kept in the Keychain under `zenbu-session`, in this
   build's own service, readable after the first unlock and on this device only (on the Mac, in the
   data protection keychain), sent only to `/v1/auth`, and never logged or printed. The 15-minute
-  access token it buys stays in memory, and is asked for again a minute before it expires, or once
-  after a 401.
+  access token it buys stays in memory, used only while its session is the one signed in (one that
+  arrives after signing out, or after another account signed in, is dropped), and is asked for again
+  a minute before it expires, or once after a 401.
 - **What else is kept is apart from Tomo.** `zenbu-account.json` in the data folder says who's
   signed in and the account's sync state. Tomo's store and its iCloud sync never see it.
 - **The file and the Keychain agree at launch.** A token with no account is deleted (the iPhone keeps

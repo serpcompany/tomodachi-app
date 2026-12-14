@@ -8,8 +8,9 @@ import os
 //
 // - **The session token is a secret.** It's kept in the Keychain (`Keychain.Access.afterFirstUnlock`: this device
 //   only, readable after the first unlock, in the data protection keychain on the Mac too), sent only to `/v1/auth`,
-//   and never logged or printed. The 15-minute access token it buys stays in memory, and is asked for again a minute
-//   before it expires, or once after a 401.
+//   and never logged or printed. The 15-minute access token it buys stays in memory, used only for that session (one
+//   that arrives after the session changed is dropped), and is asked for again a minute before it expires, or once
+//   after a 401.
 // - **What else is kept is apart from Tomo.** `zenbu-account.json` in the data folder (TomoStore.directory, so it
 //   follows TOMO_DATA_DIR) says who's signed in and the account's sync state; Tomo's store and its iCloud sync
 //   (TomoSync's `tomo` and `item` tables) never see it.
@@ -102,7 +103,8 @@ public final class TomoZenbuAccount: ObservableObject {
     private let learnerLanguage: () -> String
     /// The session token, as the Keychain gave it (or kept here for this run if the Keychain refused it).
     private var sessionToken: String?
-    private var access: (token: String, expires: Date)?
+    /// The access token in memory, and the session it was bought with: it's used only while that session is this one.
+    private var access: (session: String, token: String, expires: Date)?
     private static let log = Logger(subsystem: "com.zenbujapanese.tomo", category: "zenbu")
 
     public init(service: URL?, tokens: TomoZenbuTokenStore, directory: URL, session: URLSession? = nil,
@@ -406,7 +408,7 @@ public final class TomoZenbuAccount: ObservableObject {
             if saved.account?.userID == user { ended() }
             return
         } catch {
-            return   // no connection or a refusal: the card stays as it was, and Settings asks again next time
+            return   // no connection, a refusal, or the session changed while asking: the card stays as it was
         }
         guard saved.account?.userID == user, let included else { return }
         var sync = saved.sync?.userID == user ? saved.sync! : .init(userID: user)
@@ -419,17 +421,22 @@ public final class TomoZenbuAccount: ObservableObject {
 
     private struct SessionEnded: Error {}
 
-    /// The access token: the one in memory while it has over a minute left, else a new one for the session.
+    /// The access token: the one in memory while it's this session's and has over a minute left, else a new one for the
+    /// session. An answer that comes back after the session changed (signed out, or another account signed in while it
+    /// was asked for) is dropped, never kept or used: `check` lets the cancellation go without a word.
     private func accessToken() async throws -> String {
-        if let access, access.expires.timeIntervalSince(now()) > 60 { return access.token }
         guard let api, let session = sessionToken else { throw SessionEnded() }
+        if let access, access.session == session, access.expires.timeIntervalSince(now()) > 60 { return access.token }
+        let fresh: (token: String, expires: Date)
         do {
-            let fresh = try await api.accessToken(session: session)
-            access = fresh
-            return fresh.token
+            fresh = try await api.accessToken(session: session)
         } catch TomoZenbuAPI.Failure.refused(401, _, _) {
+            guard sessionToken == session else { throw CancellationError() }
             throw SessionEnded()
         }
+        guard sessionToken == session else { throw CancellationError() }
+        access = (session, fresh.token, fresh.expires)
+        return fresh.token
     }
 
     private var api: TomoZenbuAPI? {
