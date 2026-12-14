@@ -463,11 +463,12 @@ public struct TomoGlance: Codable, Sendable, Hashable {
     }
 
     /// No widget, the Lock Screen card or the Dynamic Island ever says "tomorrow" (#320). A glance the app writes on
-    /// Monday at 22:00 says the time alone for a time within 24 hours, the weekday with it further off, and the date
-    /// from seven days on, in each ui pack's words and on each clock, written out here. Each line is read as each
-    /// reader reads it: a widget's timeline, `at`, `forWidgets` from the glance as saved (a widget's placeholder and
-    /// snapshot), and `onTheCard` (the card and the Dynamic Island), at 23:00 that evening, at 00:01 (when "tomorrow"
-    /// would turn wrong), and at 00:01 on the day itself. Once Tomo's back, each reader has it want to play, and the
+    /// Monday at 22:00 says the time alone for a time within 24 hours, the weekday with it from exactly 24 hours on,
+    /// and the date alone from the seventh calendar day (Sunday at 23:59 is still "Sun", Monday at 00:01 is "12/21"),
+    /// and across New York's clock change by the hours that pass, in each ui pack's words and on each clock, written
+    /// out here. Each line is read as each reader reads it: a widget's timeline, `at`, `forWidgets` from the glance as
+    /// saved (a widget's placeholder and snapshot), and `onTheCard` (the card and the Dynamic Island), at 23:00 that
+    /// evening, at 00:01 (when "tomorrow" would turn wrong), and at 00:01 on the day itself. Once Tomo's back, each reader has it want to play, and the
     /// card, gone stale, is ready.
     @MainActor private static func neverSaysTomorrow(_ check: (Bool, String) -> Void) {
         // Each case: when Tomo's back (days after Monday, hour, minute), then for each ui pack and clock the app's line
@@ -482,6 +483,12 @@ public struct TomoGlance: Codable, Sendable, Hashable {
                 "en": [.zeroToTwentyThree: ("Back at 21:59", "Back 21:59"), .oneToTwelve: ("Back at 9:59 PM", "Back 9:59 PM")],
                 "ja": [.zeroToTwentyThree: ("21:59にもどってきます", "21:59にもどる"),   // text-ok: the decided lines
                        .oneToTwelve: ("午後9:59にもどってきます", "午後9:59にもどる")]]),   // text-ok: the decided lines
+            // The 24-hour line: exactly 24 hours off is a day off.
+            ("in exactly 24 hours", 1, 22, 0, [
+                "en": [.zeroToTwentyThree: ("Back Tue 22:00", "Back Tue"),
+                       .oneToTwelve: ("Back Tue 10:00 PM", "Back Tue")],
+                "ja": [.zeroToTwentyThree: ("火 22:00にもどってきます", "火にもどる"),   // text-ok: the decided lines
+                       .oneToTwelve: ("火 午後10:00にもどってきます", "火にもどる")]]),   // text-ok: the decided lines
             ("in 24 hours 1 minute", 1, 22, 1, [
                 "en": [.zeroToTwentyThree: ("Back Tue 22:01", "Back Tue"),
                        .oneToTwelve: ("Back Tue 10:01 PM", "Back Tue")],
@@ -492,6 +499,23 @@ public struct TomoGlance: Codable, Sendable, Hashable {
                        .oneToTwelve: ("Back Wed 4:58 AM", "Back Wed")],
                 "ja": [.zeroToTwentyThree: ("水 4:58にもどってきます", "水にもどる"),   // text-ok: the decided lines
                        .oneToTwelve: ("水 午前4:58にもどってきます", "水にもどる")]]),   // text-ok: the decided lines
+            // The seven-day line, in calendar days from Monday: Sunday the 20th, even at its last minute, is the
+            // weekday; Monday the 21st, even at its first, is the date.
+            ("on day 6", 6, 4, 58, [
+                "en": [.zeroToTwentyThree: ("Back Sun 04:58", "Back Sun"),
+                       .oneToTwelve: ("Back Sun 4:58 AM", "Back Sun")],
+                "ja": [.zeroToTwentyThree: ("日 4:58にもどってきます", "日にもどる"),   // text-ok: the decided lines
+                       .oneToTwelve: ("日 午前4:58にもどってきます", "日にもどる")]]),   // text-ok: the decided lines
+            ("on day 6 at 23:59", 6, 23, 59, [
+                "en": [.zeroToTwentyThree: ("Back Sun 23:59", "Back Sun"),
+                       .oneToTwelve: ("Back Sun 11:59 PM", "Back Sun")],
+                "ja": [.zeroToTwentyThree: ("日 23:59にもどってきます", "日にもどる"),   // text-ok: the decided lines
+                       .oneToTwelve: ("日 午後11:59にもどってきます", "日にもどる")]]),   // text-ok: the decided lines
+            ("on day 7 at 00:01", 7, 0, 1, [
+                "en": [.zeroToTwentyThree: ("Back 12/21", "Back 12/21"),
+                       .oneToTwelve: ("Back 12/21", "Back 12/21")],
+                "ja": [.zeroToTwentyThree: ("12/21にもどってきます", "12/21にもどる"),   // text-ok: the decided lines
+                       .oneToTwelve: ("12/21にもどってきます", "12/21にもどる")]]),   // text-ok: the decided lines
             ("in 7 days", 7, 4, 58, [
                 "en": [.zeroToTwentyThree: ("Back 12/21", "Back 12/21"),
                        .oneToTwelve: ("Back 12/21", "Back 12/21")],
@@ -512,9 +536,12 @@ public struct TomoGlance: Codable, Sendable, Hashable {
                         wrong.append("\(name): what it says isn't written out here")
                         continue
                     }
+                    // Whole minutes from `written`: each `checkMoment` reads the clock anew, so two of them can sit a
+                    // hair off whole minutes apart, and "exactly 24 hours" must be exactly that.
+                    let apart = checkMoment(days: days, hour: hour, minute: minute).timeIntervalSince(written)
                     var g = placeholder
                     g.statusLater = ui("glance.wants")
-                    g.set(counts: false, until: checkMoment(days: days, hour: hour, minute: minute), ui,
+                    g.set(counts: false, until: written.addingTimeInterval((apart / 60).rounded() * 60), ui,
                           hourCycle: hourCycle, written: written)
                     guard let next = g.nextDue, let saved = try? JSONEncoder().encode(g) else {
                         wrong.append("\(name): resting, no time"); continue
@@ -541,6 +568,44 @@ public struct TomoGlance: Codable, Sendable, Hashable {
                         wrong.append("\(name), once Tomo's back: " + back.map { "\($0.0) \"\($0.1.line)\"" }.joined(separator: ", "))
                     }
                     if hourCycle == .zeroToTwentyThree { said.append("\(ui.id) \"\(g.line)\"") }
+                }
+            }
+        }
+        // Across a clock change (New York, back from summer time at 02:00 on Sunday 1 November 2026), written Saturday
+        // at 22:00: the time alone under 24 hours, the weekday past them, each in the new zone's time.
+        let zone = NSTimeZone.default
+        if let york = TimeZone(identifier: "America/New_York") {
+            NSTimeZone.default = york
+            defer { NSTimeZone.default = zone }
+            var cal = Calendar(identifier: .gregorian)
+            cal.timeZone = york
+            func moment(_ month: Int, _ day: Int, _ hour: Int, _ minute: Int) -> Date {
+                (cal.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour, minute: minute)) ?? Date())
+                    .addingTimeInterval(TomoClock.now.timeIntervalSince(Date()))
+            }
+            let across: [(what: String, until: Date, lines: Lines)] = [
+                ("across the clock change, in 23 hours 30 minutes", moment(11, 1, 20, 30), [
+                    "en": [.zeroToTwentyThree: ("Back at 20:30", "Back 20:30"), .oneToTwelve: ("Back at 8:30 PM", "Back 8:30 PM")],
+                    "ja": [.zeroToTwentyThree: ("20:30にもどってきます", "20:30にもどる"),   // text-ok: the decided lines
+                           .oneToTwelve: ("午後8:30にもどってきます", "午後8:30にもどる")]]),   // text-ok: the decided lines
+                ("across the clock change, in 25 hours 30 minutes", moment(11, 1, 22, 30), [
+                    "en": [.zeroToTwentyThree: ("Back Sun 22:30", "Back Sun"), .oneToTwelve: ("Back Sun 10:30 PM", "Back Sun")],
+                    "ja": [.zeroToTwentyThree: ("日 22:30にもどってきます", "日にもどる"),   // text-ok: the decided lines
+                           .oneToTwelve: ("日 午後10:30にもどってきます", "日にもどる")]]),   // text-ok: the decided lines
+            ]
+            for ui in TomoLanguages.shared.learners {
+                for (what, until, lines) in across {
+                    for hourCycle in [Locale.HourCycle.zeroToTwentyThree, .oneToTwelve] {
+                        let name = "\(ui.id) \(hourCycle == .oneToTwelve ? "12" : "24") h, back \(what)"
+                        var g = placeholder
+                        let written = moment(10, 31, 22, 0)
+                        let until = written.addingTimeInterval((until.timeIntervalSince(written) / 60).rounded() * 60)
+                        g.set(counts: false, until: until, ui, hourCycle: hourCycle, written: written)
+                        guard let w = lines[ui.id]?[hourCycle] else { wrong.append("\(name): not written out here"); continue }
+                        if plain(g.line) != w.line || plain(g.inlineLine) != w.inline {
+                            wrong.append("\(name): \"\(g.line)\" / \"\(g.inlineLine)\", not \"\(w.line)\" / \"\(w.inline)\"")
+                        }
+                    }
                 }
             }
         }
