@@ -10229,7 +10229,7 @@
         },
         {
           "id": "ja:koto",
-          "zenbuId": "5aec62529c49a567184600bf2cd9ee95",
+          "zenbuId": "64fe9ec2d25c902f29eb0ad2b6d29245",
           "say": "こと！",
           "romanization": "koto",
           "meaning": {
@@ -10322,7 +10322,7 @@
         },
         {
           "id": "ja:jibun",
-          "zenbuId": "219d994efd90020e6b105e3a27a05a36",
+          "zenbuId": "7669931783fe46a882af7435ebcec82f",
           "say": "じぶん！",
           "romanization": "jibun",
           "meaning": {
@@ -10344,7 +10344,7 @@
         },
         {
           "id": "ja:ato",
-          "zenbuId": "761efc0ab2307cf9a9347402a4345ed6",
+          "zenbuId": "45ac428f1a995d3566dfab79b5344901",
           "say": "あと！",
           "romanization": "ato",
           "meaning": {
@@ -11167,7 +11167,7 @@
         },
         {
           "id": "ja:nanji",
-          "zenbuId": "59a2bb51bab9376c969d9714862be78b",
+          "zenbuId": "60567467f8ac2a1ba0228a51cdc039a7",
           "say": "なんじ！",
           "romanization": "nanji",
           "meaning": {
@@ -11386,7 +11386,7 @@
         },
         {
           "id": "ja:anata",
-          "zenbuId": "f5d0d2b79662d53827b99c8ef4ffa096",
+          "zenbuId": "8b1433c550e5f65ce7f35b08d7c6042e",
           "say": "あなた！",
           "romanization": "anata",
           "meaning": {
@@ -11550,7 +11550,7 @@
       "rounds": [
         {
           "id": "ja:sumu",
-          "zenbuId": "2ba4bab2a23868e6f2e0cb7539d12a18",
+          "zenbuId": "23b385beb0ff3bb5a472c989c80b3edc",
           "say": "すむ！",
           "romanization": "sumu",
           "meaning": {
@@ -11638,7 +11638,7 @@
         },
         {
           "id": "ja:hanasu",
-          "zenbuId": "07d7e4d88aba7365460715ff18b37d91",
+          "zenbuId": "4f6dd65aeb7d4e8fbba112ceacf6163c",
           "say": "はなす！",
           "romanization": "hanasu",
           "meaning": {
@@ -11676,7 +11676,7 @@
         },
         {
           "id": "ja:saki",
-          "zenbuId": "f56a6449c1188cfeb9954821cf9a25f8",
+          "zenbuId": "118bf52e46d534ec8008e7dbff9dcbe2",
           "say": "さき！",
           "romanization": "saki",
           "meaning": {
@@ -12164,7 +12164,7 @@
         },
         {
           "id": "ja:nozoku",
-          "zenbuId": "9b4052782d1e0c9441b85a4802966c8f",
+          "zenbuId": "ca5ea46aa07b964b67fe70439de357f6",
           "say": "のぞく！",
           "romanization": "nozoku",
           "meaning": {
@@ -12323,7 +12323,7 @@
         },
         {
           "id": "ja:rippa",
-          "zenbuId": "a8694501723857e2e1c5164b15b9c514",
+          "zenbuId": "be2cc8338afbccaf6b9032e07dcce9ee",
           "say": "りっぱ！",
           "romanization": "rippa",
           "meaning": {
@@ -12509,7 +12509,7 @@
         },
         {
           "id": "ja:sasu",
-          "zenbuId": "59e9873d0da6e2d1d341353b0c75812b",
+          "zenbuId": null,
           "say": "さす！",
           "romanization": "sasu",
           "meaning": {
@@ -12673,7 +12673,7 @@
       "rounds": [
         {
           "id": "ja:kawaru",
-          "zenbuId": "11487e8a22a5150b842825f0557be11a",
+          "zenbuId": "2bca2100f97063b1c81ff370cc7bd4ff",
           "say": "かわる！",
           "romanization": "kawaru",
           "meaning": {
@@ -13107,14 +13107,14 @@
         },
         {
           "id": "ja:enjin",
-          "zenbuId": "8a03a6e2205780226edba2934f6e93df",
-          "say": "えんじん！",
+          "zenbuId": "a74e13330476a5974f029ea9eedc9582",
+          "say": "エンジン！",
           "romanization": "enjin",
           "meaning": {
-            "en": "ape man"
+            "en": "engine"
           },
           "category": "nouns",
-          "praise": "えんじん！"
+          "praise": "エンジン！"
         },
         {
           "id": "ja:omotai",
@@ -13243,7 +13243,7 @@
           "say": "はる！",
           "romanization": "haru",
           "meaning": {
-            "en": "spring"
+            "en": "to stick"
           },
           "category": "verbs",
           "praise": "はる！"
@@ -13964,11 +13964,11 @@
         },
         {
           "id": "ja:narasu",
-          "zenbuId": "beb5e32e1eac7f9463b69a7f4cca7ba3",
+          "zenbuId": "32bf550da15061c3e12b9e294ae59163",
           "say": "ならす！",
           "romanization": "narasu",
           "meaning": {
-            "en": "to accustom"
+            "en": "to ring"
           },
           "category": "verbs",
           "praise": "ならす！"
@@ -14052,11 +14052,11 @@
         },
         {
           "id": "ja:saku",
-          "zenbuId": "6b575c13e153ffcda444ff59bdba226d",
+          "zenbuId": "485ea2970b59c0a1fd8a9641bd89a56f",
           "say": "さく！",
           "romanization": "saku",
           "meaning": {
-            "en": "to tear"
+            "en": "to bloom"
           },
           "category": "verbs",
           "praise": "さく！"
@@ -14189,11 +14189,11 @@
         },
         {
           "id": "ja:yoso",
-          "zenbuId": "ac93c72a163ecb6415c6a667cf41a726",
+          "zenbuId": "76437fe38c5a789775d38afa3c30288d",
           "say": "よそ！",
           "romanization": "yoso",
           "meaning": {
-            "en": "forty"
+            "en": "somewhere else"
           },
           "category": "nouns",
           "praise": "よそ！"
@@ -15647,11 +15647,11 @@
         },
         {
           "id": "ja:ippen",
-          "zenbuId": "ef1b91ad432b2faf29c7bee10cbca759",
+          "zenbuId": "b2023fb56d7d2aadbd9fb9f436025bb8",
           "say": "いっぺん！",
           "romanization": "ippen",
           "meaning": {
-            "en": "complete change"
+            "en": "once"
           },
           "category": "nouns",
           "praise": "いっぺん！"
@@ -15751,11 +15751,11 @@
         },
         {
           "id": "ja:haeru",
-          "zenbuId": "c52a0352be22d3b33c7e6037e1afd93c",
+          "zenbuId": "53cb879797c13048279757f15b0c0212",
           "say": "はえる！",
           "romanization": "haeru",
           "meaning": {
-            "en": "to shine"
+            "en": "to grow"
           },
           "category": "verbs",
           "praise": "はえる！"
@@ -15833,7 +15833,7 @@
         },
         {
           "id": "ja:shima",
-          "zenbuId": "b0c4a8047639bb89b8c435aea138464e",
+          "zenbuId": "5051733519708e24c12a2a344d0427eb",
           "say": "しま！",
           "romanization": "shima",
           "meaning": {
@@ -16047,7 +16047,7 @@
       "rounds": [
         {
           "id": "ja:aka",
-          "zenbuId": "f4bf4f43590cbf92dc0a70b4e893b836",
+          "zenbuId": "70656de9599d910bd3ca7fd1262ec05d",
           "say": "あか！",
           "romanization": "aka",
           "meaning": {
@@ -16130,7 +16130,7 @@
         },
         {
           "id": "ja:rikou",
-          "zenbuId": "554bf928455233458d460dd61f138ff0",
+          "zenbuId": "bb18ca782e696a690fa50b537fcc7d74",
           "say": "りこう！",
           "romanization": "rikou",
           "meaning": {
@@ -16875,11 +16875,11 @@
         },
         {
           "id": "ja:hakaru",
-          "zenbuId": "6ca75f998310a02164d227f928d4d718",
+          "zenbuId": "c1cf34ee766ae8c2a2d2a7a1be03f66e",
           "say": "はかる！",
           "romanization": "hakaru",
           "meaning": {
-            "en": "to plan"
+            "en": "to measure"
           },
           "category": "verbs",
           "praise": "はかる！"
@@ -17807,11 +17807,11 @@
         },
         {
           "id": "ja:shto",
-          "zenbuId": "a6cf50454d9697f4cb59a9d4fa1a8d08",
+          "zenbuId": "08f138732446bfc9ce9cb5c3e3f1557c",
           "say": "シュート！",
           "romanization": "shūto",
           "meaning": {
-            "en": "chute"
+            "en": "shot (at goal)"
           },
           "category": "nouns",
           "praise": "シュート！"
@@ -18016,11 +18016,11 @@
         },
         {
           "id": "ja:daiya",
-          "zenbuId": "d0cc5baa3a990a07054623c4894d2c2b",
+          "zenbuId": "5860f5c66c646ae0cfc03ccb6c37da02",
           "say": "ダイヤ！",
           "romanization": "daiya",
           "meaning": {
-            "en": "(railway) schedule"
+            "en": "diamond (cards)"
           },
           "category": "nouns",
           "praise": "ダイヤ！"
@@ -18334,11 +18334,11 @@
         },
         {
           "id": "ja:burokku",
-          "zenbuId": "c5c6ebac10be5c17d60a28a090b67c3a",
+          "zenbuId": "16137b629ead4ac8f9cf4c8f01631440",
           "say": "ブロック！",
           "romanization": "burokku",
           "meaning": {
-            "en": "bloc"
+            "en": "block"
           },
           "category": "nouns",
           "praise": "ブロック！"
@@ -18449,14 +18449,14 @@
         },
         {
           "id": "ja:mashin",
-          "zenbuId": "0c0596caef47a481b6242c6d7b0c16e7",
-          "say": "ましん！",
+          "zenbuId": "fd757b238af591c98a90edbc76570a72",
+          "say": "マシン！",
           "romanization": "mashin",
           "meaning": {
-            "en": "dead center"
+            "en": "race car"
           },
           "category": "nouns",
-          "praise": "ましん！"
+          "praise": "マシン！"
         },
         {
           "id": "ja:majikku",
@@ -19276,11 +19276,11 @@
         },
         {
           "id": "ja:shashin",
-          "zenbuId": "3b6e1ba85eee197bad3d81033fc5b506",
+          "zenbuId": "edf18362d54832b550e6c8666235b4a0",
           "say": "しゃしん！",
           "romanization": "shashin",
           "meaning": {
-            "en": "renouncing the flesh or the world"
+            "en": "photograph"
           },
           "category": "nouns",
           "praise": "しゃしん！"
@@ -19769,11 +19769,11 @@
       "rounds": [
         {
           "id": "ja:shinsetsu",
-          "zenbuId": "7ef9cb214e44c36518c58dd6587f1da6",
+          "zenbuId": "42949ac2a4031eaa2fc22fb8a61bce77",
           "say": "しんせつ！",
           "romanization": "shinsetsu",
           "meaning": {
-            "en": "establishing"
+            "en": "kindness"
           },
           "category": "nouns",
           "praise": "しんせつ！"
@@ -19802,11 +19802,11 @@
         },
         {
           "id": "ja:tousan",
-          "zenbuId": "fff75372e1595e3e9346ad1386f337e9",
+          "zenbuId": "3dcc6be324093675a97b47068c685e00",
           "say": "とうさん！",
           "romanization": "tousan",
           "meaning": {
-            "en": "(corporate) bankruptcy"
+            "en": "dad"
           },
           "category": "nouns",
           "praise": "とうさん！"
@@ -20192,11 +20192,11 @@
         },
         {
           "id": "ja:nihon",
-          "zenbuId": "6342bfc30de4f6cc49b6c2db81692c98",
+          "zenbuId": "2a392f4ff8c393914170e3f1eb182846",
           "say": "にほん！",
           "romanization": "nihon",
           "meaning": {
-            "en": "Japan"
+            "en": "two (long things)"
           },
           "category": "nouns",
           "praise": "にほん！"
@@ -20417,14 +20417,14 @@
         },
         {
           "id": "ja:oshiro",
-          "zenbuId": "2d211ebaf421aca9b96764956387a627",
-          "say": "オシロ！",
+          "zenbuId": "4dc1a613ce5b932b19e663ab3b0a0018",
+          "say": "おしろ！",
           "romanization": "oshiro",
           "meaning": {
-            "en": "oscilloscope"
+            "en": "castle"
           },
           "category": "nouns",
-          "praise": "オシロ！"
+          "praise": "おしろ！"
         },
         {
           "id": "ja:otonashii",
@@ -20510,11 +20510,11 @@
         },
         {
           "id": "ja:kin",
-          "zenbuId": "cc2846dc63bd3ce3d644cdbc4265193a",
+          "zenbuId": "7b0b130d981a223b4419ec35235efc2b",
           "say": "きん！",
           "romanization": "kin",
           "meaning": {
-            "en": "fungus"
+            "en": "gold"
           },
           "category": "nouns",
           "praise": "きん！"
@@ -20899,11 +20899,11 @@
         },
         {
           "id": "ja:ittou",
-          "zenbuId": "468b703a4f949bf8b36ea5d0afb7b8d9",
+          "zenbuId": "8a5379e56ec66e600c397ea3d3e449a9",
           "say": "いっとう！",
           "romanization": "ittou",
           "meaning": {
-            "en": "one party"
+            "en": "first place"
           },
           "category": "nouns",
           "praise": "いっとう！"
@@ -20998,11 +20998,11 @@
         },
         {
           "id": "ja:osouji",
-          "zenbuId": "b020a502397562058833f7e7cb22aa5b",
+          "zenbuId": "0344cb6357b4eb16c5c18e81be6eec38",
           "say": "おそうじ！",
           "romanization": "osouji",
           "meaning": {
-            "en": "slow cow"
+            "en": "cleaning"
           },
           "category": "nouns",
           "praise": "おそうじ！"
@@ -21195,22 +21195,22 @@
         },
         {
           "id": "ja:shimai",
-          "zenbuId": "27261e063dcf82dc035c0c3cf7c5da30",
+          "zenbuId": "d4881e21d4f1597e231096798ee8d7af",
           "say": "しまい！",
           "romanization": "shimai",
           "meaning": {
-            "en": "sisters"
+            "en": "the end"
           },
           "category": "nouns",
           "praise": "しまい！"
         },
         {
           "id": "ja:sukasu",
-          "zenbuId": "84b074695dc02552266e1aa5240ef0c7",
+          "zenbuId": "ff91243f679880dc041685d72481895a",
           "say": "すかす！",
           "romanization": "sukasu",
           "meaning": {
-            "en": "to coax"
+            "en": "to get hungry"
           },
           "category": "verbs",
           "praise": "すかす！"
@@ -21443,11 +21443,11 @@
         },
         {
           "id": "ja:heru",
-          "zenbuId": "467afa5583fb2db97bd64e441eb0b24c",
+          "zenbuId": "ebedb18bfb3c207019b1995a27a9224e",
           "say": "へる！",
           "romanization": "heru",
           "meaning": {
-            "en": "to pass"
+            "en": "to decrease"
           },
           "category": "verbs",
           "praise": "へる！"
@@ -21509,11 +21509,11 @@
         },
         {
           "id": "ja:yusuru",
-          "zenbuId": "aae3d42a85e6e147be7c467fcbd6bcba",
+          "zenbuId": "b615ab2b0a6281338cc0ceb7484bf4de",
           "say": "ゆする！",
           "romanization": "yusuru",
           "meaning": {
-            "en": "to solicit"
+            "en": "to shake"
           },
           "category": "verbs",
           "praise": "ゆする！"
@@ -21827,11 +21827,11 @@
         },
         {
           "id": "ja:kankan",
-          "zenbuId": "d9f009b0f86b29ef2cab9c28bba0a5a7",
+          "zenbuId": "abcabfdcaed9f70a96896b94502b8f67",
           "say": "かんかん！",
           "romanization": "kankan",
           "meaning": {
-            "en": "quietly"
+            "en": "extremely angry"
           },
           "category": "adverbs",
           "praise": "かんかん！"
@@ -21849,11 +21849,11 @@
         },
         {
           "id": "ja:kikaseru",
-          "zenbuId": "07e9b36dd7b73b75af2b3799298e25e3",
+          "zenbuId": "1b342955519b4e26a3f0c7b2fa11ce49",
           "say": "きかせる！",
           "romanization": "kikaseru",
           "meaning": {
-            "en": "to bring out"
+            "en": "to let (someone) hear"
           },
           "category": "verbs",
           "praise": "きかせる！"
@@ -21964,11 +21964,11 @@
         },
         {
           "id": "ja:gougou",
-          "zenbuId": "bb9a91c45d28ae9efd0f36c621c6e943",
+          "zenbuId": "a741fa03af3085989ea44ec8ce6a394d",
           "say": "ごうごう！",
           "romanization": "gougou",
           "meaning": {
-            "en": "loud"
+            "en": "roaring"
           },
           "category": "adverbs",
           "praise": "ごうごう！"
@@ -21986,11 +21986,11 @@
         },
         {
           "id": "ja:sarau",
-          "zenbuId": "106c76ad269a98246b25e482456a28db",
+          "zenbuId": "0d66c12cbd8998d46b187721bdbb8e06",
           "say": "さらう！",
           "romanization": "sarau",
           "meaning": {
-            "en": "to sweep away"
+            "en": "to snatch away"
           },
           "category": "verbs",
           "praise": "さらう！"
@@ -22128,11 +22128,11 @@
         },
         {
           "id": "ja:sentou",
-          "zenbuId": "c396a3502c5cf655cf5cc9b5005c1bac",
+          "zenbuId": "8d11f669f69eaa05b8f34f4a7fd7e91a",
           "say": "せんとう！",
           "romanization": "sentou",
           "meaning": {
-            "en": "battle"
+            "en": "the front (of a line)"
           },
           "category": "nouns",
           "praise": "せんとう！"
@@ -22495,11 +22495,11 @@
         },
         {
           "id": "ja:furuu",
-          "zenbuId": "18208ccb709eb249e8a5226ac119e665",
+          "zenbuId": "d2a2cc6b9c9c6bcb7885bab1b1848dfd",
           "say": "ふるう！",
           "romanization": "furuu",
           "meaning": {
-            "en": "to muster"
+            "en": "to swing"
           },
           "category": "verbs",
           "praise": "ふるう！"
@@ -22632,11 +22632,11 @@
         },
         {
           "id": "ja:yonin",
-          "zenbuId": "20772712f7f740ec01f964f0cc22e55d",
+          "zenbuId": "0aad04276a3272c55c35df3617e399f8",
           "say": "よにん！",
           "romanization": "yonin",
           "meaning": {
-            "en": "others"
+            "en": "four people"
           },
           "category": "nouns",
           "praise": "よにん！"
@@ -22681,7 +22681,7 @@
         },
         {
           "id": "ja:eki",
-          "zenbuId": "fea0509360255713766885065f012047",
+          "zenbuId": "d49b2f3c5cbf3002ebf317043cbebdad",
           "say": "えき！",
           "romanization": "eki",
           "meaning": {
@@ -22784,7 +22784,7 @@
           "answer": "📿",
           "choices": [
             "📿",
-            "🌬️",
+            "🧑‍⚕️",
             "💡"
           ],
           "praise": "くびかざり！"
@@ -22894,7 +22894,7 @@
           "answer": "🌽",
           "choices": [
             "🌽",
-            "👵",
+            "🍣",
             "💡"
           ],
           "praise": "とうもろこし！"
@@ -22956,7 +22956,7 @@
         },
         {
           "id": "ja:hae",
-          "zenbuId": "9fae46f0e40b55398c5d6096f3838631",
+          "zenbuId": "20fac7a2f8dbcedfc5da34f3e5beb048",
           "say": "はえ！",
           "romanization": "hae",
           "meaning": {
@@ -22999,7 +22999,7 @@
           "answer": "🟩",
           "choices": [
             "🟩",
-            "🍬",
+            "📿",
             "💡"
           ],
           "praise": "みどりいろ！"
@@ -23130,7 +23130,7 @@
           "say": "きれ！",
           "romanization": "kire",
           "meaning": {
-            "en": "piece"
+            "en": "cloth"
           },
           "category": "nouns",
           "praise": "きれ！"
@@ -23318,13 +23318,19 @@
         },
         {
           "id": "ja:chouchou",
-          "zenbuId": "6e398030f57503e5f9009267cfc238aa",
+          "zenbuId": "c89bc8d79270f34f8646a9661817fc20",
           "say": "ちょうちょう！",
           "romanization": "chouchou",
           "meaning": {
-            "en": "major key"
+            "en": "butterfly"
           },
           "category": "nouns",
+          "answer": "🦋",
+          "choices": [
+            "💡",
+            "🦋",
+            "🍬"
+          ],
           "praise": "ちょうちょう！"
         },
         {
@@ -23454,7 +23460,7 @@
           "answer": "🍪",
           "choices": [
             "💡",
-            "🍘",
+            "🍃",
             "🍪"
           ],
           "praise": "ビスケット！"
@@ -23772,7 +23778,7 @@
           "answer": "🎈",
           "choices": [
             "💡",
-            "🍘",
+            "🦋",
             "🎈"
           ],
           "praise": "ききゅう！"
@@ -24009,11 +24015,11 @@
         },
         {
           "id": "ja:tsubo",
-          "zenbuId": "5d13212d21a5d537d5c0cccdb89ee77c",
+          "zenbuId": "d418e58c46f0e84a6df458e97e0502a2",
           "say": "つぼ！",
           "romanization": "tsubo",
           "meaning": {
-            "en": "grain"
+            "en": "pot"
           },
           "category": "nouns",
           "praise": "つぼ！"
@@ -24382,7 +24388,7 @@
           "choices": [
             "💡",
             "🧑‍⚕️",
-            "🎈"
+            "📿"
           ],
           "praise": "いしゃ！"
         },
@@ -24584,7 +24590,7 @@
           "answer": "🌬️",
           "choices": [
             "🌬️",
-            "🚽",
+            "🌅",
             "💡"
           ],
           "praise": "おなら！"
@@ -24671,8 +24677,8 @@
           "category": "adjectives",
           "answer": "💡",
           "choices": [
-            "🍘",
-            "🟩",
+            "⛰️",
+            "1️⃣",
             "💡"
           ],
           "praise": "かるい！"
@@ -24881,7 +24887,7 @@
           "answer": "🍃",
           "choices": [
             "🍃",
-            "🟩",
+            "1️⃣",
             "💡"
           ],
           "praise": "このは！"
@@ -25200,11 +25206,11 @@
         },
         {
           "id": "ja:daidai",
-          "zenbuId": "2583be9d2e8588f584610a624fe8495a",
+          "zenbuId": "74afd724c1617acefcecbdb53948c8b2",
           "say": "だいだい！",
           "romanization": "daidai",
           "meaning": {
-            "en": "for generations"
+            "en": "orange (colour)"
           },
           "category": "nouns",
           "praise": "だいだい！"
@@ -25238,19 +25244,13 @@
       "rounds": [
         {
           "id": "ja:tsuyu",
-          "zenbuId": "cc0d6db4b0bd5609f74f695ca5986c43",
+          "zenbuId": "abf4ab5c91c77cf542e14a7beced38ba",
           "say": "つゆ！",
           "romanization": "tsuyu",
           "meaning": {
-            "en": "juice"
+            "en": "dew"
           },
           "category": "nouns",
-          "answer": "🧃",
-          "choices": [
-            "💡",
-            "🧃",
-            "🩲"
-          ],
           "praise": "つゆ！"
         },
         {
@@ -26000,11 +26000,11 @@
         },
         {
           "id": "ja:ika",
-          "zenbuId": "43a63570e351c1f2d8bae5d3d25dcac2",
+          "zenbuId": "95b9af3998a29d65adbb5263499d3a11",
           "say": "いか！",
           "romanization": "ika",
           "meaning": {
-            "en": "not exceeding ..."
+            "en": "squid"
           },
           "category": "nouns",
           "praise": "いか！"
@@ -26212,7 +26212,7 @@
           "say": "エッチ！",
           "romanization": "etchi",
           "meaning": {
-            "en": "H"
+            "en": "naughty"
           },
           "category": "nouns",
           "praise": "エッチ！"
@@ -26460,14 +26460,20 @@
         },
         {
           "id": "ja:kappu",
-          "zenbuId": "cd0a9463171861e032045e9c86a10ca0",
-          "say": "かっぷ！",
+          "zenbuId": "41272a368b49b6017d6256c671b6fafa",
+          "say": "カップ！",
           "romanization": "kappu",
           "meaning": {
-            "en": "allotment"
+            "en": "cup"
           },
           "category": "nouns",
-          "praise": "かっぷ！"
+          "answer": "🥤",
+          "choices": [
+            "💡",
+            "🥤",
+            "🩲"
+          ],
+          "praise": "カップ！"
         },
         {
           "id": "ja:kabin",
@@ -26837,7 +26843,7 @@
           "answer": "🤴",
           "choices": [
             "💡",
-            "🍘",
+            "🎈",
             "🤴"
           ],
           "praise": "キング！"
@@ -26903,7 +26909,7 @@
           "answer": "🍘",
           "choices": [
             "💡",
-            "🌅",
+            "🍬",
             "🍘"
           ],
           "praise": "クラッカー！"
@@ -26991,7 +26997,7 @@
           "answer": "🟩",
           "choices": [
             "💡",
-            "🧑‍⚕️",
+            "🌅",
             "🟩"
           ],
           "praise": "グリーン！"
@@ -27556,7 +27562,7 @@
           "answer": "🩲",
           "choices": [
             "🩲",
-            "👵",
+            "🍣",
             "💡"
           ],
           "praise": "ショートパンツ！"
@@ -27738,7 +27744,7 @@
           "choices": [
             "💡",
             "🍣",
-            "👜"
+            "🍪"
           ],
           "praise": "すし！"
         },
@@ -28203,7 +28209,7 @@
           "answer": "✂️",
           "choices": [
             "💡",
-            "👅",
+            "🧑‍⚕️",
             "✂️"
           ],
           "praise": "チョキ！"
@@ -28954,7 +28960,7 @@
           "answer": "👜",
           "choices": [
             "💡",
-            "🟩",
+            "📿",
             "👜"
           ],
           "praise": "バッグ！"
@@ -28966,11 +28972,11 @@
       "rounds": [
         {
           "id": "ja:batsu",
-          "zenbuId": "edc610a8205dc441ae30ddcdec450598",
+          "zenbuId": "992d7e88de5a6ac9cc59fce5ac738f89",
           "say": "ばつ！",
           "romanization": "batsu",
           "meaning": {
-            "en": "punishment"
+            "en": "X (wrong mark)"
           },
           "category": "nouns",
           "praise": "ばつ！"
@@ -29092,11 +29098,11 @@
         },
         {
           "id": "ja:hitode",
-          "zenbuId": "50b5f9f941ad34091d82d354ca1fe382",
+          "zenbuId": "595d75ab90dc03b466e4315e2bdf84e5",
           "say": "ひとで！",
           "romanization": "hitode",
           "meaning": {
-            "en": "crowd"
+            "en": "starfish"
           },
           "category": "nouns",
           "praise": "ひとで！"
@@ -29146,7 +29152,7 @@
           "answer": "🌅",
           "choices": [
             "🌅",
-            "👵",
+            "⛰️",
             "💡"
           ],
           "praise": "ひるまえ！"
@@ -29186,11 +29192,11 @@
         },
         {
           "id": "ja:pitto",
-          "zenbuId": "165c1051796cd8829e042d7499da885a",
+          "zenbuId": null,
           "say": "ピット！",
           "romanization": "pitto",
           "meaning": {
-            "en": "pit"
+            "en": "pizzicato"
           },
           "category": "nouns",
           "praise": "ピット！"
@@ -29405,11 +29411,11 @@
         },
         {
           "id": "ja:besuto",
-          "zenbuId": "d6656981f9dcfe59358b205aa9dbf111",
+          "zenbuId": "3c71098741e3ba29de089c2a8d8468c9",
           "say": "ベスト！",
           "romanization": "besuto",
           "meaning": {
-            "en": "best"
+            "en": "vest"
           },
           "category": "nouns",
           "praise": "ベスト！"
@@ -29426,7 +29432,7 @@
           "answer": "🚽",
           "choices": [
             "🚽",
-            "🍃",
+            "🍬",
             "💡"
           ],
           "praise": "べんじょ！"
@@ -29767,11 +29773,11 @@
         },
         {
           "id": "ja:miso",
-          "zenbuId": "3920ce16af861b64f21e2612dfd67bdc",
+          "zenbuId": "db22f2fdf6ee5fe43ff9c941a6c9607d",
           "say": "みそ！",
           "romanization": "miso",
           "meaning": {
-            "en": "thirty"
+            "en": "miso"
           },
           "category": "nouns",
           "praise": "みそ！"
@@ -29837,7 +29843,7 @@
           "answer": "🙂",
           "choices": [
             "🙂",
-            "🍣",
+            "🍘",
             "💡"
           ],
           "praise": "めん！"
@@ -30003,11 +30009,11 @@
         },
         {
           "id": "ja:yosou",
-          "zenbuId": "828eb8252f2211e2d91395839e3b8551",
+          "zenbuId": "aa88cec8746f5a850208ae4468532f0f",
           "say": "よそう！",
           "romanization": "yosou",
           "meaning": {
-            "en": "expectation"
+            "en": "to serve (food)"
           },
           "category": "verbs",
           "praise": "よそう！"
@@ -30304,11 +30310,11 @@
         },
         {
           "id": "ja:ikken",
-          "zenbuId": "1d682357f4fb2babd8419f31de292c6d",
+          "zenbuId": "3bd5e41414f3c56491481ea5bcf95551",
           "say": "いっけん！",
           "romanization": "ikken",
           "meaning": {
-            "en": "(one) matter"
+            "en": "one house"
           },
           "category": "nouns",
           "praise": "いっけん！"
@@ -30385,7 +30391,7 @@
           "answer": "🧣",
           "choices": [
             "💡",
-            "👅",
+            "⛰️",
             "🧣"
           ],
           "praise": "えりまき！"
@@ -30446,20 +30452,26 @@
           "answer": "👵",
           "choices": [
             "👵",
-            "🍪",
+            "✂️",
             "💡"
           ],
           "praise": "おばあちゃん！"
         },
         {
           "id": "ja:oyama",
-          "zenbuId": "1edf9cbfd1557bcdc5a76fd09d6a9472",
+          "zenbuId": "39688e23edf38623bd501e41915cafdb",
           "say": "おやま！",
           "romanization": "oyama",
           "meaning": {
-            "en": "onnagata"
+            "en": "mountain"
           },
           "category": "nouns",
+          "answer": "⛰️",
+          "choices": [
+            "💡",
+            "🎈",
+            "⛰️"
+          ],
           "praise": "おやま！"
         },
         {
@@ -30661,11 +30673,11 @@
         },
         {
           "id": "ja:sagi",
-          "zenbuId": "156eddd5f02b3051824b86c5d5d6de71",
+          "zenbuId": "75f9fe26194b1925a633d54328aeaaee",
           "say": "さぎ！",
           "romanization": "sagi",
           "meaning": {
-            "en": "fraud"
+            "en": "heron"
           },
           "category": "nouns",
           "praise": "さぎ！"
@@ -30694,11 +30706,11 @@
         },
         {
           "id": "ja:sameru",
-          "zenbuId": "8c0ce0192e51889d2e403d7ac1c4f505",
+          "zenbuId": "14850cd8651e371ea2ca404935c1672f",
           "say": "さめる！",
           "romanization": "sameru",
           "meaning": {
-            "en": "to cool down"
+            "en": "to wake up"
           },
           "category": "verbs",
           "praise": "さめる！"
@@ -31307,11 +31319,11 @@
         },
         {
           "id": "ja:momi",
-          "zenbuId": "c037a037d07004dff3fb26773af5d426",
+          "zenbuId": "a69d146d93977d9627be6cd6b301276e",
           "say": "もみ！",
           "romanization": "momi",
           "meaning": {
-            "en": "unhulled rice"
+            "en": "fir tree"
           },
           "category": "nouns",
           "praise": "もみ！"
@@ -31592,11 +31604,11 @@
         },
         {
           "id": "ja:itamu",
-          "zenbuId": "f59ee1eb1a1fbf42c1e0a279aa9717e9",
+          "zenbuId": "1403783ed1e886b1d735dcaa8b70aee2",
           "say": "いたむ！",
           "romanization": "itamu",
           "meaning": {
-            "en": "to grieve over"
+            "en": "to hurt"
           },
           "category": "verbs",
           "praise": "いたむ！"
@@ -31625,7 +31637,7 @@
           "choices": [
             "💡",
             "1️⃣",
-            "✂️"
+            "🟩"
           ],
           "praise": "いちまい！"
         },
@@ -31806,11 +31818,11 @@
         },
         {
           "id": "ja:osameru",
-          "zenbuId": "18c5a15a97d273c2833eb4fe8e513a43",
+          "zenbuId": "061d415a71e07f688a71221fd1404765",
           "say": "おさめる！",
           "romanization": "osameru",
           "meaning": {
-            "en": "to put"
+            "en": "to rule"
           },
           "category": "verbs",
           "praise": "おさめる！"
@@ -31850,11 +31862,11 @@
         },
         {
           "id": "ja:omori",
-          "zenbuId": "fc88facf40d4ed03898cd71082082153",
+          "zenbuId": "6a80da0c4aad27d13f57c8302b12145e",
           "say": "おもり！",
           "romanization": "omori",
           "meaning": {
-            "en": "weight"
+            "en": "babysitting"
           },
           "category": "nouns",
           "praise": "おもり！"
@@ -32024,7 +32036,7 @@
           "answer": "🍬",
           "choices": [
             "💡",
-            "👜",
+            "🌽",
             "🍬"
           ],
           "praise": "キャンデー！"
@@ -32135,11 +32147,11 @@
         },
         {
           "id": "ja:kekkou",
-          "zenbuId": "3da157bdb98d6c5276a4ea6c2232654d",
+          "zenbuId": "e1d76f8f81b868a610d189c60e7edbe9",
           "say": "けっこう！",
           "romanization": "kekkou",
           "meaning": {
-            "en": "doing"
+            "en": "fine"
           },
           "category": "nouns",
           "praise": "けっこう！"
@@ -32502,11 +32514,11 @@
         },
         {
           "id": "ja:taisetsu2",
-          "zenbuId": "a6b601b679f98983693697e4f5741589",
+          "zenbuId": "c4f3ab5b1832935c83826801be4615f3",
           "say": "たいせつ！",
           "romanization": "taisetsu",
           "meaning": {
-            "en": "heavy snow"
+            "en": "importance"
           },
           "category": "nouns",
           "praise": "たいせつ！"
@@ -32858,22 +32870,22 @@
         },
         {
           "id": "ja:dentou",
-          "zenbuId": "d44bbd3eb140d38b932e57862bda103c",
+          "zenbuId": "25feb540f89b68c1922b3e40c8bfb317",
           "say": "でんとう！",
           "romanization": "dentou",
           "meaning": {
-            "en": "tradition"
+            "en": "electric light"
           },
           "category": "nouns",
           "praise": "でんとう！"
         },
         {
           "id": "ja:tou",
-          "zenbuId": "4f8af5e6f1ba14bac8d98a14d7c4c160",
+          "zenbuId": "e77d98b6966f0a530f9a2d545162c1aa",
           "say": "とう！",
           "romanization": "tou",
           "meaning": {
-            "en": "party"
+            "en": "tower"
           },
           "category": "nouns",
           "praise": "とう！"
@@ -33263,11 +33275,11 @@
       "rounds": [
         {
           "id": "ja:hyoushi",
-          "zenbuId": "4875f3ddb4d5e5ec77d57b51caa0971a",
+          "zenbuId": "3873053a029474f64f2099a132af33de",
           "say": "ひょうし！",
           "romanization": "hyoushi",
           "meaning": {
-            "en": "cover"
+            "en": "rhythm"
           },
           "category": "nouns",
           "praise": "ひょうし！"
@@ -33351,11 +33363,11 @@
         },
         {
           "id": "ja:furi",
-          "zenbuId": "f394adda58391106ecee71c1bc4ba29a",
+          "zenbuId": "c5e28b9654fe63b9dd726e34cef5c6c6",
           "say": "ふり！",
           "romanization": "furi",
           "meaning": {
-            "en": "disadvantage"
+            "en": "pretending"
           },
           "category": "nouns",
           "praise": "ふり！"
@@ -33411,11 +33423,11 @@
         },
         {
           "id": "ja:hokori",
-          "zenbuId": "30aee0a3dab2230782602cc2a16b7eda",
+          "zenbuId": "f4329184dd1fb619fa32195d863612ab",
           "say": "ほこり！",
           "romanization": "hokori",
           "meaning": {
-            "en": "pride"
+            "en": "dust"
           },
           "category": "nouns",
           "praise": "ほこり！"

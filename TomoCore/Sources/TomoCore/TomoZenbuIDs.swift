@@ -54,7 +54,7 @@ public enum TomoZenbuIDs {
             let s = survey(data, pack: file.id)
             check(s.problems.isEmpty && (s.withID > 0) == (file.id == target),
                   "\(file.id): \(s.withID) of \(s.words) words have a Zenbu ID, each well-formed"
-                  + (file.id == target ? ", \(s.none) none (not in Zenbu's dictionary)" : "")
+                  + (file.id == target ? ", \(s.none) none (each settled by hand)" : "")
                   + (s.problems.isEmpty ? "" : " (\(s.problems.prefix(5).joined(separator: "; ")))"))
         }
 

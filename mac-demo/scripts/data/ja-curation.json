@@ -1226,6 +1226,7 @@
       "meaning": "blue"
     },
     "あか": {
+      "seq": 2013900,
       "meaning": "red"
     },
     "あく": {
@@ -1238,9 +1239,11 @@
       "meaning": "to hit"
     },
     "あと": {
+      "seq": 1269320,
       "meaning": "later"
     },
     "あなた": {
+      "seq": 1223615,
       "meaning": "you"
     },
     "あまり": {
@@ -1249,14 +1252,42 @@
     "あわせる": {
       "meaning": "to put together"
     },
+    "いか": {
+      "seq": 1171570,
+      "meaning": "squid"
+    },
     "いけない": {
       "meaning": "not allowed"
+    },
+    "いたむ": {
+      "seq": 1432710,
+      "meaning": "to hurt"
+    },
+    "いっけん": {
+      "seq": 1162190,
+      "meaning": "one house"
     },
     "いったい": {
       "meaning": "what on earth"
     },
+    "いっとう": {
+      "seq": 1165220,
+      "meaning": "first place"
+    },
+    "いっぺん": {
+      "seq": 1166450,
+      "meaning": "once"
+    },
     "えき": {
+      "seq": 1175140,
       "meaning": "station"
+    },
+    "えっち": {
+      "meaning": "naughty"
+    },
+    "えんじん": {
+      "seq": 1030950,
+      "meaning": "engine"
     },
     "おい": {
       "meaning": "hey!"
@@ -1264,8 +1295,28 @@
     "おこす": {
       "meaning": "to wake (someone) up"
     },
+    "おさめる": {
+      "seq": 1316830,
+      "meaning": "to rule"
+    },
+    "おしろ": {
+      "seq": 1355710,
+      "meaning": "castle"
+    },
+    "おそうじ": {
+      "seq": 1399790,
+      "meaning": "cleaning"
+    },
     "おでかけ": {
       "meaning": "going out"
+    },
+    "おもり": {
+      "seq": 2268160,
+      "meaning": "babysitting"
+    },
+    "おやま": {
+      "seq": 2580710,
+      "meaning": "mountain"
     },
     "おれ": {
       "meaning": "I (boys' word)"
@@ -1276,14 +1327,34 @@
     "かじ": {
       "meaning": "fire (a blaze)"
     },
+    "かっぷ": {
+      "seq": 1037670,
+      "meaning": "cup"
+    },
     "かなう": {
       "meaning": "to come true"
     },
     "かわる": {
+      "seq": 1510790,
       "meaning": "to change"
+    },
+    "かんかん": {
+      "seq": 2018690,
+      "meaning": "extremely angry"
     },
     "がんばる": {
       "meaning": "to do your best"
+    },
+    "きかせる": {
+      "seq": 1505720,
+      "meaning": "to let (someone) hear"
+    },
+    "きれ": {
+      "meaning": "cloth"
+    },
+    "きん": {
+      "seq": 1242600,
+      "meaning": "gold"
     },
     "くださる": {
       "meaning": "to give (polite)"
@@ -1291,37 +1362,90 @@
     "くむ": {
       "meaning": "to cross (arms)"
     },
+    "けっこう": {
+      "seq": 1254760,
+      "meaning": "fine"
+    },
     "こと": {
+      "seq": 1313580,
       "meaning": "thing"
     },
     "ころ": {
       "meaning": "around (a time)"
     },
+    "ごうごう": {
+      "seq": 1593500,
+      "meaning": "roaring"
+    },
     "さいご": {
       "meaning": "the last"
     },
     "さき": {
+      "seq": 1387210,
       "meaning": "ahead"
+    },
+    "さぎ": {
+      "seq": 2148630,
+      "meaning": "heron"
+    },
+    "さく": {
+      "seq": 1297210,
+      "meaning": "to bloom"
     },
     "さす": {
       "meaning": "to point"
+    },
+    "さめる": {
+      "seq": 1206070,
+      "meaning": "to wake up"
+    },
+    "さらう": {
+      "seq": 1593870,
+      "meaning": "to snatch away"
     },
     "したく": {
       "meaning": "getting ready"
     },
     "しま": {
+      "seq": 1446760,
       "meaning": "island"
     },
+    "しまい": {
+      "seq": 1594530,
+      "meaning": "the end"
+    },
+    "しゃしん": {
+      "seq": 1321900,
+      "meaning": "photograph"
+    },
+    "しゅーと": {
+      "seq": 1061990,
+      "meaning": "shot (at goal)"
+    },
+    "しんせつ:名": {
+      "seq": 1365250,
+      "meaning": "kindness"
+    },
+    "しんせつ:形動": {
+      "seq": 1365250,
+      "meaning": "kind"
+    },
     "じぶん": {
+      "seq": 1318610,
       "meaning": "oneself"
     },
     "じゃま": {
       "meaning": "in the way"
     },
+    "すかす": {
+      "seq": 2247070,
+      "meaning": "to get hungry"
+    },
     "すく": {
       "meaning": "to get hungry"
     },
     "すむ": {
+      "seq": 1334040,
       "meaning": "to live (somewhere)"
     },
     "ずっと": {
@@ -1330,6 +1454,10 @@
     "せい": {
       "meaning": "because of"
     },
+    "せんとう": {
+      "seq": 1596210,
+      "meaning": "the front (of a line)"
+    },
     "ぜんぜん": {
       "meaning": "not at all"
     },
@@ -1337,17 +1465,53 @@
       "seq": 1573500,
       "meaning": "sled"
     },
+    "たいせつ:名": {
+      "seq": 1414340,
+      "meaning": "importance"
+    },
     "だいすき": {
       "meaning": "love (it)"
+    },
+    "だいだい": {
+      "seq": 1568370,
+      "meaning": "orange (colour)"
+    },
+    "だいや": {
+      "seq": 1076860,
+      "meaning": "diamond (cards)"
     },
     "ちゃんと": {
       "meaning": "properly"
     },
+    "ちょうちょう": {
+      "seq": 1597640,
+      "meaning": "butterfly"
+    },
     "つかう": {
       "meaning": "to use"
     },
+    "つぼ": {
+      "seq": 1433870,
+      "meaning": "pot"
+    },
+    "つゆ": {
+      "seq": 1560070,
+      "meaning": "dew"
+    },
     "てつだい": {
       "meaning": "helping"
+    },
+    "でんとう": {
+      "seq": 1443660,
+      "meaning": "electric light"
+    },
+    "とう": {
+      "seq": 1446740,
+      "meaning": "tower"
+    },
+    "とうさん": {
+      "seq": 1610490,
+      "meaning": "dad"
     },
     "とおる": {
       "meaning": "to pass"
@@ -1361,7 +1525,12 @@
     "なくなる": {
       "meaning": "to be gone"
     },
+    "ならす": {
+      "seq": 1532880,
+      "meaning": "to ring"
+    },
     "なんじ": {
+      "seq": 1188770,
       "meaning": "what time"
     },
     "なんでも": {
@@ -1369,6 +1538,10 @@
     },
     "なんにも": {
       "meaning": "nothing"
+    },
+    "にほん": {
+      "seq": 2005520,
+      "meaning": "two (long things)"
     },
     "にる": {
       "meaning": "to boil"
@@ -1380,19 +1553,48 @@
       "meaning": "to aim"
     },
     "のぞく": {
+      "seq": 1470840,
       "meaning": "to peek"
     },
     "はえ": {
+      "seq": 1474210,
       "meaning": "fly (insect)"
     },
+    "はえる": {
+      "seq": 1378490,
+      "meaning": "to grow"
+    },
+    "はかる": {
+      "seq": 1600650,
+      "meaning": "to measure"
+    },
     "はなす": {
+      "seq": 1562350,
       "meaning": "to talk"
     },
     "はる": {
       "meaning": "spring"
     },
+    "はる:動": {
+      "meaning": "to stick"
+    },
+    "ばつ": {
+      "seq": 2197150,
+      "meaning": "X (wrong mark)"
+    },
     "ばん": {
       "meaning": "turn"
+    },
+    "ひとで": {
+      "seq": 2194790,
+      "meaning": "starfish"
+    },
+    "ひょうし": {
+      "seq": 1583030,
+      "meaning": "rhythm"
+    },
+    "ぴっと": {
+      "meaning": "pizzicato"
     },
     "ふう": {
       "meaning": "way (of doing)"
@@ -1400,11 +1602,39 @@
     "ふとい": {
       "meaning": "thick"
     },
+    "ふり": {
+      "seq": 1361130,
+      "meaning": "pretending"
+    },
+    "ふるう": {
+      "seq": 2037010,
+      "meaning": "to swing"
+    },
+    "ぶろっく": {
+      "seq": 1115010,
+      "meaning": "block"
+    },
+    "へる": {
+      "seq": 1263120,
+      "meaning": "to decrease"
+    },
+    "べすと": {
+      "seq": 2856634,
+      "meaning": "vest"
+    },
     "ほか": {
       "meaning": "other"
     },
+    "ほこり": {
+      "seq": 1565750,
+      "meaning": "dust"
+    },
     "まいる": {
       "meaning": "to give up"
+    },
+    "ましん": {
+      "seq": 1127600,
+      "meaning": "race car"
     },
     "まね": {
       "meaning": "copying"
@@ -1412,8 +1642,16 @@
     "まわす": {
       "meaning": "to turn"
     },
+    "みそ": {
+      "seq": 1527040,
+      "meaning": "miso"
+    },
     "もどる": {
       "meaning": "to go back"
+    },
+    "もみ": {
+      "seq": 1568360,
+      "meaning": "fir tree"
     },
     "やあ": {
       "meaning": "hi!"
@@ -1424,16 +1662,34 @@
     "やられる": {
       "meaning": "to get beaten"
     },
+    "ゆする": {
+      "seq": 1584985,
+      "meaning": "to shake"
+    },
     "ようい": {
       "meaning": "getting ready"
     },
     "よく": {
       "meaning": "well"
     },
+    "よそ": {
+      "seq": 1605940,
+      "meaning": "somewhere else"
+    },
+    "よそう": {
+      "seq": 2122340,
+      "meaning": "to serve (food)"
+    },
+    "よにん": {
+      "seq": 1985310,
+      "meaning": "four people"
+    },
     "りこう": {
+      "seq": 1549550,
       "meaning": "clever"
     },
     "りっぱ": {
+      "seq": 1551790,
       "meaning": "splendid"
     },
     "わかれる": {
@@ -2159,9 +2415,9 @@
     "ja:koshi": "00d61f2195a033a25ce1cab2f1851ed4",
     "ja:suitchi": "0962c2b7c0ca44b0503c0d479fdabf52",
     "ja:you": "d93f38397d121b46c116f046dba9b3f0",
-    "ja:shto": "a6cf50454d9697f4cb59a9d4fa1a8d08",
-    "ja:daiya": "d0cc5baa3a990a07054623c4894d2c2b",
-    "ja:burokku": "c5c6ebac10be5c17d60a28a090b67c3a",
+    "ja:shto": "08f138732446bfc9ce9cb5c3e3f1557c",
+    "ja:daiya": "5860f5c66c646ae0cfc03ccb6c37da02",
+    "ja:burokku": "16137b629ead4ac8f9cf4c8f01631440",
     "ja:korokoro": "cb2cf392cae87298c1a3b83d1b45bc8d",
     "ja:beru": "ded697eb83fbb3b673067a62fa4b8381",
     "ja:nikoniko": "6983045675ecac6a09b9655a807ade47",
@@ -2173,9 +2429,14 @@
     "ja:kdo": "fda8b1d3ec6228625202b0eee1d9237f",
     "ja:guu": "4ceee6e9c8b4bb90864860453266471d",
     "ja:psu": "acf89f5cfc1387db50b3c576ff61bd72",
-    "ja:besuto": "d6656981f9dcfe59358b205aa9dbf111",
+    "ja:besuto": "3c71098741e3ba29de089c2a8d8468c9",
     "ja:marason": "d576ab752c83d741f8a8fd7280a0b7e2",
     "ja:roketto": "0abaa180579a9b217f99e262d6cece31",
-    "ja:kuroneko": "0b4ddf92255ebb700c4a444c3e0ee6d7"
+    "ja:kuroneko": "0b4ddf92255ebb700c4a444c3e0ee6d7",
+    "ja:sasu": null,
+    "ja:pitto": null,
+    "ja:oshiro": "4dc1a613ce5b932b19e663ab3b0a0018",
+    "ja:osouji": "0344cb6357b4eb16c5c18e81be6eec38",
+    "ja:kankan": "abcabfdcaed9f70a96896b94502b8f67"
   }
 }

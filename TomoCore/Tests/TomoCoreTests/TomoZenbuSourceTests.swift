@@ -143,10 +143,12 @@ final class TomoZenbuSourceTests: XCTestCase {
     static let settledNone: Set<String> = [
         "ja:kukku", "ja:taitai", "ja:atta", "ja:nureta",       // child forms and inflections with no entry
         "ja:bokuno", "ja:watashino", "ja:hokano",              // a word with の, which the dictionary keeps apart
+        "ja:sasu",                // NINJAL's children mean 刺す or 差す and its picture books don't say: no one sense
+        "ja:pitto",               // NINJAL's child means pizzicato, which no ピット entry is
     ]
 
     /// The bundled pack, decoded as the app decodes it: each word has a well-formed Zenbu ID, nil only for the settled
-    /// words, and the words #321's review fixed carry their right IDs.
+    /// words, and the words #321's reviews fixed carry their right IDs and meanings.
     func testTheDecodedPackCarriesEachWordsZenbuID() throws {
         let url = try XCTUnwrap(TomoLanguages.packFiles().targets.first { $0.id == TomoZenbuIDs.target }?.url)
         let pack = try JSONDecoder().decode(TargetPack.self, from: Data(contentsOf: url))
@@ -158,9 +160,28 @@ final class TomoZenbuSourceTests: XCTestCase {
         XCTAssertEqual(malformed, [])
 
         let byID = Dictionary(rounds.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        XCTAssertEqual(byID["ja:sori"]?.zenbuId, "d36c346ecbc39cd82a9814979d44bfe1", "sori is the sled")
-        XCTAssertEqual(byID["ja:sori"]?.meaning("en"), "sled")
-        XCTAssertEqual(byID["ja:moo"]?.zenbuId, "7274871a49a2ade9163ab0ab3b3a981f", "moo is moomoo")
-        XCTAssertEqual(byID["ja:jaa"]?.zenbuId, "3dbd2e6505f2c890fec53915de84a361", "jaa is jaajaa")
+        for (word, id, meaning) in Self.reviewed {
+            XCTAssertEqual(byID[word]?.zenbuId, id, "\(word) is \(meaning)")
+            XCTAssertEqual(byID[word]?.meaning("en"), meaning, word)
+        }
     }
+
+    /// Words #321's reviews found on another word's entry (a homophone, or a sense no child means), with the entry
+    /// each was moved to.
+    static let reviewed: [(word: String, zenbuID: String, meaning: String)] = [
+        ("ja:sori", "d36c346ecbc39cd82a9814979d44bfe1", "sled"),
+        ("ja:moo", "7274871a49a2ade9163ab0ab3b3a981f", "moo"),
+        ("ja:jaa", "3dbd2e6505f2c890fec53915de84a361", "splash"),
+        ("ja:osouji", "0344cb6357b4eb16c5c18e81be6eec38", "cleaning"),                // not the slow cow
+        ("ja:shto", "08f138732446bfc9ce9cb5c3e3f1557c", "shot (at goal)"),            // not a chute
+        ("ja:burokku", "16137b629ead4ac8f9cf4c8f01631440", "block"),                  // not a political bloc
+        ("ja:daiya", "5860f5c66c646ae0cfc03ccb6c37da02", "diamond (cards)"),          // not a train timetable
+        ("ja:tousan", "3dcc6be324093675a97b47068c685e00", "dad"),                     // not bankruptcy
+        ("ja:koto", "64fe9ec2d25c902f29eb0ad2b6d29245", "thing"),
+        ("ja:jibun", "7669931783fe46a882af7435ebcec82f", "oneself"),
+        ("ja:hokori", "f4329184dd1fb619fa32195d863612ab", "dust"),                    // not pride
+        ("ja:saku", "485ea2970b59c0a1fd8a9641bd89a56f", "to bloom"),                 // not to tear
+        ("ja:haru2", "3b7c019c45068697053f580cf3d6f7b3", "to stick"),                 // the verb, not the season
+        ("ja:shinsetsu2", "42949ac2a4031eaa2fc22fb8a61bce77", "kind"),                // kept beside the noun on its entry
+    ]
 }

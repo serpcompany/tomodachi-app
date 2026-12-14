@@ -232,15 +232,17 @@ def build_items_ninjal(cdi_items, cur):
         a = age(key)
         if a == 99 or h in cdi or h in block or len(h) < 2 or "," in h or (h.endswith("たち") and len(h) > 3):
             continue
-        pick = str(fixes.get(h, {}).get("seq", ""))   # the entry chosen by hand where the match finds another word
-        e = by_seq.get(pick) if pick else match(h, kanji.get(key), pos)
+        own = fixes.get(f"{h}:{pos}", {})            # a fix for one part of speech ("はる:動"), over one for the kana
+        pick = str(own.get("seq") or fixes.get(h, {}).get("seq", ""))   # the entry chosen by hand where the match
+        e = by_seq.get(pick) if pick else match(h, kanji.get(key), pos)  # finds another word
         if pick and not e: sys.exit(f"ja-curation.json, ninjal {h}: JMdict has no entry {pick}")
-        if not e or e["seq"] in seqs or (a == 6 and not e["pri"] and not pick):
-            continue
+        if not e or (e["seq"] in seqs and not pick) or (a == 6 and not e["pri"] and not pick):
+            continue                                  # a chosen entry may be another word's too (しんせつ, 名 and 形動)
         seqs.add(e["seq"])
-        kana = h if pick and h in e["reb"] else next((r for r in e["reb"] if to_hiragana(r) == h), e["reb"][0])
+        kana = h if pick and h in e["reb"] else next((r for r in e["reb"] if to_hiragana(r) == h),
+                                                     h if pick else e["reb"][0])   # お掃除 keeps its お
         meaning = re.sub(r"\s*\([^)]*\)$", "", e["gloss"][0]).strip()
-        fix = fixes.get(kana) or fixes.get(h) or {}
+        fix = own or fixes.get(kana) or fixes.get(h) or {}
         if fix.get("exclude"): continue
         items.append({"id": "ja:" + slug(kana_to_romaji(kana)), "category": NINJAL_CATEGORY[pos], "head": kana,
                       "kana": kana, "note": None, "meaning": fix.get("meaning", meaning), "uni_lemma": "",

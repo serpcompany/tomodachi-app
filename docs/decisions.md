@@ -7,7 +7,7 @@ The owner decided that words stay keyed by Tomo's ids (`ja:wanwan`) in the store
 round in the pack carries its Zenbu Language Reference ID (`zenbuId`), used only when talking to Zenbu; talking
 questions and the English and Spanish packs carry none. This replaces the plan to make Language Reference IDs the item
 ids (`ja:<LRID>`). The IDs come from a pinned export of Zenbu's word cards, a CDI word's chosen by hand from its
-meaning, and 7 words Zenbu's dictionary doesn't have are `null` ([languages.md](languages.md),
+meaning, and 9 words with no entry, or no clear child sense, are `null` ([languages.md](languages.md),
 [#292](https://github.com/serpcompany/tomodachi-app/issues/292)). **Why:** the ids are part of every word's store key
 and iCloud record name, so changing them would mean a migration on every device and in iCloud, for nothing a learner
 sees; a field beside them gives Zenbu the same connection.

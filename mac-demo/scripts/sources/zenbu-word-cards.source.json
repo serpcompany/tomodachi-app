@@ -19,15 +19,15 @@
     "KanjiElementReferenceData.json": "1984078130d717d5cccf3bb0b04ef6ed0a7a20983bb40872665ba9b3a048882f"
   },
   "export": {
-    "sha256": "35326d9e17f68acb6c8cf62f7bcae88a6f24fba1a025f17a322ac2770b5598a2",
-    "cards": 2690
+    "sha256": "398ccc302e05da4b3108b1351a77bc1b5647ca0d6a48cc04857ee69a9e8a27b8",
+    "cards": 2683
   },
   "list": {
-    "sha256": "18beb16dc87f1b3ff9452485d69c9caad64bcc4059038fe9d3c31d73d8543a5e",
-    "words": 2705
+    "sha256": "a7a7fffeee122fa4488832c095136e555ea96fcdc70d49953f3c9c5374507963",
+    "words": 2703
   },
   "cards": {
     "path": "scripts/data/ja-zenbu-cards.json",
-    "sha256": "42639b9f2125261e6dc9df4de9e4efa6481e28f7ab7dc54d3a791eaba01f1273"
+    "sha256": "011eef43bd9a046e72c46665db0927af559dcb264f997b2fbc17272654db8375"
   }
 }
