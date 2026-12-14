@@ -28,6 +28,9 @@ settings:
     # The app's name on the Home Screen and in the widget gallery. Tomo's own screens draw CFBundleName, the same in
     # every build, so the screens and the store screenshots don't change.
     TOMO_DISPLAY_NAME: Tomodachi
+    # Zenbu's account service (TomoZenbuService, #294): Release signs in to production, Debug to staging (below), so
+    # a test build never touches a real Zenbu account. Read from Info.plist, never hard-coded.
+    TOMO_ZENBU_SERVICE_URL: https://api.zenbujapanese.com
   configs:
     # iCloud sync (TomoSync): Debug builds use CloudKit's Development environment, TestFlight and the App Store
     # Production. Xcode sets the iCloud and push environments in the entitlements when it exports.
@@ -37,6 +40,7 @@ settings:
       TOMO_ICLOUD_ENV: Development
       TOMO_APP_GROUP: group.com.zenbujapanese.tomo.debug
       TOMO_DISPLAY_NAME: Tomodachi Debug
+      TOMO_ZENBU_SERVICE_URL: https://api-staging.zenbujapanese.com
     Release:
       TOMO_ICLOUD_ENV: Production
 
@@ -93,6 +97,7 @@ targets:
         TomoICloudEnvironment: $(TOMO_ICLOUD_ENV)   # this build has iCloud (TomoSync)
         TomoCloudContainer: $(TOMO_ICLOUD_CONTAINER)
         TomoAppGroup: $(TOMO_APP_GROUP)
+        TomoZenbuServiceURL: $(TOMO_ZENBU_SERVICE_URL)   # Zenbu's account service (TomoZenbuService)
         ITSAppUsesNonExemptEncryption: false   # only Apple's own encryption (HTTPS): no export paperwork
         # No microphone or speech-recognition text: answers are choices (TomoGame.talkAsChoices), and TomoCore
         # leaves its listener out of iOS builds, so the app never asks (#92).

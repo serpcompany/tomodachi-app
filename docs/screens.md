@@ -14,7 +14,9 @@ the seam: `TomoScreen` (the screens), `TomoScreenNav` (which one shows; `confirm
 the Mac's menu asks the same way Settings does) and `TomoFeatures` (what this version offers: the AI
 page and the "I'm learning" picker show only with the testing tools). What only one device has goes
 into Settings' `device` slot: open at login on the Mac (`TomoLoginItem`, off until the learner turns
-it on), reminders on the iPhone ([#88](https://github.com/serpcompany/tomodachi-app/issues/88)). The
+it on), reminders on the iPhone ([#88](https://github.com/serpcompany/tomodachi-app/issues/88)).
+Settings opens with Tomo's Zenbu card (`TomoZenbuSettings`, [zenbu-account.md](zenbu-account.md)),
+which draws what `TomoZenbuAccount` says and decides nothing itself. The
 Mac's main menu and its menu bar icon's menu share one list of commands (`TomoMenus`). Invariants:
 the screens read `TomoGame`, `TomoProgress` and `TomoStats` and decide nothing themselves; Start
 over always asks first; colours read in light and dark mode (a system colour, or a light and a dark

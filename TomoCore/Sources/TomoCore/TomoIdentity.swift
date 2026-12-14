@@ -29,6 +29,12 @@ public enum TomoIdentity {
         check(folder.lastPathComponent == id,
               "without TOMO_DATA_DIR, Tomo is saved in this build's own folder: \(folder.path)")
         check(Keychain.service == id, "the AI key is saved under this build's own keychain service: \(Keychain.service)")
+        let zenbu = TomoZenbuService.built?.host ?? "no service"
+        #if DEBUG
+        check(zenbu == "api-staging.zenbujapanese.com", "a Debug build signs in to Zenbu's staging service: \(zenbu)")
+        #else
+        check(zenbu == "api.zenbujapanese.com", "a Release build signs in to Zenbu's own service: \(zenbu)")
+        #endif
         #if os(iOS)
         widgets(check, id: id, name: name)
         #endif

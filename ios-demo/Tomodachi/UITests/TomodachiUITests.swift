@@ -427,6 +427,71 @@ final class TomodachiUITests: XCTestCase {
         record("Settings at its end, with no interface language", screenshot: app.screenshot())
     }
 
+    /// Connecting Zenbu from Tomo's card at the top of Settings (#294), against the stand-in service in the app
+    /// (TOMO_ZENBU_STAND_IN), never Zenbu's own: an emailed code, a wrong one first, then the right one. The card says
+    /// it's connected, with the account's rows under it; signing out asks first, and then Tomo says see you.
+    func testConnectZenbuWithAnEmailedCodeThenSignOut() {
+        launch(tab: "settings", env: ["TOMO_ZENBU_STAND_IN": "1"])
+        let connect = app.buttons["zenbu.connect"]
+        XCTAssertTrue(connect.waitForExistence(timeout: 20), "Tomo's card asks to connect, at the top of Settings")
+        XCTAssertEqual(connect.label, ui("zenbu.card.connect"))
+        XCTAssertTrue(app.staticTexts[ui("zenbu.card.signedOut.title")].exists)
+        record("Tomo's card, signed out", screenshot: app.screenshot())
+        connect.tap()
+
+        let email = app.textFields["zenbu.email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 10), "the sign-in sheet asks for an email address")
+        email.tap()
+        email.typeText("learner@example.com")
+        app.buttons["zenbu.send"].tap()
+        let code = app.textFields["zenbu.code"]
+        XCTAssertTrue(code.waitForExistence(timeout: 10), "then for the code")
+        XCTAssertTrue(app.staticTexts[ui("zenbu.code.sent", ["email": "learner@example.com"])].exists)
+        code.tap()
+        code.typeText("999999")
+        app.buttons["zenbu.submit"].tap()
+        let error = app.staticTexts["zenbu.error"]
+        XCTAssertTrue(error.waitForExistence(timeout: 10), "a wrong code says so")
+        XCTAssertEqual(error.label, ui("zenbu.error.wrongCode"))
+        record("a wrong code", screenshot: app.screenshot())
+        code.tap()
+        code.typeText("123456")
+        app.buttons["zenbu.submit"].tap()
+
+        let connected = app.staticTexts[ui("zenbu.card.connected.title")]
+        XCTAssertTrue(connected.waitForExistence(timeout: 15), "the card says it's connected")
+        XCTAssertFalse(code.exists, "the sheet closed")
+        let you = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "learner@example.com"))
+        XCTAssertGreaterThan(you.count, 0, "who's signed in shows")
+        XCTAssertTrue(app.buttons["zenbu.syncNow"].exists, "this account syncs")
+        record("connected", screenshot: app.screenshot())
+
+        let signOut = app.buttons["zenbu.signOut"]
+        for _ in 0..<4 where !(signOut.exists && signOut.isHittable) { app.swipeUp() }
+        signOut.tap()
+        let sure = app.alerts.buttons[ui("zenbu.signOut")]
+        XCTAssertTrue(sure.waitForExistence(timeout: 10), "signing out asks first")
+        sure.tap()
+        for _ in 0..<4 where !connect.exists { app.swipeDown() }
+        XCTAssertTrue(connect.waitForExistence(timeout: 10), "signed out: the card asks to connect again")
+        let seeYou = TomoSeed.pack.zenbu?.seeYou.say ?? "-"
+        let waved = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", seeYou))
+        XCTAssertGreaterThan(waved.count, 0, "and Tomo says see you")
+        record("signed out again", screenshot: app.screenshot())
+    }
+
+    /// An account without sync (#294): the card says so plainly, with no price and nothing to buy, and Tomo is fine
+    /// with it. Settings shows who's signed in, with nothing about syncing.
+    func testAZenbuAccountWithoutSyncSaysSoPlainly() {
+        launch(tab: "settings", env: ["TOMO_ZENBU_STAND_IN": "signedIn,nosync"])
+        XCTAssertTrue(app.staticTexts[ui("zenbu.card.noSync.title")].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts[ui("zenbu.card.noSync.body")].exists)
+        XCTAssertFalse(app.buttons["zenbu.connect"].exists)
+        XCTAssertFalse(app.buttons["zenbu.syncNow"].exists, "nothing to sync")
+        XCTAssertFalse(app.staticTexts[ui("zenbu.promise")].exists, "and no promise about Known words")
+        record("no sync", screenshot: app.screenshot())
+    }
+
     /// A Debug build is its own app (#54): the app's own checks (TOMO_SELFTEST, TomoIdentity) pass on the iPhone. Its
     /// ID, name, data folder and keychain service are the Debug app's, and so are its App Group and its widgets'. The
     /// app writes them to the data folder before Tomo shows.
@@ -436,10 +501,11 @@ final class TomodachiUITests: XCTestCase {
         XCTAssertTrue(tomo.waitForExistence(timeout: 20))
         let report = try String(contentsOf: dir.appendingPathComponent("selftest.txt"), encoding: .utf8)
         let lines = report.split(separator: "\n")
-        XCTAssertEqual(lines.count, 5, report)
+        XCTAssertEqual(lines.count, 6, report)
         XCTAssertTrue(lines.allSatisfy { $0.hasPrefix("ok ") }, report)
         XCTAssertTrue(report.contains("group.com.zenbujapanese.tomo.debug")
-                      && report.contains("com.zenbujapanese.tomo.debug.widgets"), report)
+                      && report.contains("com.zenbujapanese.tomo.debug.widgets")
+                      && report.contains("api-staging.zenbujapanese.com"), report)
     }
 }
 

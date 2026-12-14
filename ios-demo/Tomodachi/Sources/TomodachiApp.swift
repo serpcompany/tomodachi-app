@@ -33,8 +33,8 @@ struct TomodachiApp: App {
     }
 
     /// TOMO_SELFTEST=1: the checks that need the iPhone app itself (TomoIdentity: this build's ID, data folder, App
-    /// Group and widgets, #54) print, and go to `selftest.txt` in TOMO_DATA_DIR, where the UI journey
-    /// `testThisBuildIsItsOwnApp` reads them. Then the app runs as usual.
+    /// Group and widgets, #54, and its Zenbu service, #294) print, and go to `selftest.txt` in TOMO_DATA_DIR, where the
+    /// UI journey `testThisBuildIsItsOwnApp` reads them. Then the app runs as usual.
     private static func selfTest() {
         let env = ProcessInfo.processInfo.environment
         guard env["TOMO_SELFTEST"] != nil else { return }

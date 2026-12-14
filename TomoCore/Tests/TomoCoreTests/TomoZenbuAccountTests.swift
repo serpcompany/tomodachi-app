@@ -1,0 +1,279 @@
+import XCTest
+@testable import TomoCore
+
+// MARK: - Signing in to Zenbu, against recorded answers (#294)
+//
+// Whole sign-ins, sign-outs and sync questions, played against the stand-in service (TomoZenbuStandIn), never the real
+// one: its own answers, or the service's answers recorded per route in the shapes zenbujapanese-monorepo's
+// docs/api/account-api.md gives. Each test reads back what was sent. The rules without a service are the self-test's.
+
+final class TomoZenbuAccountTests: TomoCheckCase {
+    typealias Answer = TomoZenbuStandIn.Answer
+    private let sendCode = "POST /v1/auth/email-otp/send-verification-otp"
+    private let signIn = "POST /v1/auth/sign-in/email-otp"
+    private let token = "GET /v1/auth/token"
+    private let sync = "POST /v1/sync"
+    private let signOut = "POST /v1/auth/sign-out"
+    private var folder: URL!
+
+    func testRules() { expect(TomoZenbuAccount.selfTest) }
+
+    // MARK: Signing in
+
+    func testAnEmailedCodeSignsInAndAsksOnceAboutSync() async throws {
+        let tokens = TomoZenbuMemoryTokens()
+        let account = make(tokens: tokens)
+        account.connect()
+        await account.sendCode(to: " learner@example.com ")
+        XCTAssertEqual(account.flow, .init(step: .code, email: "learner@example.com"))
+        await account.submit(code: "123 456")
+
+        XCTAssertNil(account.flow, "the sheet closes once signed in")
+        XCTAssertEqual(account.card, .connected)
+        XCTAssertEqual(account.moment.kind, .linked)
+        XCTAssertEqual(account.saved.account, .init(userID: "stand-in-learner@example.com", email: "learner@example.com",
+                                                     method: .email))
+        XCTAssertEqual(account.saved.sync?.included, true)
+        XCTAssertNotNil(account.saved.sync?.synced)
+        XCTAssertEqual(tokens.token, "stand-in-session-1", "the session from set-auth-token, not the body's bare token")
+
+        let sent = TomoZenbuStandIn.requests
+        XCTAssertEqual(sent.map(route), [sendCode, signIn, token, sync])
+        XCTAssertTrue(sent.allSatisfy { $0.headers["x-zenbu-client"] == "tomodachi" && $0.headers["content-language"] == "en" })
+        XCTAssertEqual(sent[0].json as NSDictionary, ["email": "learner@example.com", "type": "sign-in"])
+        XCTAssertEqual(sent[1].json as NSDictionary, ["email": "learner@example.com", "otp": "123456"])
+        XCTAssertNil(sent[0].headers["authorization"])
+        XCTAssertNil(sent[1].headers["authorization"])
+        XCTAssertEqual(sent[2].headers["authorization"], "Bearer stand-in-session-1", "the session goes to /v1/auth")
+        let access = try XCTUnwrap(sent[3].headers["authorization"])
+        XCTAssertTrue(access.hasPrefix("Bearer ") && !access.contains("stand-in-session"),
+                      "sync gets the access token, never the session")
+        XCTAssertEqual(sent[3].json as NSDictionary, ["limit": 1])
+
+        let file = try String(contentsOf: TomoZenbuAccount.file(in: folder), encoding: .utf8)
+        XCTAssertFalse(file.contains("stand-in-session"), "the session token is never written to the file")
+        XCTAssertEqual(TomoZenbuAccount.load(from: folder), account.saved)
+    }
+
+    func testWrongAndExpiredCodesSayWhatToDoAndFiveWrongOnesStop() async {
+        TomoZenbuStandIn.record(signIn, TomoZenbuStandIn.refusal(400, "otp_expired"),
+                                Answer(429, #"{"error":{"code":"too_many_requests","message":"Slow down."}}"#,
+                                       headers: ["Content-Type": "application/json", "Retry-After": "60"]))
+        let account = make()
+        account.connect()
+        await account.sendCode(to: "learner@example.com")
+        await account.submit(code: "222222")
+        XCTAssertEqual(account.flow?.error, "zenbu.error.codeExpired")
+        await account.submit(code: "222222")
+        XCTAssertEqual(account.flow?.error, "zenbu.error.wait")
+        XCTAssertEqual(account.flow?.tries, 0, "only a wrong code counts as a try")
+        for n in 1...4 {
+            await account.submit(code: "999999")
+            XCTAssertEqual(account.flow?.error, "zenbu.error.wrongCode")
+            XCTAssertEqual(account.flow?.tries, n)
+        }
+        await account.submit(code: "999999")
+        XCTAssertEqual(account.flow?.error, "zenbu.error.tooManyTries", "the fifth wrong code asks for a new one")
+        XCTAssertEqual(account.flow?.locked, true)
+        let asked = TomoZenbuStandIn.requests.count
+        await account.submit(code: "123456")
+        XCTAssertEqual(TomoZenbuStandIn.requests.count, asked, "a used-up code isn't sent again")
+
+        await account.resend()
+        XCTAssertEqual(account.flow, .init(step: .code, email: "learner@example.com", info: "zenbu.code.resent"))
+        await account.submit(code: "123456")
+        XCTAssertEqual(account.card, .connected, "a new code starts the count again")
+    }
+
+    func testTheServiceStoppingTheCodeLocksItAtOnce() async {
+        TomoZenbuStandIn.record(signIn, TomoZenbuStandIn.refusal(403, "too_many_attempts"))
+        let account = make()
+        account.connect()
+        await account.sendCode(to: "learner@example.com")
+        await account.submit(code: "999999")
+        XCTAssertEqual(account.flow?.locked, true)
+        XCTAssertEqual(account.flow?.error, "zenbu.error.tooManyTries")
+    }
+
+    func testRefusedOrUnreachableEmailsStayOnTheEmailStep() async {
+        TomoZenbuStandIn.record(sendCode, TomoZenbuStandIn.refusal(503, "email_unavailable"),
+                                Answer(403, "<html>Attention required</html>", headers: ["Content-Type": "text/html"]),
+                                TomoZenbuStandIn.refusal(400, "invalid_email"))
+        let account = make()
+        account.connect()
+        for expected in ["zenbu.error.noEmail", "zenbu.error.offline", "zenbu.error.badEmail"] {
+            await account.sendCode(to: "learner@example.com")
+            XCTAssertEqual(account.flow?.step, .email)
+            XCTAssertEqual(account.flow?.error, expected)
+            XCTAssertEqual(account.flow?.busy, false)
+        }
+        await account.sendCode(to: "not an email")
+        XCTAssertEqual(TomoZenbuStandIn.requests.count, 3, "nothing is sent for an address that can't be one")
+    }
+
+    func testAnEmailWithAnotherWayInIsSentThere() async {
+        let account = make()
+        account.connect()
+        await account.sendCode(to: "linked@example.com")
+        await account.submit(code: "123456")
+        XCTAssertEqual(account.flow?.step, .code)
+        XCTAssertEqual(account.flow?.error, "zenbu.error.otherWay")
+        XCTAssertNil(account.saved.account)
+    }
+
+    func testAnAccountWithoutSyncSaysSoAndNothingElseChanges() async {
+        TomoZenbuStandIn.reset(refusesSync: true)
+        let account = make()
+        account.connect()
+        await account.sendCode(to: "learner@example.com")
+        await account.submit(code: "123456")
+        XCTAssertNil(account.flow)
+        XCTAssertEqual(account.card, .noSync)
+        XCTAssertEqual(account.moment.kind, .noSync)
+        XCTAssertEqual(account.saved.sync?.included, false)
+        XCTAssertNil(account.saved.sync?.synced)
+        XCTAssertNotNil(account.saved.account, "still signed in")
+    }
+
+    func testAnotherAccountStartsItsOwnSyncState() async {
+        let last = TomoZenbuAccount.Saved.Sync(userID: "stand-in-learner@example.com", included: false, checked: Date())
+        let account = make(saved: .init(sync: last))
+        account.connect()
+        await account.sendCode(to: "other@example.com")
+        await account.submit(code: "123456")
+        XCTAssertEqual(account.saved.sync?.userID, "stand-in-other@example.com")
+        XCTAssertEqual(account.saved.sync?.included, true)
+        XCTAssertEqual(account.card, .connected)
+    }
+
+    // MARK: Sync, tokens, and the session ending
+
+    func testAnExpiredAccessTokenIsAskedForAgainOnce() async {
+        TomoZenbuStandIn.record(sync, TomoZenbuStandIn.refusal(401, "unauthorized"))
+        let account = signedIn()
+        await account.syncNow()
+        XCTAssertEqual(TomoZenbuStandIn.requests.map(route), [token, sync, token, sync])
+        XCTAssertEqual(account.saved.sync?.included, true)
+        XCTAssertEqual(account.card, .connected)
+    }
+
+    func testAnAccessTokenIsKeptUntilAMinuteBeforeItExpires() async {
+        var now = Date()
+        let account = signedIn(now: { now })
+        await account.syncNow()
+        await account.syncNow()
+        XCTAssertEqual(TomoZenbuStandIn.requests.map(route), [token, sync, sync])
+        now = now.addingTimeInterval(14 * 60 + 1)
+        await account.syncNow()
+        XCTAssertEqual(TomoZenbuStandIn.requests.map(route), [token, sync, sync, token, sync])
+    }
+
+    func testZenbuEndingTheSessionSignsOutHere() async {
+        TomoZenbuStandIn.record(token, TomoZenbuStandIn.refusal(401, "sign_in_again"))
+        let tokens = TomoZenbuMemoryTokens()
+        let account = signedIn(tokens: tokens)
+        let sync = account.saved.sync
+        await account.syncNow()
+        XCTAssertEqual(account.card, .ended)
+        XCTAssertEqual(account.moment.kind, .ended)
+        XCTAssertNil(account.saved.account)
+        XCTAssertNil(tokens.token)
+        XCTAssertEqual(account.saved.sync, sync, "the account's sync state is kept for when it signs in again")
+        XCTAssertEqual(TomoZenbuAccount.load(from: folder).ended, true)
+    }
+
+    func testNoConnectionChangesNothing() async {
+        TomoZenbuStandIn.reset(offline: true)
+        let old = Date().addingTimeInterval(-3600)
+        let account = signedIn(included: false, checked: old)
+        let before = account.saved
+        await account.syncNow()
+        XCTAssertEqual(account.saved, before)
+        XCTAssertEqual(account.card, .noSync)
+    }
+
+    func testSettingsAsksAboutSyncOnlyWhenTheAnswerIsOld() async {
+        var now = Date()
+        let account = signedIn(checked: now, now: { now })
+        await account.settingsAppeared()
+        XCTAssertTrue(TomoZenbuStandIn.requests.isEmpty)
+        now = now.addingTimeInterval(16 * 60)
+        await account.settingsAppeared()
+        XCTAssertEqual(TomoZenbuStandIn.requests.map(route), [token, sync])
+    }
+
+    // MARK: Signing out, and launch
+
+    func testSigningOutForgetsTheSessionHereEvenWithNoConnection() async {
+        TomoZenbuStandIn.record(signOut, Answer(502, "Bad gateway", headers: ["Content-Type": "text/plain"]))
+        let tokens = TomoZenbuMemoryTokens()
+        let account = signedIn(tokens: tokens)
+        account.confirmingSignOut = true
+        await account.signOut()
+        XCTAssertFalse(account.confirmingSignOut)
+        XCTAssertEqual(account.card, .signedOut)
+        XCTAssertTrue(account.farewell, "Tomo says see you")
+        XCTAssertEqual(account.moment.kind, .farewell)
+        XCTAssertNil(tokens.token)
+        XCTAssertNil(TomoZenbuAccount.load(from: folder).account)
+        let sent = TomoZenbuStandIn.requests
+        XCTAssertEqual(sent.map(route), [signOut])
+        XCTAssertEqual(sent.first?.headers["authorization"], "Bearer \(TomoZenbuStandIn.seededSession)")
+        account.settingsLeft()
+        XCTAssertFalse(account.farewell)
+    }
+
+    func testLaunchMakesTheFileAndTheKeychainAgree() {
+        let you = TomoZenbuAccount.Saved.Account(userID: "u1", email: "learner@example.com", method: .email)
+        let restored = make(saved: .init(account: you))
+        XCTAssertEqual(restored.card, .ended, "an account with no token (a restored backup) was signed out")
+        XCTAssertEqual(TomoZenbuAccount.load(from: folder).ended, true)
+
+        try? FileManager.default.removeItem(at: folder)
+        let tokens = TomoZenbuMemoryTokens("left-from-before")
+        let reinstalled = make(tokens: tokens)
+        XCTAssertEqual(reinstalled.card, .signedOut)
+        XCTAssertNil(tokens.token, "a token with no account (a reinstall) is dropped")
+    }
+
+    func testTheSignInSheetCancelsExceptWhileChecking() async {
+        let account = make()
+        account.connect()
+        account.cancel()
+        XCTAssertNil(account.flow)
+        account.connect()
+        await account.sendCode(to: "learner@example.com")
+        account.useAnotherEmail()
+        XCTAssertEqual(account.flow, .init(step: .email, email: "learner@example.com"))
+    }
+
+    // MARK: Helpers
+
+    override func setUp() async throws {
+        TomoZenbuStandIn.reset()
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("tomo-zenbu-\(UUID().uuidString)")
+    }
+
+    override func tearDown() async throws {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    private func route(_ r: TomoZenbuStandIn.Request) -> String { "\(r.method) \(r.path)" }
+
+    private func make(tokens: TomoZenbuMemoryTokens = .init(), saved: TomoZenbuAccount.Saved? = nil,
+                      now: @escaping () -> Date = Date.init) -> TomoZenbuAccount {
+        if let saved { TomoZenbuAccount.write(saved, to: folder) }
+        return TomoZenbuAccount(service: TomoZenbuStandIn.url, tokens: tokens, directory: folder,
+                                session: TomoZenbuStandIn.session(), language: { "en" }, now: now)
+    }
+
+    /// Signed in with an emailed code as learner@example.com, with a session the stand-in knows.
+    private func signedIn(tokens: TomoZenbuMemoryTokens = .init(), included: Bool? = true, checked: Date? = Date(),
+                          now: @escaping () -> Date = Date.init) -> TomoZenbuAccount {
+        let id = "stand-in-learner@example.com"
+        tokens.save(TomoZenbuStandIn.seededSession)
+        return make(tokens: tokens, saved: .init(account: .init(userID: id, email: "learner@example.com", method: .email),
+                                                 sync: .init(userID: id, included: included, checked: checked)),
+                    now: now)
+    }
+}

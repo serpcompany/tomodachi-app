@@ -28,6 +28,7 @@ Island shell (Coucou)       notch window, open/close state machine, click-throug
        ├─ Learner store     saved progress and answer log (TomoStore, SQLite)
        ├─ Stats             what you and Tomo did, from the logs (TomoStats)
        ├─ Sync              one Tomo across the learner's devices (TomoSync, iCloud)
+       ├─ Zenbu account     signing in to Zenbu, and whether it syncs (TomoZenbuAccount)
        ├─ Visits            when Tomo drops in, when it leaves
        ├─ Reminders         iPhone notifications when words are ready (TomoReminders)
        ├─ First run         who sees the welcome, and its flow (TomoOnboarding)
@@ -82,6 +83,13 @@ decides. What a learner sees, the levels, and the invariants: [growth.md](growth
 target), and stays the truth there; `TomoSync` carries one Tomo across the learner's Mac and iPhone
 through their own iCloud, and a merge never moves progress back. The tables, the logs, the merge
 rules and the environments: [store-and-sync.md](store-and-sync.md).
+
+**Zenbu account.** `TomoZenbuAccount` signs the learner in to their Zenbu account (an emailed code
+today) from Tomo's card at the top of Settings, keeps the session in the Keychain and the rest in
+`zenbu-account.json`, apart from Tomo's store and its iCloud sync, and asks Zenbu whether the
+account includes sync, never on a timer. Only while Tomo teaches Japanese; Debug builds use Zenbu's
+staging service. The card, the tokens, the stand-in service and the invariants:
+[zenbu-account.md](zenbu-account.md).
 
 **Stats.** `TomoStats` reads the store's logs to show what you and Tomo did (Together, the postcard,
 the garden, the diary, the height pillar); no screen counts anything itself: [stats.md](stats.md).
