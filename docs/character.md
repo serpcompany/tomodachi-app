@@ -129,7 +129,10 @@ for any change of shape. The morph is Tomo's, not the script's: a newer script d
 - A badge says what Tomo is doing, never how many of anything (`TomoBlob.Badge`).
 - Under a ceiling, nothing it draws at rest or in its idle moves reaches past it (`TomoBlob.ceilingSelfTest`, rendered on
   macOS, where the island is). On the iPhone's Play screen that holds for every variety at every age, in every
-  feeling, and nothing any moment draws reaches past its canvas (`TomoBlob.phoneSelfTest`).
+  feeling, in its egg, puzzled and asleep, and nothing it draws reaches below its frame. Each look is drawn bigger at
+  each age, and nothing any moment draws reaches the top of its canvas (`TomoBlob.phoneSelfTest`). The sides and the
+  bottom aren't checked yet: at 6さい a birthday's sparkles and drops can reach them
+  ([#314](https://github.com/serpcompany/tomodachi-app/issues/314)).
 - Nothing emits at rest: particles come only with moments, and the weather never reaches the resting island
   (`TomoBlob.particleSelfTest`).
 - A feeling never changes who Tomo is: its seed, age and form stay, it emits nothing (its sweat drop, moss and Zz are
