@@ -102,16 +102,26 @@ final class TomodachiUITests: XCTestCase {
         XCTAssertTrue(app.buttons["👋"].waitForExistence(timeout: 10), "the first word's picture choices")
     }
 
-    /// A picture round: a wrong picture is a Miss, and the round stays for another try; the right one is a Win +1.
+    /// A picture round: a wrong picture is a Miss, the round stays for another try and the bar doesn't move; the right
+    /// one is a Win +1, so the experience bar moves. XCUITest's wait after a tap can take seconds on a busy simulator
+    /// (6 s on CI, #305), so each check reads what lasts until the next answer: the Miss badge (the round's outcome
+    /// until the next pick), the picture tiles and the bar's VoiceOver value. The Win badge is gone 2.5 s after the
+    /// tap, when the next round starts, so the Win is read off the bar: only an answer that counts moves it.
     func testAPictureRoundWrongThenRight() {
         launch()
         let right = app.buttons["👋"], wrong = app.buttons["🚃"]
+        let bar = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", ui("a11y.bar", ["next": "2"])))
+        let filled = { bar.firstMatch.value as? String ?? "" }
         XCTAssertTrue(right.waitForExistence(timeout: 20), "the first word (bye-bye) asks for 👋")
+        XCTAssertEqual(filled(), "0%", "a new Tomo's bar is empty")
         wrong.tap()
         XCTAssertTrue(app.staticTexts[ui("outcome.loss")].waitForExistence(timeout: 5), "a wrong picture is a Miss")
         XCTAssertTrue(right.isHittable, "the round stays, for another try")
+        XCTAssertEqual(filled(), "0%", "a Miss doesn't move the bar")
         right.tap()
-        XCTAssertTrue(app.staticTexts[ui("outcome.win")].waitForExistence(timeout: 5), "the right picture is a Win +1")
+        let moved = bar.matching(NSPredicate(format: "value != %@", "0%")).firstMatch
+        XCTAssertTrue(moved.waitForExistence(timeout: 5), "the right picture is a Win +1, so the bar moves: '\(filled())'")
     }
 
     /// The practice offer: when nothing counts, Tomo rests with Practice as a choice; picking it starts practice, which
