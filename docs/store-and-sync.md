@@ -19,8 +19,10 @@ earlier-met Tomo and its look are kept, with its own growth log (the other's sta
 move is all or nothing: a failed read or write undoes it and keeps the saved pair, so the next launch tries again. The moved Tomo keeps its look in `tomo.seed`, kept while it's
 the same Tomo (the same `met_at` second); the seed stays on the device, so another device that only ever
 gets this Tomo from iCloud draws it from its own pair's seed. Its old records stay in iCloud, where no allowed pair reads them.
-Planned: Language Reference IDs as item ids and sync with the Zenbu apps
-([#28](https://github.com/serpcompany/tomodachi-app/issues/28)).
+Words are keyed by Tomo's own item ids (`ja:wanwan`), for good: a Japanese word carries its Zenbu Language
+Reference ID beside its id in the pack ([languages.md](languages.md)), for talking to the Zenbu apps
+([#28](https://github.com/serpcompany/tomodachi-app/issues/28)), so no record here or in iCloud changes for it
+([#292](https://github.com/serpcompany/tomodachi-app/issues/292)).
 
 ## Sync
 

@@ -1,0 +1,33 @@
+{
+  "name": "Zenbu Japanese word cards (zenbu.word-cards.v1), from the Zenbu apps' language data",
+  "use": "Each Japanese word's Zenbu Language Reference ID (scripts/build-levels.py ja, #292)",
+  "license": "CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/): the cards adapt JMdict (EDRDG licence, https://www.edrdg.org/edrdg/licence.html)",
+  "attribution": "This product uses the JMdict dictionary file, the property of the Electronic Dictionary Research and Development Group, used in conformance with the Group's licence. Language Reference IDs from Zenbu Japanese's language data.",
+  "repository": "serpcompany/zenbujapanese-monorepo (private)",
+  "retrieved": "2026-12-14",
+  "command": "in a worktree of the monorepo at `commit`: python3 language-data/pipeline/release_cache.py fill, pnpm install, then pnpm --filter zenbujapanese-dictionary-api word-cards <the list from build-levels.py ja --zenbu-list> <out dir>",
+  "note": "The kept cards (`cards.path`) hold each card's ID, entry number, headword and reading; `export` and `list` pin the full export and the list it was run on.",
+  "commit": "c6399ee8c6cad3285294eacd1d0e0a446cc71353",
+  "release": "2026.11.3",
+  "languageData": {
+    "LanguageReferenceData.sqlite3": "16cfa53e39c3946d536b3d1f08035599ba2788370a8d30ec36980c2c9ef758f7",
+    "CompoundPitch.sqlite3": "fbe13fd19bb218cc118d88389972bc943c0888ff442b2099ea18bf234248786e",
+    "JLPTLevelPack.sqlite3": "be18ee6cba83e22579c26ea805f806100325b002f9244a9ba7dd45fdcfd5b880",
+    "TUBELEXFrequencyPack.sqlite3": "d5d5914214a1797a64c854cd16bda74c8dee6e786c03b0bb2c30197d3fe2b6e1",
+    "RankedLists.sqlite3": "704de469000990cc2f5df4e447ffa63068d6e5b2fd1b91ad03eb29f919c54018",
+    "KanjiReferenceData.json": "c42701153068b7f0a9252dd3311c8810a36325749f3bdbe391c0a752eb6e866b",
+    "KanjiElementReferenceData.json": "1984078130d717d5cccf3bb0b04ef6ed0a7a20983bb40872665ba9b3a048882f"
+  },
+  "export": {
+    "sha256": "398ccc302e05da4b3108b1351a77bc1b5647ca0d6a48cc04857ee69a9e8a27b8",
+    "cards": 2683
+  },
+  "list": {
+    "sha256": "a7a7fffeee122fa4488832c095136e555ea96fcdc70d49953f3c9c5374507963",
+    "words": 2703
+  },
+  "cards": {
+    "path": "scripts/data/ja-zenbu-cards.json",
+    "sha256": "011eef43bd9a046e72c46665db0927af559dcb264f997b2fbc17272654db8375"
+  }
+}

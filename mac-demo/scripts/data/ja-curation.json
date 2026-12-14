@@ -1,5 +1,5 @@
 {
-  "_about": "Hand curation for scripts/build-levels.py ja, keyed by item id. picture: an emoji (Pick the picture). need: eat | sleep | hug (Do what Tomo says). meaning, kana, grownUp: fixes to Wordbank's gloss, reading, or the baby word's grown-up word (null removes it). Words with neither picture nor need are asked by meaning (Pick the meaning). Draft until a native speaker reviews it.",
+  "_about": "Hand curation for scripts/build-levels.py ja, keyed by item id. picture: an emoji (Pick the picture). need: eat | sleep | hug (Do what Tomo says). meaning, kana, grownUp: fixes to Wordbank's gloss, reading, or the baby word's grown-up word (null removes it). Words with neither picture nor need are asked by meaning (Pick the meaning). ninjal, keyed by kana: meaning, picture, exclude, or seq, the JMdict entry to take where the match finds another word. zenbu: a word's Zenbu Language Reference ID, or null for a word Zenbu's dictionary doesn't have; every CDI word needs one, and a NINJAL word only when its entry number can't settle it (docs/languages.md). A pinned ID isn't checked again when a meaning or kana changes. Draft until a native speaker reviews it.",
   "exclude": [
     "キャラクターの名前",
     "きょうだいの名前",
@@ -1226,6 +1226,7 @@
       "meaning": "blue"
     },
     "あか": {
+      "seq": 2013900,
       "meaning": "red"
     },
     "あく": {
@@ -1238,9 +1239,11 @@
       "meaning": "to hit"
     },
     "あと": {
+      "seq": 1269320,
       "meaning": "later"
     },
     "あなた": {
+      "seq": 1223615,
       "meaning": "you"
     },
     "あまり": {
@@ -1249,14 +1252,42 @@
     "あわせる": {
       "meaning": "to put together"
     },
+    "いか": {
+      "seq": 1171570,
+      "meaning": "squid"
+    },
     "いけない": {
       "meaning": "not allowed"
+    },
+    "いたむ": {
+      "seq": 1432710,
+      "meaning": "to hurt"
+    },
+    "いっけん": {
+      "seq": 1162190,
+      "meaning": "one house"
     },
     "いったい": {
       "meaning": "what on earth"
     },
+    "いっとう": {
+      "seq": 1165220,
+      "meaning": "first place"
+    },
+    "いっぺん": {
+      "seq": 1166450,
+      "meaning": "once"
+    },
     "えき": {
+      "seq": 1175140,
       "meaning": "station"
+    },
+    "えっち": {
+      "meaning": "naughty"
+    },
+    "えんじん": {
+      "seq": 1030950,
+      "meaning": "engine"
     },
     "おい": {
       "meaning": "hey!"
@@ -1264,8 +1295,28 @@
     "おこす": {
       "meaning": "to wake (someone) up"
     },
+    "おさめる": {
+      "seq": 1316830,
+      "meaning": "to rule"
+    },
+    "おしろ": {
+      "seq": 1355710,
+      "meaning": "castle"
+    },
+    "おそうじ": {
+      "seq": 1399790,
+      "meaning": "cleaning"
+    },
     "おでかけ": {
       "meaning": "going out"
+    },
+    "おもり": {
+      "seq": 2268160,
+      "meaning": "babysitting"
+    },
+    "おやま": {
+      "seq": 2580710,
+      "meaning": "mountain"
     },
     "おれ": {
       "meaning": "I (boys' word)"
@@ -1276,14 +1327,34 @@
     "かじ": {
       "meaning": "fire (a blaze)"
     },
+    "かっぷ": {
+      "seq": 1037670,
+      "meaning": "cup"
+    },
     "かなう": {
       "meaning": "to come true"
     },
     "かわる": {
+      "seq": 1510790,
       "meaning": "to change"
+    },
+    "かんかん": {
+      "seq": 2018690,
+      "meaning": "extremely angry"
     },
     "がんばる": {
       "meaning": "to do your best"
+    },
+    "きかせる": {
+      "seq": 1505720,
+      "meaning": "to let (someone) hear"
+    },
+    "きれ": {
+      "meaning": "cloth"
+    },
+    "きん": {
+      "seq": 1242600,
+      "meaning": "gold"
     },
     "くださる": {
       "meaning": "to give (polite)"
@@ -1291,37 +1362,90 @@
     "くむ": {
       "meaning": "to cross (arms)"
     },
+    "けっこう": {
+      "seq": 1254760,
+      "meaning": "fine"
+    },
     "こと": {
+      "seq": 1313580,
       "meaning": "thing"
     },
     "ころ": {
       "meaning": "around (a time)"
     },
+    "ごうごう": {
+      "seq": 1593500,
+      "meaning": "roaring"
+    },
     "さいご": {
       "meaning": "the last"
     },
     "さき": {
+      "seq": 1387210,
       "meaning": "ahead"
+    },
+    "さぎ": {
+      "seq": 2148630,
+      "meaning": "heron"
+    },
+    "さく": {
+      "seq": 1297210,
+      "meaning": "to bloom"
     },
     "さす": {
       "meaning": "to point"
+    },
+    "さめる": {
+      "seq": 1206070,
+      "meaning": "to wake up"
+    },
+    "さらう": {
+      "seq": 1593870,
+      "meaning": "to snatch away"
     },
     "したく": {
       "meaning": "getting ready"
     },
     "しま": {
+      "seq": 1446760,
       "meaning": "island"
     },
+    "しまい": {
+      "seq": 1594530,
+      "meaning": "the end"
+    },
+    "しゃしん": {
+      "seq": 1321900,
+      "meaning": "photograph"
+    },
+    "しゅーと": {
+      "seq": 1061990,
+      "meaning": "shot (at goal)"
+    },
+    "しんせつ:名": {
+      "seq": 1365250,
+      "meaning": "kindness"
+    },
+    "しんせつ:形動": {
+      "seq": 1365250,
+      "meaning": "kind"
+    },
     "じぶん": {
+      "seq": 1318610,
       "meaning": "oneself"
     },
     "じゃま": {
       "meaning": "in the way"
     },
+    "すかす": {
+      "seq": 2247070,
+      "meaning": "to get hungry"
+    },
     "すく": {
       "meaning": "to get hungry"
     },
     "すむ": {
+      "seq": 1334040,
       "meaning": "to live (somewhere)"
     },
     "ずっと": {
@@ -1330,20 +1454,64 @@
     "せい": {
       "meaning": "because of"
     },
+    "せんとう": {
+      "seq": 1596210,
+      "meaning": "the front (of a line)"
+    },
     "ぜんぜん": {
       "meaning": "not at all"
+    },
+    "そり": {
+      "seq": 1573500,
+      "meaning": "sled"
+    },
+    "たいせつ:名": {
+      "seq": 1414340,
+      "meaning": "importance"
     },
     "だいすき": {
       "meaning": "love (it)"
     },
+    "だいだい": {
+      "seq": 1568370,
+      "meaning": "orange (colour)"
+    },
+    "だいや": {
+      "seq": 1076860,
+      "meaning": "diamond (cards)"
+    },
     "ちゃんと": {
       "meaning": "properly"
+    },
+    "ちょうちょう": {
+      "seq": 1597640,
+      "meaning": "butterfly"
     },
     "つかう": {
       "meaning": "to use"
     },
+    "つぼ": {
+      "seq": 1433870,
+      "meaning": "pot"
+    },
+    "つゆ": {
+      "seq": 1560070,
+      "meaning": "dew"
+    },
     "てつだい": {
       "meaning": "helping"
+    },
+    "でんとう": {
+      "seq": 1443660,
+      "meaning": "electric light"
+    },
+    "とう": {
+      "seq": 1446740,
+      "meaning": "tower"
+    },
+    "とうさん": {
+      "seq": 1610490,
+      "meaning": "dad"
     },
     "とおる": {
       "meaning": "to pass"
@@ -1357,7 +1525,12 @@
     "なくなる": {
       "meaning": "to be gone"
     },
+    "ならす": {
+      "seq": 1532880,
+      "meaning": "to ring"
+    },
     "なんじ": {
+      "seq": 1188770,
       "meaning": "what time"
     },
     "なんでも": {
@@ -1365,6 +1538,10 @@
     },
     "なんにも": {
       "meaning": "nothing"
+    },
+    "にほん": {
+      "seq": 2005520,
+      "meaning": "two (long things)"
     },
     "にる": {
       "meaning": "to boil"
@@ -1376,19 +1553,48 @@
       "meaning": "to aim"
     },
     "のぞく": {
+      "seq": 1470840,
       "meaning": "to peek"
     },
     "はえ": {
+      "seq": 1474210,
       "meaning": "fly (insect)"
     },
+    "はえる": {
+      "seq": 1378490,
+      "meaning": "to grow"
+    },
+    "はかる": {
+      "seq": 1600650,
+      "meaning": "to measure"
+    },
     "はなす": {
+      "seq": 1562350,
       "meaning": "to talk"
     },
     "はる": {
       "meaning": "spring"
     },
+    "はる:動": {
+      "meaning": "to stick"
+    },
+    "ばつ": {
+      "seq": 2197150,
+      "meaning": "X (wrong mark)"
+    },
     "ばん": {
       "meaning": "turn"
+    },
+    "ひとで": {
+      "seq": 2194790,
+      "meaning": "starfish"
+    },
+    "ひょうし": {
+      "seq": 1583030,
+      "meaning": "rhythm"
+    },
+    "ぴっと": {
+      "meaning": "pizzicato"
     },
     "ふう": {
       "meaning": "way (of doing)"
@@ -1396,11 +1602,39 @@
     "ふとい": {
       "meaning": "thick"
     },
+    "ふり": {
+      "seq": 1361130,
+      "meaning": "pretending"
+    },
+    "ふるう": {
+      "seq": 2037010,
+      "meaning": "to swing"
+    },
+    "ぶろっく": {
+      "seq": 1115010,
+      "meaning": "block"
+    },
+    "へる": {
+      "seq": 1263120,
+      "meaning": "to decrease"
+    },
+    "べすと": {
+      "seq": 2856634,
+      "meaning": "vest"
+    },
     "ほか": {
       "meaning": "other"
     },
+    "ほこり": {
+      "seq": 1565750,
+      "meaning": "dust"
+    },
     "まいる": {
       "meaning": "to give up"
+    },
+    "ましん": {
+      "seq": 1127600,
+      "meaning": "race car"
     },
     "まね": {
       "meaning": "copying"
@@ -1408,8 +1642,16 @@
     "まわす": {
       "meaning": "to turn"
     },
+    "みそ": {
+      "seq": 1527040,
+      "meaning": "miso"
+    },
     "もどる": {
       "meaning": "to go back"
+    },
+    "もみ": {
+      "seq": 1568360,
+      "meaning": "fir tree"
     },
     "やあ": {
       "meaning": "hi!"
@@ -1420,16 +1662,34 @@
     "やられる": {
       "meaning": "to get beaten"
     },
+    "ゆする": {
+      "seq": 1584985,
+      "meaning": "to shake"
+    },
     "ようい": {
       "meaning": "getting ready"
     },
     "よく": {
       "meaning": "well"
     },
+    "よそ": {
+      "seq": 1605940,
+      "meaning": "somewhere else"
+    },
+    "よそう": {
+      "seq": 2122340,
+      "meaning": "to serve (food)"
+    },
+    "よにん": {
+      "seq": 1985310,
+      "meaning": "four people"
+    },
     "りこう": {
+      "seq": 1549550,
       "meaning": "clever"
     },
     "りっぱ": {
+      "seq": 1551790,
       "meaning": "splendid"
     },
     "わかれる": {
@@ -1450,5 +1710,733 @@
     "たばこ",
     "いえすさま",
     "かみさま"
-  ]
+  ],
+  "zenbu": {
+    "ja:baibai": "011c4f3576511535933acf08f0ec44e6",
+    "ja:inaiinaibaa": "c7ab2130b4892c398e47278148e49085",
+    "ja:douzo": "e8501184ef7ddde7c60ef97cfc8b8349",
+    "ja:choudai": "05642a3b449e521311df282f25c769a7",
+    "ja:mama": "d4fd92c00268d5b3b1bb0d6e453b059d",
+    "ja:dame": "2c60e9a22334c6140cd15dc42248962e",
+    "ja:itadakimasu": "45bbe04eb717c59ed533c6df51685030",
+    "ja:papa": "0fdb2c1f54f56f257e4874778dfe88c1",
+    "ja:gochisousama": "36e7053129094ab42c05c04788cfe1dc",
+    "ja:aita": "869a326ef785e9b204c8acdbbd05adb5",
+    "ja:hai": "a4f80246ab8a717bd00557c2de706799",
+    "ja:wanwan": "98926421956765ffed928c296cbdffc9",
+    "ja:banana": "267495a8d8739f9b0bebe6e53e478900",
+    "ja:dakko": "ec771451f177607b478dce93c5e525ea",
+    "ja:nenne": "20f07b89a5640ec959cd4d595d27376a",
+    "ja:nyannyan": "969ce5933815a34e8a4f883477baca74",
+    "ja:oichii": "9041d21527f4dfba2395ff8cf8aac769",
+    "ja:te": "26e4269aed87044b4eadea0b3f540bad",
+    "ja:arigatou": "aead518e84274687eaf56db5618ffd7f",
+    "ja:booru": "79d3eca6162a1bece6a0d90a63e593b8",
+    "ja:gohan": "100967afadafc009ae9a18618de4ebcb",
+    "ja:kutsu": "c11601455f8593ba5c933728a5332d96",
+    "ja:ocha": "73b2115186d3e9d8f8777967deed78c6",
+    "ja:oide": "b200a9f131a857df063f8d85dcff6a1c",
+    "ja:oishii": "49672e3a6d236d70b983796905b9320d",
+    "ja:otete": "6fa6e5d7e377874605530a67c4ecd999",
+    "ja:pan": "32589e527e2c91ed97db54acd320c813",
+    "ja:aaa": "d3a90a9ec13c96ba8652659264ded5a8",
+    "ja:ehon": "a4763daf8a6eaa5864dfce1b7b506f35",
+    "ja:itterassyai": "cb032f0952c24ca637aa79aab0ef5409",
+    "ja:kuruma": "77f7e3b032090284623ed627e35cf16a",
+    "ja:kutsushita": "650d2db52722793102d466ba7d2fb59f",
+    "ja:ofuro": "fa8ff66a5a671aed75f7f22c15e83c1e",
+    "ja:omutsu": "1046a50ed4553b457234050f067dccc4",
+    "ja:taberu": "042e07f7052f611fed33ddddf37f55fd",
+    "ja:nomu": "262ea7b4342d41837de1d4302b25b5a2",
+    "ja:jyouzu": "858b12c1c4d649cbc8835f56197b17a1",
+    "ja:atama": "d33af58b8a03068fda3239736407de6d",
+    "ja:inu": "681bff8274391329f3ce9ca80a4e04b0",
+    "ja:oshimai": "ed5b656bd02fa7cf243d0f7296cb4c20",
+    "ja:haburashi": "f8538e23f8220b7368f1ef087cc8fa0f",
+    "ja:atta": null,
+    "ja:ashi": "5ab6d549ec324774b25024db6e1c1134",
+    "ja:densya": "c4e601713d815fa3df0de5e56735122d",
+    "ja:isu": "48a0383ae8e5c53582c6ce82ec4a2493",
+    "ja:kukku": null,
+    "ja:nainai": "5428ef5a4d3e2c53b201df84a3a83795",
+    "ja:onaka": "b4bb0ac8f04910d0790d52cbc042041c",
+    "ja:unchi": "fe328a83d167da40cce37f6c61745cd6",
+    "ja:neko": "59e7e7802475b49cbe31f60aff9187af",
+    "ja:neru": "3ee73bc74b631954edbad00428460bd4",
+    "ja:ohayou": "677d64413e5cc9000d90da878c288587",
+    "ja:oyasumi": "3836990b63bced854052f659bad02f97",
+    "ja:osoto": "afa878fdb5e42a7688a7de6379ea6b97",
+    "ja:manma": "d1ce45df7bf08bde9fba2c2869ae6252",
+    "ja:me": "70ac68cb314b451e454bae957074c6a1",
+    "ja:baaba": "c7fe0bd58684c9e75a8a74bbf492882b",
+    "ja:boushi": "1abd325cfee8f3c755ea84b5a8fa860e",
+    "ja:happa": "d890c5c99fc1541a3319991e8104b5b7",
+    "ja:ichigo": "2cdc36e0336cc282e6cd446e0041f162",
+    "ja:itai": "b558314aa15199874c2f258f5a421f37",
+    "ja:kanpaai": "647433891edf7dd314ca32a832820c28",
+    "ja:kuchi": "294c430a92f9f3f7b77ff7c0f3e63e44",
+    "ja:mimi": "d2eade511c57ffcb52283c3d767a738a",
+    "ja:mouikkai": "0a2085c2f81eb14bfba0fc3c36236b8a",
+    "ja:aruku": "577a2b8a97531e9f6128c4be0eeb21d6",
+    "ja:iku": "02b555a06b217e79bca2d442a5a03d86",
+    "ja:koppu": "ed427eed1a27ef559d2ab589b1b538fe",
+    "ja:onigiri": "d30568f7b7bead54de6797d964ff6bab",
+    "ja:oshikko": "a298e4f7d44fb8482862e7ed3eb2d7c4",
+    "ja:ouchi": "570a1c7674afc9d875f3aea38d495bec",
+    "ja:udon": "3d21af3223d87b07131ad76c3aeee44b",
+    "ja:yoshiyoshi": "064601fae861651976e5b7bd547dd8f1",
+    "ja:terebi": "8fba7d1668c6ef8b821ac01d5071b24c",
+    "ja:omocha": "f8101199074eeedb7ad3a2e1f064df45",
+    "ja:arau": "040cef22a24ac70fda5a96bd78b1cf2e",
+    "ja:haku": "82e61bc20bf9e90a1c767869a5248e64",
+    "ja:katazukeru": "dfabae6f627b0d22619d297b4cbd9c86",
+    "ja:okaasan": "091b9106467bdc6ec7be1758359ea6c2",
+    "ja:kiru": "1a75b65c93eb371b798d272cc2361a17",
+    "ja:kiru2": "98f1821ccd0be1004f20c348ab90df47",
+    "ja:konnichiwa": "4e5300d8c3ec437367fdc5e36f09010f",
+    "ja:nugu": "c72cb5d17170f9bf53eab34f99c1206c",
+    "ja:otousan": "057229e8aa8abb676718f81603fe79b8",
+    "ja:ponpon": "cc4bfb82daa8eac2959a59a13f999743",
+    "ja:suteru": "1dc152fef5c9d8a31457796c0704dc18",
+    "ja:suwaru": "45a98e61b8c293c35a3a16a2a88f96da",
+    "ja:tatsu": "fefbaf2c551410f8d2c0180c44a5e5c4",
+    "ja:mottekuru": "7a961674058010d1362a86ce33822ca3",
+    "ja:acchi": "8460b3c3a958d4d4e5087a1035e422d7",
+    "ja:oshiri": "8a40761cc5e0e7caf28252f815c13c5a",
+    "ja:akeru": "1098fb4172faeebfbbf6f5e65d48139f",
+    "ja:asobu": "a759e5eae83427d466f90c6eb88db3f8",
+    "ja:jaa": "3dbd2e6505f2c890fec53915de84a361",
+    "ja:jiiji": "a463f2407bf54ac432fb8bcb389ec79d",
+    "ja:kawaii": "55345df5a21ee4b342589d5b499e5e95",
+    "ja:kireikirei": "b058fe965353d8fb6895fd6bbb945069",
+    "ja:mizu": "722c94624b09c10ca07a96c1cb03701f",
+    "ja:toire": "9123c86710b0f1c794650664161dcefe",
+    "ja:ha": "00ffefa3c8ba83f7d225d859cc812837",
+    "ja:hon": "6245b12a543fe049cb5c9e623e12fb75",
+    "ja:kore": "52f4294d28f50f0385b5e036d7e844ba",
+    "ja:tissyu": "50107fac84c61873198f5a6e4e2fe7d5",
+    "ja:daku": "d32f0eeda2faf2eeb4b4f9531f35eab5",
+    "ja:denwa": "391f0f7c8f6aaa4fea13d467f4f86835",
+    "ja:gomibako": "1aaaa55d0f4e5ca4822c3f062d5091d1",
+    "ja:ireru": "d2df5876c4a4b2ac93bbba62729c11d0",
+    "ja:motto": "3e77e16456efb5f67dbe87b7cf7a003d",
+    "ja:fuku": "270e5b6b9b70377cd5d5aa591b84e71e",
+    "ja:nageru": "011b1e0b8590f035b9b7621d40ee01a7",
+    "ja:shimeru": "5977bbca20d54a5153dba49646aa4c42",
+    "ja:fuku2": "0e497fbc4983505899e546a9301335dd",
+    "ja:basu": "c852b88063ae12efaaef51355a471bc0",
+    "ja:gaoo": "af0b57e838c52b4e81fcad823254c307",
+    "ja:juusu": "9299f9855dc623f079ea3c73dd1810ac",
+    "ja:ringo": "87b6dff3774f8f660b20da22bbd8aef6",
+    "ja:supuun": "80edf1eb7335744d90edb0fd6faedfa8",
+    "ja:yada": "469c07380248d37e2912f16c83ef3326",
+    "ja:zou": "6aa8ad98751caa1a9dcd0332c1a67e0d",
+    "ja:gomennasai": "5f4f311f7e21c90f622fa6bb9b79b527",
+    "ja:hikouki": "01900a03240212332c8ab8dfc80f68e6",
+    "ja:iya": "d8f87549cdec62331163ac54c9be479f",
+    "ja:kaeru": "b7935b4e1ef6e8de7032f028644b991c",
+    "ja:kocchi": "0596bc0b3e8e98f3f63a71e53440fe22",
+    "ja:kuma": "c4845f9b02f8d25211ed2a4606fc701d",
+    "ja:panda": "f60861e7f5d6c2d812f49a1a1fb0f018",
+    "ja:usagi": "0de1199b38b48167d89129ec33604e67",
+    "ja:enen": "e814e350797ea61e89fd179011f1802f",
+    "ja:kaeru2": "4bd8cdefc834f5588c299866758cd048",
+    "ja:kaidan": "eff9c82562ab327e2d26b3a4d9e9ad27",
+    "ja:kouen": "dd3cb7f6c283a8ae1b1c99ce485f81f8",
+    "ja:megane": "ecbc5185c3e3d3b91fce31243c2489ac",
+    "ja:osara": "029cebd374934313975f346d700fbd16",
+    "ja:suberidai": "9f99a99f3dedba04b5002d17f7c6518b",
+    "ja:doko": "628ff17f0d1999707460fc690ac6dcaa",
+    "ja:futon": "b65a2bb35adf29b02aa23ec828ad9b17",
+    "ja:hoshii": "b95905db517f646af84a64d865c6828c",
+    "ja:kaban": "1473e75cb345f196939f4176316d1908",
+    "ja:moshimoshi": "1203f29de750ae6356d131e5a2124d71",
+    "ja:motsu": "8733544dc988feb1ec23f180ed1110c8",
+    "ja:noru": "6cda47931883560d125812fd10a2ac6b",
+    "ja:docchi": "75eba577019f99ce98381bc106f8b7d1",
+    "ja:genkan": "8f5648e0e3f86bd282c0c166ddad4b1f",
+    "ja:poon": "8d922706c0e77a815219e9195cbf757d",
+    "ja:buubuu": "9e27ffb688ffafe504a2acb91f4029c3",
+    "ja:ame2": "29595383f3924b6652e6f4d0163154ad",
+    "ja:atsui": "2237cc84c3d1ab52ec3086dce23da3d3",
+    "ja:choucho": "c89bc8d79270f34f8646a9661817fc20",
+    "ja:gyuunyuu": "abb9975b42101f80af0d323e2db83e12",
+    "ja:hana": "82de6203f7ac7058f69c4bf1a7afdb08",
+    "ja:nai": "3d4908f75d7b71234e20d190717d957a",
+    "ja:ninjin": "cb7ef93db500e6064597ed1249e04c61",
+    "ja:sakana": "fc543f2c5506a6d4e4b187e858cfeedb",
+    "ja:aisukuriimu": "d5308dd82f62578cc042194c19f6b3c8",
+    "ja:akachan": "affffa64d62550ba78be8dcfceac4b10",
+    "ja:akai": "d98acfad3f49fb159afd26e449a22c35",
+    "ja:aoi": "4ad52925f10de4f47d9672c0c0125ea6",
+    "ja:ari": "686c921946d63b38a664658751fe9b46",
+    "ja:aru": "45eefee1383a89cb3c6287032622e6fa",
+    "ja:budou": "68c838f6394ce228cd41a0e5a1cb9cac",
+    "ja:chiizu": "7815a6d4c54cfdc594c31d320b2669b4",
+    "ja:fune": "65b0a05d60072c65581391cc82a4bc0e",
+    "ja:fuusen": "5e578f84892d5d4600c43ba7df9d97ce",
+    "ja:fwooku": "6b71407dd7880efb23dcdc838f8ed969",
+    "ja:hana2": "9061127f381d4c2c1666bd910556c0e0",
+    "ja:ichi": "dc589b305a8ec7669e47014820550c45",
+    "ja:iiyo": "8a9c55d3661542f3cade757c8ca138f3",
+    "ja:ippai": "9b63ae3deb49218356bbb64579216a09",
+    "ja:ishi": "09977c7c686cb2f5e730f944757d3fc5",
+    "ja:issho": "e27cc8c4dd9ea4d5cd8ef8df7f7002db",
+    "ja:kabocha": "1c859d29976d337ea6d8e0196deba42f",
+    "ja:kame": "c422f5811467208423a6be396e24cecd",
+    "ja:kani": "5365c8a177471a639bf9230736643bdf",
+    "ja:karee": "904003047258088c1a91c2b9eb997ebc",
+    "ja:kasa": "209cf007d7f706bc7d2d3733f7439e1d",
+    "ja:keeki": "b06be94b1c756e71189976c21acf7cca",
+    "ja:kirin": "4bfc19d7e563e47aef00bbd59acf919a",
+    "ja:koko": "4b2a39fc7ba4cea15a6a6e6be1cfaf3e",
+    "ja:kowai": "81feea913be8cfc862acee3a1c60d3b9",
+    "ja:kyuuri": "bae014feb78ef1a3f293a9d350ee6608",
+    "ja:mikan": "48f2f8af30c670787917de8e52814ec3",
+    "ja:momo": "635b6635de4a285dafb7a660fe415eb8",
+    "ja:moo": "7274871a49a2ade9163ab0ab3b3a981f",
+    "ja:nattou": "d396ab2b612342b212847627809a8511",
+    "ja:oheso": "3e6d178cb1389ea96b9edaae927d89a0",
+    "ja:oimo": "b76b1b8a91418289cc5881195ae56e32",
+    "ja:okashi": "4d176d33e9fa9c0076b2bd62fa61031f",
+    "ja:ookii": "3b149744f4f2de0083f4f74e71b52323",
+    "ja:otsukisan": "5c385a6dbd5187b6abee125da4075a54",
+    "ja:outa": "f42dc90d5110bdadc2e37dbb7227b2c9",
+    "ja:oyatsu": "33a5968e166573f5a6eece027c1d82b3",
+    "ja:pengin": "793bead3457156b8181ffe5770ca9813",
+    "ja:raion": "75a3ae4f2c7fd25abc3e5b489229cfad",
+    "ja:saru": "1f3855989553b15e366a9a6af4668a8f",
+    "ja:sensei": "72309de2d19aa24aa677dfba2428ff13",
+    "ja:shii": "9933da338a8ab97f0327ada3be9975ee",
+    "ja:suki": "9e6cae1cec1f8db2f36d808337436d8e",
+    "ja:suupu": "62cec88c37daf8b31774c02a3707404b",
+    "ja:syupoppoo": "7dc45336bc90cc0a655ec3f8428ff892",
+    "ja:tamago": "9d8f4ce1d618d84960ded7c47fb23d1f",
+    "ja:tomato": "2f4b8a567761947dec8a85b84b7734fe",
+    "ja:tori": "f0b6f01286ff9488dfabb1cdc71867de",
+    "ja:uma": "81ad09583edd23e52ac61a9d92ad65a2",
+    "ja:un": "468d59e82f208f6fd2b22d5f7a115a76",
+    "ja:yooguruto": "61ab14418a753a43cbef2fc331a9f56d",
+    "ja:zerii": "596c23a8eb9693e06f4b74b6dae06658",
+    "ja:zubon": "53b877e0b503b9283e2f6e26e23d9934",
+    "ja:amai": "faaa92283811bdc421d52b98b36fb467",
+    "ja:gaagaa": "cd3ded7b62003a2ccc0b514a6af52d00",
+    "ja:hoshi": "fa6121fe8d54fbc89bd3df834468bea1",
+    "ja:kami": "b82dd3f16deb0088cc7bf65d8d06c365",
+    "ja:kao": "ed2b679d22c67b0c026faceffb4fb011",
+    "ja:meron": "4609f99f365ec176388727403ba260ad",
+    "ja:mushi": "9ed8d36e9c28be1307b89602efa91dac",
+    "ja:obaasan": "abc16fff57ab9c63fe9074cdfd9c1b4f",
+    "ja:ochiru": "8652eb87cbbf71b5dd9105504daf2d73",
+    "ja:okiru": "1855b1ddf4a3790af26f8440ff6d4d06",
+    "ja:shoubousya": "c48743bc715940374954deacbfe50cb0",
+    "ja:suika": "e7f7314f549287e7b32a6d0c4ac9d7b8",
+    "ja:toufu": "66aef24d8ef0a32f62dea451c0fbbf6a",
+    "ja:tsumetai": "915be8d59ae927049348e9fb4369b0c7",
+    "ja:buta": "af47346b22b71d9612f965b7593d31be",
+    "ja:buun": "9740ba72fc221fa1ad2bf6d653e10bae",
+    "ja:hamigaki": "37e6a63f443e5b19daac760efe13204d",
+    "ja:hanbaagu": "ebf05e91e9241e49ca80cc4136ea55f1",
+    "ja:hashi": "460141b13f8313e456157a2663056429",
+    "ja:iru2": "8647047758cffbea50d72922fad277e0",
+    "ja:jitensya": "f3c85653a378ddb778d3186d3ecd8f44",
+    "ja:mame": "99b7857d187baca6a37f0cdb783ec521",
+    "ja:nori2": "678d2a2fde0467f7f808d29ff98534cc",
+    "ja:omoi": "18cb3e3612565efc2bdb7f4ca172a9a0",
+    "ja:onaji": "b53c93e6f147069263e03b69c7724207",
+    "ja:oshigoto": "7c21ae86d2f92bd7cba0b953503ff8cf",
+    "ja:pantsu": "a5225f12abc294348d5147a5652ca2bd",
+    "ja:piiman": "b1522076a03a0e384d350172d4d8e52e",
+    "ja:torakku": "4ad7dc53c7dce3ff9c9a149ddcb95497",
+    "ja:tsume": "20a821e8a8282a7de53cf9f4a163cb0e",
+    "ja:yoisho": "afbf94b8a58558696c6e73b927aee615",
+    "ja:doonatsu": "f73815ed26e010cb10c523d5dc3e7ad5",
+    "ja:kagi": "8334ea041e1ec2ae9062426de96e85e8",
+    "ja:niku": "52d538fcfdad9faa65f874b654b77121",
+    "ja:onbu": "42916e7dabc6dc81292b5a253ee6def9",
+    "ja:taoru": "5baa5971737181d30a705364b2d19469",
+    "ja:are": "ee0607b6301f85c9f5a3abf1f86df3eb",
+    "ja:baiku": "353ba436ab8f8b61597359e14306b789",
+    "ja:buranko": "2e8beb51980515efc01589dfcecb9926",
+    "ja:chigau": "c6da8073a189539b1bcc31346ba8852b",
+    "ja:chiisai": "0eb3d750cc304efe56e34c841789e557",
+    "ja:dekiru": "4bc5fe2e4e25270ac4a5d88364cd2d70",
+    "ja:doa": "82dd168f74bf06f1704fe335b25b141c",
+    "ja:ebi": "6c191faf4b772021641b25de4b8146b4",
+    "ja:hasami": "8335b97876bfe1a6558cb4f2ff525502",
+    "ja:hebi": "5f2c59a1d0bdafd94b438543beed2410",
+    "ja:hoppe": "846fd17ae795b7bf8153afdd3530f87d",
+    "ja:hottokeeki": "32503b91bbd816bdcaa359fb6ba49cba",
+    "ja:kaakaa": "c8f8860655ad098f8f86b8c45548787d",
+    "ja:kayui": "237079ed10ca6dd1c6bb332b256d6f41",
+    "ja:koon": "a730ace014c8b8e38aafec43758fa97a",
+    "ja:kurai": "4bd133853079a48d97d7b4169ad6bea7",
+    "ja:kusuri": "1e374bd4e286c7ce97458f2b3e684a03",
+    "ja:mada": "8550b3929559da3a5e8f262fed1f5ad8",
+    "ja:miru": "7f490a9c9c0da94f4e9474f4efe74be1",
+    "ja:naku": "02e929fdbab022412942f7c1e3db49a1",
+    "ja:nasu": "1bed670f9539adb10f239596e9a11c72",
+    "ja:nemui": "9c5805cdd6b99d41516ad3b9fb145dcd",
+    "ja:nezumi": "302caefe4f6df93d3b33b1623848f9a4",
+    "ja:ojiisan": "a1e33115041fc635940785e526349407",
+    "ja:okaimono": "901539b71620d05d07b1a51bc5915b96",
+    "ja:oriru": "3db4397a5198e6ca88096884380287b3",
+    "ja:owaru": "4d123bc63ebf22f9d6158356b9173750",
+    "ja:pajama": "7acaa49a4700e63ba9c14478dac137b8",
+    "ja:patokaa": "349a9ca47f086316a4d5285e8a9ac726",
+    "ja:pazuru": "0d81756a7c151d553b2890f9ff6c0b96",
+    "ja:shabondama": "81c6e114f144fa2d7fcf5cb7ff32003e",
+    "ja:shiroi": "c977192874f77af27be0048434db0084",
+    "ja:ushi": "eed8b2639d6446e4472942d2e8559cd0",
+    "ja:yomu": "132ec115831c1cda3588d31e99b30ead",
+    "ja:yubi": "809da7acfef7127f02e3961f4a34a6fb",
+    "ja:ageru": "10c0fd2dd945cbd6907559788a73dbce",
+    "ja:ahiru": "ed6f15682d118ccdc7130d542e382549",
+    "ja:akarui": "01972bc856bd4a24c332d830ebf1562a",
+    "ja:aret": "fabb9fab3ab6dbfc9ab8fc45daeea39c",
+    "ja:asa": "4637886b489d66df1fb1faa50a7b90d8",
+    "ja:at": "bf97e10bc9c91218a5490e84b46a8e2c",
+    "ja:atode": "b091e7ef891a9fcf135da4cf9b84b2ca",
+    "ja:botan": "5a1078d8e0ee55d05cb15642c460be48",
+    "ja:buubuu2": "9e27ffb688ffafe504a2acb91f4029c3",
+    "ja:chokichoki": "48b0d47c60a83026bc5091cb3fac1b89",
+    "ja:chokoreeto": "c880eade47df5e1ee4ed20b1cbc718be",
+    "ja:chotto": "852e48c814e60fc0602c9cbd8db7b73e",
+    "ja:cyuncyun": "7c00414edca7e601fa15cbfb998e20af",
+    "ja:cyuucyuu": "f05323bfa836f1de7175616ed1ec376e",
+    "ja:daiji": "e15cb261ec869d9ddd6e1483eea7be51",
+    "ja:daijoubu": "c3193814f37d95b35a0a53a5fb46eb0f",
+    "ja:daikon": "dbc850d0683e70e191ec99928043cc1f",
+    "ja:denki": "ef5231a6a6de01f4aa940548a1f37db1",
+    "ja:deru": "f22271434f621f1ba9af286dc296b53e",
+    "ja:doubutsuen": "8a658793855b4abce088cf700dbb6c9e",
+    "ja:epuron": "bda798a1098cbb19ac289130afe3d379",
+    "ja:gorira": "5f0200539b0785a13c2db5b99f9d0102",
+    "ja:gottsun": "2120d468c6a5f599223090e95980b247",
+    "ja:guruguru": "b8315583d02c8747ef60e4bff81225d6",
+    "ja:hachi": "68e9435fa79428e784d258b7760ba7f5",
+    "ja:hairu": "c78ae645968bfa3a8b664c3652e1a533",
+    "ja:hamu": "1359a257793fe16ef0461ae95ce57008",
+    "ja:hanbun": "119a90bb90123441667e6c18818f9d56",
+    "ja:hashiru": "a89e3599bd864035f2098d6688c307e9",
+    "ja:hato": "fb3e35d0ee46d68842c7a4fdb50d8598",
+    "ja:hayai": "bcf03d1e736ca05db28685e15acd8d2f",
+    "ja:hitotsu": "8105b962edce669a27e243e169797698",
+    "ja:hitsuji": "178e9e2cb6702f9e9069b6b1a784e929",
+    "ja:hiyoko": "aa21158d0762a40bfacd16657714f1e8",
+    "ja:hoikujyo": "30603fc692a587821e546f95af5eca35",
+    "ja:ie": "6f54be67247dcd72328d454c302c328a",
+    "ja:ii": "d04b57414d38acaf22aa7a862d705a1f",
+    "ja:ikkai": "af094885e74c7b168e902d04d629b54d",
+    "ja:ima": "8663228a2d9e6fbda5923f927d844d7c",
+    "ja:iru": "d12d09f1107aef0f7d43b54b62f0b7e1",
+    "ja:iu": "f29080a71f7c90fd3a74d41ae1cac271",
+    "ja:jankenpon": "3d3fcb5baa35b0bb0c3e52373b134c3e",
+    "ja:kaaten": "eaa6b4d6d722cca209e51614b10a9779",
+    "ja:kaba": "6d2ce70d06d54ec43272c477f53d09f8",
+    "ja:kaku": "a6fca4746fb6d90f45efd30334c8536d",
+    "ja:kami2": "b53f2c05ce24760e601824d8f1a9e5e4",
+    "ja:karai": "87e85f13f9f1cce04435f86510f94fe6",
+    "ja:karasu": "05df40d98aa9ae1d1434f6bce5e3dfdf",
+    "ja:kasu": "14f7bc212f475c456087d4e53548d921",
+    "ja:kata": "e9519a36ba46a2b22dfb0bef0542e0bd",
+    "ja:katai": "b9a0d0f86a87ab83826418244981e10c",
+    "ja:kau": "d02c0e432941aa528593ef408591fd5f",
+    "ja:ki": "9d96f8c4c352879d9774d3361b12e432",
+    "ja:kirei": "66ddbc836cfeb47e96cf66e64fa38411",
+    "ja:kitanai": "0c9a5c1f9586d2a585d37157979d0182",
+    "ja:kitsune": "2b12482c32cdf5cc75df19934ed6077b",
+    "ja:koara": "c594a008fdcbb4f06b14fb634bb5efcb",
+    "ja:kobosu": "1d94956835ca13da4f599c973e04187f",
+    "ja:kokekokko": "7ce3c5f5f8608a3c7369c437462a1104",
+    "ja:koohii": "0345e1c1134ffd5d3616da4973deb562",
+    "ja:koori": "074f372e0d4cbb4d4a8d73bbc90c7c76",
+    "ja:korobu": "0e6801be9b62f86b3ccd3486b46f58b4",
+    "ja:kowasu": "eab55b60a522abc6d183722e92d280a4",
+    "ja:kubi": "12d35ca251f9cd71c2cfe53bdcc332f9",
+    "ja:kukkii": "b91fa71b469b9c0ba1cfffb83696e42a",
+    "ja:kumo": "5649a8ec75d9df1e853530cceae4df09",
+    "ja:kureyon": "6eca21128c54e965a0973d4991d8830a",
+    "ja:kuroi": "67c3fb5cb5128dacabdb6daab4bcce7a",
+    "ja:kuru": "16db9637a938ad5a41287787d44a7231",
+    "ja:kusai": "7f20c15ee734903357066c9b3605ee86",
+    "ja:mado": "356ba5651e3899538b4bb58dcd3e1e2b",
+    "ja:makura": "acf3036a10e652f02558a3913660ac98",
+    "ja:marui": "40a274cfb40e1c8b9185e0507d09b445",
+    "ja:mata": "dae593e6c333c4ee156d9c0ddfb388c8",
+    "ja:matsu": "4695f3aa1165c3989791f9ff9515bd86",
+    "ja:meemee": "b62c0c3601b381d813bedfb8ffe00052",
+    "ja:midori": "9b20a21adad030dd59c4eb8e493a3bc7",
+    "ja:minna": "aaa5c70f1a83db7cf3bb939ba1a18ee7",
+    "ja:miruku": "37c5bf97281cf4339d6de4f0ecf5e114",
+    "ja:mouhitotsu": "9293db374c133ae80b41986a52b9255e",
+    "ja:nagagutsu": "524bbae0517507cb424076817abd86e3",
+    "ja:nagai": "762056d840ad466d3606627380acc794",
+    "ja:nani": "9686ab4fa9cef25605421475ea3dc063",
+    "ja:nee": "aaa66189b5c4e83950d90bd7e49f069b",
+    "ja:nureta": null,
+    "ja:ohisama": "e40775a886a849fda6d57b883a3a5808",
+    "ja:okane": "9396c7cf54d806d0c937cc874e614aee",
+    "ja:oku": "867ee0c084dc70c9262dda3804afa629",
+    "ja:omise": "aea73f254e569c59b353dc42e0caa449",
+    "ja:osu": "130a32e5571e9aab50765febdda81368",
+    "ja:otomodachi": "bc4b4a1512e09ea4ce975833c1c2d8e3",
+    "ja:pakupaku": "03ba65b764dcbc666f991c8fe4e3d291",
+    "ja:pen": "c3f5a3ff66e78bc91fa9061eca41d075",
+    "ja:purin": "300a949764dbd255cd5f848d66d14389",
+    "ja:puuru": "2424f31803b8999c4a25bdb99acbe908",
+    "ja:reizouko": "d32ed8e48e9f5018141399119f24775d",
+    "ja:samui": "2696d3e88b189f2b2c8d37fbe82bcef4",
+    "ja:sandoicchi": "4a29f91031506e00b55e9e128e481bba",
+    "ja:senaka": "1e6106ea9b670a74ca592cf5a072d2fb",
+    "ja:senbei": "5e0c6dc595d896bd61103e993a776ab2",
+    "ja:shiishi": "bfdb266312a9b9b5328ef3e2047ed455",
+    "ja:shimauma": "9cdd9468d914e02b6df156d101c7c712",
+    "ja:shippo": "05847aec83e9527a468389df5e6bc4b8",
+    "ja:shita2": "c47143b104cc96d035056990cbdca738",
+    "ja:sora": "f10d195f034f7c901e70c64b2ee5a5cb",
+    "ja:soto": "afa878fdb5e42a7688a7de6379ea6b97",
+    "ja:soujiki": "684a2a051917633317c01908dce00b88",
+    "ja:sugoi": "1aedbd0dda7f92d466387b4b0cc6cd20",
+    "ja:sunaba": "724c32a7dfac96494a7eb0062008cc58",
+    "ja:suppai": "43b7a2d8280ce4d900ee099d8fd8aa73",
+    "ja:surippa": "905fdc836e2652448e84f35399a6201b",
+    "ja:suru": "27b712d1aa61f1de61ebf3c7eb9ef070",
+    "ja:sutoroo": "dc33d383ac5189cce11772bc1c6b9cdc",
+    "ja:syawaa": "978c3b85e6e39730d8ea777018a3b159",
+    "ja:takai": "380d957d6f36dc2e2aacdb743198d104",
+    "ja:tanoshii": "2f123db42213adc8ed073083ccc2b2c3",
+    "ja:tanuki": "fcce99a7cc579ba0309ce3a3253c425a",
+    "ja:tataku": "83640fc1773af8c0414f6a09272d0088",
+    "ja:teeburu": "9688d502dc0e0010b5514c2b7b8a9057",
+    "ja:teepu": "8d3c4c51320e2fe6cec7aa602b5bb063",
+    "ja:tobu": "0d1f9e970daffe002a540a64842dd6b4",
+    "ja:tokei": "380706d2aa1511db32f209e3e0764336",
+    "ja:tora": "c8bad2f12a4f3e17c7588a0714cd51b7",
+    "ja:toru": "9e3fb19c2d7e3f8c7c16b112a98b9901",
+    "ja:tsukuru": "361fcb2dcfd04561b64db00eb3f978d4",
+    "ja:tsumiki": "98fc78fd647aab4d7113b20e8ba43697",
+    "ja:ue": "70f4ab00bf38722867ef3ffafbdb70be",
+    "ja:utau": "5407d0ff568ea7f6afe025c11be9aad1",
+    "ja:wani": "5ef0bb8b43bdb3b5630c13d80ca6d7f8",
+    "ja:warau": "3d820648625a4027ac8e3ea5f3430a40",
+    "ja:yasai": "acc70e01c66a74c07be4319286bfba34",
+    "ja:yoru": "a1ac87f290a2e64884d8194581ed52ab",
+    "ja:yuki": "dabf9956d5f8efcb42e7be7ac014e9d5",
+    "ja:zenbu": "3550199fdf357c0b0d27f76a4c0436df",
+    "ja:ame": "7275dbda3dc6011c1ac377097cdd6583",
+    "ja:anone": "8b918fae600e7e980b06d9224cf0c01f",
+    "ja:ashita": "cf762540b816b26a71db57aed1559114",
+    "ja:asoko": "a53372e20f5e6cd38cf8ba82e9d41038",
+    "ja:baketsu": "ccc1a2e1150a3f64e4f1e043be4d8783",
+    "ja:beddo": "136d7033dfe3fb1326e57426e044411f",
+    "ja:boku": "a6af8452cff4495733137e23d2332f7a",
+    "ja:butsukaru": "25958c3e34fade6fcf380e6499abda2d",
+    "ja:dare": "149ae08b4c88115f74c74ad4d158261d",
+    "ja:dasu": "4e3439874d7ef86bee7b4aef4f7d309f",
+    "ja:denchi": "acdcd083d1b784fb881a642a8a932c98",
+    "ja:dore": "5fa40a0d2dec6954940fc2d091ba552c",
+    "ja:doubutsu": "f84e59984badcf1a1ef4c777ce4cbf9c",
+    "ja:e": "ae349c5b43a0445f9b3ee4768626d0f3",
+    "ja:enpitsu": "876fb048beb136a8eff1a5cf1f95246f",
+    "ja:etto": "b89e61329fc9018ab4d272750b90fd6d",
+    "ja:genki": "d3450f6ef9378b5fc4dc7a9a673ecd72",
+    "ja:hako": "9a3efa4a969935f3c580136c498b21a2",
+    "ja:herikoputaa": "c4b7bf317bc688d3efb9d40a089ae468",
+    "ja:heya": "cba3966e192a663f2e5b7f32ad684a6e",
+    "ja:hipparu": "8d6e24a7ebec3f170bd0be1969fcc2fb",
+    "ja:hirou": "cdd5c66e94bd17c3ff4227c65489e32d",
+    "ja:houchou": "68e17c34e9e398d63b89871539bbfc13",
+    "ja:ichiban": "aeb2033580d682f6502418f540fd5810",
+    "ja:jamu": "f9b70d4cf9b5f481c6bdf6f150154f03",
+    "ja:kaburu": "ae8ef745f69742b357a691a6e4912263",
+    "ja:kaisya": "2ca2d3d17ea13458f7316b205d3071a7",
+    "ja:kamera": "2a9780b31d28dd37f3b0616428ee818b",
+    "ja:karappo": "eed2aa64e26a559eb49825fb574f15f5",
+    "ja:kawa": "ac4bfe938509d4d27dd7b70cc8b7a70d",
+    "ja:kawaisou": "a7c1ce3c01f26bf6d9f9fb5c18d95fd6",
+    "ja:kaze": "0c93a5d757ebf72736b7a71d6eba0e07",
+    "ja:kega": "e6df0e170e3d76aae4d41c3c4280a3d6",
+    "ja:kieru": "f046ae5c3b9f9bd7b799ae66aa972a5f",
+    "ja:kikoeru": "c3dd3ae0dec0012538fab5fc9dba5277",
+    "ja:kiku": "ac0944d2570e80751633fb2802e23c4c",
+    "ja:kirai": "c641065ee201a6dc6fb13d3925b21b70",
+    "ja:kisya": "91a1971b0e7f4b8b4b846650ebadd6f7",
+    "ja:kujira": "91a3a3e6a6d1295fbda87240e7034ec3",
+    "ja:kusa": "4f73909e0ae3ef0090e5ef16231992a1",
+    "ja:kuttsukeru": "36b71dafc6c58e7d9c305643a3f04dce",
+    "ja:kyou": "6867f849845e88f7be35b323122376dd",
+    "ja:mae": "e407cd7d59cb9766a7640cd0a5a29bfe",
+    "ja:mawaru": "6de70df181878efa24f0a3e1fa3f16c0",
+    "ja:mayu": "f1658da995041a072cc8a90608acadc4",
+    "ja:michi": "3d0be6a3464ac27baebbe77709b426a8",
+    "ja:mieru": "d1dda94ed540e50532c9d61d1e420375",
+    "ja:miseru": "42c1b6c90f9d98e673b7f8486d4751c6",
+    "ja:misoshiru": "340afec9e98c99904eb827235c3392ad",
+    "ja:morau": "a4776084081de2cfb9585d382bffba66",
+    "ja:mou": "069fc08d9f2da08db0e7bde6954e19ff",
+    "ja:muku": "0b9607122fb09c3c911ec33bc2a361e0",
+    "ja:muzukashii": "cbf5e7281c0e96d3aec58889f2eebd9b",
+    "ja:nameru": "21e18d5aa969e7d56ee4c6d3e6f2b5e3",
+    "ja:nande": "24c66ade5e09e9f0a6381b56bf50d885",
+    "ja:naosu": "edaf61dcfe2bd520d93f01a7634d44ac",
+    "ja:naru": "f317ad8065cd0fb688ba815009cc7a01",
+    "ja:nashi": "d123a0a83d547cab189fc78d35ce7430",
+    "ja:nashi2": "1b1ab572c9aef4feb78107c017c952e6",
+    "ja:nendo": "90f73df184a2d4eae864150c9f6bf2ca",
+    "ja:nigeru": "fba8e4619f1b6bebe71eb597839cbb64",
+    "ja:ningyoo": "04023560d69b85e52fac89b5c75cab9c",
+    "ja:niwatori": "c03d9cebd7c62be52fd481dcb6571876",
+    "ja:noboru": "ad75ed61b148419b126687d37345f8e3",
+    "ja:nuru": "ebb395e9169c1f2bb51658b4fe9dacb1",
+    "ja:odeko": "f93af26906dcdc764fb2f9fe42c1f219",
+    "ja:odoru": "fbef2ac531b1be56d490667fc7cd1a87",
+    "ja:oishasan": "b9a32c328f1bd5fe10f323c24c9d6cdb",
+    "ja:okoru": "9c2ac86704cc49ca3b06f3cccf477be9",
+    "ja:oneesan": "96a177a1b0822ff3049d24349f052ff4",
+    "ja:oniisan": "02c06be6ead265e614595085c8264746",
+    "ja:ookami": "f1f3743c38bce3e0e6113fb55ba9988a",
+    "ja:osoi": "9b182d66a6f3bb9cdec56f572e06ca34",
+    "ja:osushi": "850bc3ac4ddbe2a4bc8cb2e2d1270dfa",
+    "ja:otenki": "2b2224ff182c23567cd9e413c855e525",
+    "ja:piano": "5cb904f4084444001467bd7d7b623f60",
+    "ja:potetochippusu": "9e76884ee07e235e7188458dfa717c5a",
+    "ja:purezento": "de66f4df9b5fed3d2d0fb3fb5fb2aa36",
+    "ja:raamen": "28f8dec190c2347fa5a796abcde4f88e",
+    "ja:ribon": "f6f7d058788a8e22249746537cd31d4a",
+    "ja:risu": "ced04c5878f446bd3a6294b4ea5bfabd",
+    "ja:sawaru": "9b9369ac884cbc83f4eb68f5ce3002a4",
+    "ja:sekken": "1bb81646f7b46da5a835e4fc681ad251",
+    "ja:senpuuki": "75b023ed02dbd1e4331bcad675b8717a",
+    "ja:shita": "44388b4366592dd308e79b529ae04b6d",
+    "ja:socchi": "fef35260cfb72339b341fdf55b87caf0",
+    "ja:sore": "1dd06ede325b321de11e918788c2896c",
+    "ja:sou": "8fb2ea6878dacc21841a19ae484a3a43",
+    "ja:sukoppu": "2c2f591fc7f77d8b82495d04695bb94e",
+    "ja:supagettii": "21f3d28c4dbd8a2d6cf596fecc27fabd",
+    "ja:syanpuu": "f9ce15b3e3872a30cb7e353de8500269",
+    "ja:syatsu": "12eb09066036afd8443f8245a31337b0",
+    "ja:taiko": "2c9919a2781efff3c4cd309f7c34c347",
+    "ja:takusan": "9bb99463cabe1877e99d8e5ea7e9fc4b",
+    "ja:tasukeru": "3fb8a647a37aabfc2d9c9473d1aea749",
+    "ja:tebukuro": "0642a23a84be9d671793c31e9cfcb020",
+    "ja:tomaru": "8ef86f16ebadeef61751c6cfcbe48838",
+    "ja:tonari": "7ed57714512d7b903f8b4fff9683dac6",
+    "ja:tsugi": "e9b29f0aea6112167239831594a1cd6c",
+    "ja:tsukamaeru": "ddd8e97de959d7eb4b2d636e67b19c7d",
+    "ja:tsukareta": "947e3722e337d7d9f91a42c077b89488",
+    "ja:tsukeru": "65e8381c866f4b8bf77d286c6fa86683",
+    "ja:tsuku": "7ed78f06b3bd6d69dccbdf75ce3657c2",
+    "ja:tsukue": "9bd5cfa94b0c19d7207a1667a476c891",
+    "ja:umai": "8ec7fa20364f96f55314d514bf7563a8",
+    "ja:umi": "ca7243c6d7cf5656e002ed16cc100075",
+    "ja:ureshii": "d89276575ce1f415828783887d879dcc",
+    "ja:urusai": "24286516aec99d33ba9f9366616c7899",
+    "ja:ushiro": "9b3e0fc40b24a968269fdfc6703b68bc",
+    "ja:uun": "86da4a785b2d6c7db52e0ed7a286fb57",
+    "ja:wakaru": "d3094eebd02ffb0c94cb40cfbdf7d1c3",
+    "ja:yaburu": "f59c6bdd874fc278f3084b44d4681db3",
+    "ja:yameru": "87ba65685104b98986483b9afefb59e4",
+    "ja:yaru": "bec2e5ad75829619c808df25ff6122c6",
+    "ja:yogosu": "0cf417a54e12a9100c755a2c502648a7",
+    "ja:yukidaruma": "ee750bb6f72bb4b608f49d9dce2f2893",
+    "ja:yukkuri": "df6f92f3a708f194560eeec5dbdc30ae",
+    "ja:agaru": "e1973483c7c20a2b5e9dc3b55e4dd032",
+    "ja:atarashii": "30377fa16e2c1da1b22e772b834bdcfa",
+    "ja:bokuno": null,
+    "ja:byouki": "5633ebfefc86ad0da34228f528bb9c64",
+    "ja:doushite": "c3ecbe6fd76a1b3d594a5615133ab86d",
+    "ja:hakobu": "efb5a5323d24e56f2fe4c841d84e7fda",
+    "ja:hen": "19f0a4af18c0e7b1bbb2121a30897709",
+    "ja:hora": "14246bdb4703b838fa06c0e353b39ab3",
+    "ja:itsu": "e060feca7332af0ec5e1ae0066f92a53",
+    "ja:kakeru": "4bd5d2c70bbc1fa389e5dfbe660e7bb8",
+    "ja:kakusu": "4f0fe70ce3ccf4c7972c108d3270c3ac",
+    "ja:keru": "fd29745865255a0fdd3bb31fb39f43c3",
+    "ja:kondo": "6d72228e50185cb54aff77636b2bac31",
+    "ja:kou": "17765bad24bd568cd4f659cbdadd3538",
+    "ja:mazui": "600666ef36fdf5a969ae7e43669df3ff",
+    "ja:naka": "d9d10ab3bdcb0d06f7088cc50bfa1c69",
+    "ja:nori": "186ce319a339e2265b8a97d5b88d9ad0",
+    "ja:okashii": "9d8f9c31fc11dd3f7f5627dea85f9f12",
+    "ja:orikou": "3afef6bab8ef97c7a8f3f63bcbf855bf",
+    "ja:oyogu": "9748753f772e1070bc689a3359ac4005",
+    "ja:piyopiyo": "4ea62fa63c94f84d3f497d8ba69f1387",
+    "ja:sakki": "7bb04c019676a7978a774b5c2054b5b5",
+    "ja:shikakui": "0d1c6c11bafc42dfa1e5644b84456417",
+    "ja:shiru": "70a3815436eac0487a15f8839f5b8a84",
+    "ja:shizuka": "657d72cf95a8d0510ef6464fc032bae0",
+    "ja:soko": "40b2d3eab82c751cf943fcc3639cdd49",
+    "ja:sousou": "f0c9efb48cb9f605497530bedb89e7d5",
+    "ja:sukaato": "f072ef61be85092515dc5f6cacca3c2e",
+    "ja:warui": "5b4ec1c00ec6a9f15d418c2b86387e13",
+    "ja:watashi": "94ad3a82a0196b6e24f8a70d2a1aa4be",
+    "ja:yama": "a8aca8c27e34151011d8ece20ada3f96",
+    "ja:yasashii": "f28161450313f9d0df7dd1cbe7fa88fb",
+    "ja:yawarakai": "f948c79bd8a7e17814a9a66a63a46e2f",
+    "ja:yobu": "e6e78fbd2e612f150d8de055b63ce757",
+    "ja:youfuku": "583b58d3fcebc0816748926ddcbbb737",
+    "ja:ago": "63c1e0594cbba859bfa69fa075eb5d5e",
+    "ja:ano": "921632736e8008edbe0deed0df74318a",
+    "ja:chikaku": "1bb013302d54ca1c366e9bdef21599b8",
+    "ja:doraiyaa": "9c4dcf6f815b28fdd9d99203d8ad80da",
+    "ja:furaipan": "78db5b9401b2b2043db20f0ae611a870",
+    "ja:gakkou": "6a612ccf4b94b5318d3c9badc0b32f1e",
+    "ja:geemu": "d4b8f51c451c9328bcadbab9b504c1d2",
+    "ja:hankachi": "9bcec19571d6b1d9b77776dcdd6383c0",
+    "ja:hantai": "021f3e2f706cf8c114659f9196b43210",
+    "ja:hidari": "fc364ba7241a6ad72e836c394b60e6d5",
+    "ja:hourensou": "c6e9aae256cb7462f18f70bcc4791d40",
+    "ja:ijiwaru": "e316aa1052a7b181400c981c1b066ee7",
+    "ja:kago": "20f3f6fad8780748869d8aaf61abaad2",
+    "ja:kinou": "92193288617652476df21b92364504bd",
+    "ja:kodomo": "2adf2a5047bdb5b5b9e2e4f2d5c70ea6",
+    "ja:kono": "3235c8e2260b0a0b20f83d7469bfbfec",
+    "ja:mannaka": "9377d2a40fbfb7172c9670c70910ad88",
+    "ja:migi": "9c92f04d258772a87f60da3b52a67dbd",
+    "ja:moufu": "45350590ec611086e8eabcf87e5b455f",
+    "ja:nabe": "a9d564ec0897d70902e620e453a59766",
+    "ja:omawarisan": "d942e735627dde0aa3472ec0be173227",
+    "ja:saifu": "b622706add954cd0ec02bee5c8cd0592",
+    "ja:shimau": "6fdf78cead4b3fce9675fb6adcbf2a7e",
+    "ja:suupaa": "007e736c14313dc851ee9705f92957df",
+    "ja:yoko": "7785d5cbe936735450f8184d73e01aca",
+    "ja:hiru": "4e34575cd281bf7bd4f264d4cfa791c7",
+    "ja:tooku": "86a80821bdb9636880bbac3751e26478",
+    "ja:untensyu": "5de956a3895bedf223a744edb01d05f4",
+    "ja:chawan": "8f606928a4f4a7eca8d14abd866c9ee2",
+    "ja:datte": "a227308e2480d38f778678feaab73a9e",
+    "ja:hito": "2e2360526d3d5fa30239db0f6498fb5e",
+    "ja:kawaita": "e61284e4c859a8dac6ecc28d67cabbf0",
+    "ja:maiku": "4beacdbe192900026a4ba5f981e6df93",
+    "ja:ojisan": "46ec990f9a43ae7b3d3b1615c4e2df7f",
+    "ja:pikunikku": "9dc359d8ff09758705258e3ff8dd0986",
+    "ja:resutoran": "72f5563586d2c6aed05e772061f00ddf",
+    "ja:aida": "881a69857020eb2fe95984967b97efd5",
+    "ja:airon": "241e67bb1a99ad12ea5a2c09044ec8c3",
+    "ja:anna": "c1a2d7f566aa283075ab0eefb69c9b9d",
+    "ja:anta": "5aea30f7cbbc467c57bcf1cc7012ae47",
+    "ja:bataa": "87260d3d985ba8365e803cf0bb223255",
+    "ja:batto": "f98663e5334a683144234413490df469",
+    "ja:beranda": "9e490249c1d36e80ff98b317287b7973",
+    "ja:beruto": "6b23166ddb7378c3fdaf2bcbc93f81c6",
+    "ja:bideo": "d634a85a9619fae8a10bd5fa7fe29900",
+    "ja:bin": "07cf694ea34c2b1b5b9b2657c26dc90c",
+    "ja:chakku": "a7f8e66d29471236a35034880be9072c",
+    "ja:chanko": "91345bbc20a82415c16efd85a23fec12",
+    "ja:cyuushajou": "2d763a2d0323b200d402d117755a4939",
+    "ja:daidokoro": "f4ec1ee46ad40bf648038da4843a32e1",
+    "ja:dakara": "e74f9a4aad35294ed2d683a3056bbbe6",
+    "ja:dakedo": "96f75e7f3253545e5f97e1e4f0a4d474",
+    "ja:danpukaa": "c543e5ae5f27f60484a1fc24ac09c488",
+    "ja:demo": "50dd118eea1c0b3e7cfd367c8ed6b1b8",
+    "ja:depaato": "2f2cc82776ea571f23eef0bc85ce181e",
+    "ja:dou": "eae0af93375e7d10d69d9d67cbe40716",
+    "ja:eakon": "3183289c3af5df939336d87903b9e0a5",
+    "ja:eda": "40bac7df76d0367d731b848184386959",
+    "ja:eiga": "edacc0395a3ac1b6909fb76a3c9d0717",
+    "ja:fuchi": "c4dde8cff451447c0097473e366e0135",
+    "ja:gamu": "be51871e91030168b5d12f167ae7df8a",
+    "ja:gasorinsutando": "0214c1bfcd8f85822b1541c16c883a90",
+    "ja:getabako": "359f9df69a1c88e3dbf21a2904ca62be",
+    "ja:hashi2": "8784500933ea7b27b14398efa769d7b8",
+    "ja:hashigo": "0b09a425ad2d59eceb2f533ce57478c2",
+    "ja:hata": "b5e906ba3f719e9e2c8c10cd04e86a13",
+    "ja:hikidashi": "7830cbe2e316d4d249f0f57485c580d3",
+    "ja:hokano": null,
+    "ja:hoosu": "cf31a93d580560ccb1af8195394b4e75",
+    "ja:houki": "8b01eeb2fe9ce183d006d3d3d0a92b34",
+    "ja:iwa": "2dec97c9bb87db047ef4d788539afa1d",
+    "ja:janpaa": "22c99d6fb210ba466f1ebcf19594268d",
+    "ja:jiipan": "62b994e7c0805631e21b4b2b4484c89e",
+    "ja:jikan": "05bdb8e2a85ec93ecc4ce862072329b5",
+    "ja:kado": "e16257429418652fbfad7dc0ac16a1ef",
+    "ja:kaki": "11b0f356c90a80db1e58d518aa1991c7",
+    "ja:kan": "b722245d401533bd44d41a030a60e012",
+    "ja:kangofusan": "ef7d99499b3699018d76956db5445146",
+    "ja:konna": "7623e91e3c096773a51fb1fd263b0c05",
+    "ja:kotatsu": "10f5b66e0b988ab32dfae70456a352ec",
+    "ja:kugi": "3a6ee1c5513d947adc28b07bcbcdbbd7",
+    "ja:kushi": "d1807d7a11ff32c64f1474bcbc39a170",
+    "ja:kyanpu": "a2e59532f4e1234dfc7df723aeb4c62e",
+    "ja:mafuraa": "9082acc75d5bcf152f7c7d4bc72a2311",
+    "ja:mawari": "689e872dca7be75b2b2a3a04beb2e419",
+    "ja:mezamashi": "41c2ac7e36eef25795e3f1bd8aa29c5a",
+    "ja:mizumaki": "7193bff71909fe1ffc2396bc1622d126",
+    "ja:mori": "68751b502165933e37345985fe566503",
+    "ja:moshimo": "0a1488bdf011598c754f7c2f7089b520",
+    "ja:mukou": "ecd89fb82c52d56f590e3ff382f713d2",
+    "ja:n": "a122d5a36a0e1b2dfbbd64d23b90c5f3",
+    "ja:naifu": "48155d7d9f656006e176078975494ce7",
+    "ja:naze": "988d5265ee90ec5c70eee8c6bb18985e",
+    "ja:nekkuresu": "e16e31fe89158ba382c30732e58679ab",
+    "ja:nekutai": "74e4af022e8e9c6bb16364109f4beb8d",
+    "ja:niwa": "e9b7ef5e28ed6783a6f47e1c886e0c81",
+    "ja:obasan": "d86f73fb06503cde98bd9515f8f015c9",
+    "ja:obuu": "8b600bf24780841ffb517b3881f135ef",
+    "ja:ohimesama": "1b20bb12ea05341663917bf5fc003adc",
+    "ja:omaru": "683a0174ebcc562bab1a19bfe03cff7e",
+    "ja:oobaa": "56887ed9e9598d06984788379da0aa5b",
+    "ja:oosama": "e91f45ee53ceff4529fb5058dcabfa9c",
+    "ja:osatou": "9a4d28ccb5de93e003f62ee44464e252",
+    "ja:oshiire": "699bb4d87db0d6257b82e51ac4fba09d",
+    "ja:osumousan": "95d875e31b263634340679a213d0bf05",
+    "ja:pakapaka": "a4f0e7f8449337521944cff7b85b40ee",
+    "ja:pokkii": "7672e8a8d0a263da0d3f19b69498030a",
+    "ja:potto": "85468acd34803fcae28f195d03d783df",
+    "ja:renji": "3e41fa4fb0025a81e78ccf68848d52b1",
+    "ja:saakasu": "adb03234497684186a3c23b0748b716c",
+    "ja:sanrinsya": "5966311c8d07eb385ad7735273f08bb0",
+    "ja:seetaa": "6de44ef2e962218a32772c4bd98ada9a",
+    "ja:shouyu": "0e1a7ef1f4ce5e13ab33d6e9f4ff22a8",
+    "ja:soba": "ea6f2f76532a8150e8f7a7545e7cc5b6",
+    "ja:sokkusu": "59c460830db42fa9767583396ca1a4df",
+    "ja:sonna": "0946ecde65bc660bc155bf20c5509c67",
+    "ja:sono": "1cc9a84b606c82ec5a77ca0497e28107",
+    "ja:soshite": "3977172a68ce872d98a7704c06f77326",
+    "ja:suidou": "68d5dc1dacaa1af0f7b69cae2f428c06",
+    "ja:sumi": "161e7e24649f3162196502f7c13e6d79",
+    "ja:sutoobu": "c6d980ed8da9841e6ac180531155beb3",
+    "ja:taitai": null,
+    "ja:taitsu": "8bf4b0b78fc09a1c6e4e45d33dfe51e5",
+    "ja:tansu": "cff45821eb7222b16a985cb1ec3ca241",
+    "ja:tatami": "24156edb2bd2b528ee657ff5ecc722c5",
+    "ja:tokoro": "628a703f36d13a02651bc47b6a28b9d4",
+    "ja:uchi": "8e98db8b38eb85164c0d5b96e90316c6",
+    "ja:waki": "c3229e380b0756d1874a7bce4e1300f5",
+    "ja:watashino": null,
+    "ja:yane": "bebca4f473cb0d71074a8d9a76b87654",
+    "ja:youchien": "5acd15bdd1b896ee4581037ff4da11d0",
+    "ja:yuubinyasan": "450cb915ecda70fb97e737bf54a8729a",
+    "ja:yuugata": "b241fd28b7021605249203a31d71241d",
+    "ja:zoukin": "6d8b8eda5d86a20e8121e857907a6e70",
+    "ja:zukku": "a471c18206e1f6071bcd1ca9d2db75fe",
+    "ja:moto": "18ebec4d2833060d568d08452f3a25ca",
+    "ja:koshi": "00d61f2195a033a25ce1cab2f1851ed4",
+    "ja:suitchi": "0962c2b7c0ca44b0503c0d479fdabf52",
+    "ja:you": "d93f38397d121b46c116f046dba9b3f0",
+    "ja:shto": "08f138732446bfc9ce9cb5c3e3f1557c",
+    "ja:daiya": "5860f5c66c646ae0cfc03ccb6c37da02",
+    "ja:burokku": "16137b629ead4ac8f9cf4c8f01631440",
+    "ja:korokoro": "cb2cf392cae87298c1a3b83d1b45bc8d",
+    "ja:beru": "ded697eb83fbb3b673067a62fa4b8381",
+    "ja:nikoniko": "6983045675ecac6a09b9655a807ade47",
+    "ja:biru": "a339e09cdf1da77ac90de31fa878f180",
+    "ja:kbu": "390e8bb3ca872b1f0594552c07ada7db",
+    "ja:panku": "55a5df92de51dca2cd2805e29578bd24",
+    "ja:meijin": "e4a69d5039ef421f93ada621825275c9",
+    "ja:wanpsu": "5638344f68aa9023031deefea13fb82b",
+    "ja:kdo": "fda8b1d3ec6228625202b0eee1d9237f",
+    "ja:guu": "4ceee6e9c8b4bb90864860453266471d",
+    "ja:psu": "acf89f5cfc1387db50b3c576ff61bd72",
+    "ja:besuto": "3c71098741e3ba29de089c2a8d8468c9",
+    "ja:marason": "d576ab752c83d741f8a8fd7280a0b7e2",
+    "ja:roketto": "0abaa180579a9b217f99e262d6cece31",
+    "ja:kuroneko": "0b4ddf92255ebb700c4a444c3e0ee6d7",
+    "ja:sasu": null,
+    "ja:pitto": null,
+    "ja:oshiro": "4dc1a613ce5b932b19e663ab3b0a0018",
+    "ja:osouji": "0344cb6357b4eb16c5c18e81be6eec38",
+    "ja:kankan": "abcabfdcaed9f70a96896b94502b8f67"
+  }
 }

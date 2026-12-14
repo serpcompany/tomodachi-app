@@ -94,7 +94,8 @@ public struct TargetPack: Codable, Sendable {
     /// What Tomo says in a reminder (iPhone notifications), from an age on: it talks at its age there too.
     public struct AgeLines: Codable, Sendable { public let fromAge: Int; public let lines: [SpokenLine] }
     public struct Round: Codable, Sendable {
-        public let id: String          // "ja:wanwan" (later: Language Reference IDs)
+        public let id: String          // "ja:wanwan": the item's key in the store and iCloud, for good (#292)
+        public let zenbuId: String?    // the word's Zenbu Language Reference ID, Japanese only (TomoZenbuIDs)
         public let say: String
         public let romanization: String?
         public let meaning: Localized

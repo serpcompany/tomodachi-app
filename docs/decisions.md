@@ -2,6 +2,16 @@
 
 Newest first. Add an entry when a direction is chosen. Keep the reason, so later sessions don't reopen it by accident. The first days' decisions are in [decisions-2026-10-03.md](decisions-2026-10-03.md), [decisions-2026-10-05.md](decisions-2026-10-05.md), [decisions-2026-10-06.md](decisions-2026-10-06.md) and [decisions-2026-10-07.md](decisions-2026-10-07.md), and the ones about what Tomo teaches (the content source, word lists, levels and rounds) in [decisions-content.md](decisions-content.md).
 
+### 2026-12-14: Tomo keeps its own item ids; a Japanese word carries its Zenbu ID beside them
+The owner decided that words stay keyed by Tomo's ids (`ja:wanwan`) in the store and in iCloud. Each Japanese word
+round in the pack carries its Zenbu Language Reference ID (`zenbuId`), used only when talking to Zenbu; talking
+questions and the English and Spanish packs carry none. This replaces the plan to make Language Reference IDs the item
+ids (`ja:<LRID>`). The IDs come from a pinned export of Zenbu's word cards, a CDI word's chosen by hand from its
+meaning, and 9 words with no entry, or no clear child sense, are `null` ([languages.md](languages.md),
+[#292](https://github.com/serpcompany/tomodachi-app/issues/292)). **Why:** the ids are part of every word's store key
+and iCloud record name, so changing them would mean a migration on every device and in iCloud, for nothing a learner
+sees; a field beside them gives Zenbu the same connection.
+
 ### 2026-12-14: The Lock Screen's inline widget says when Tomo's back in its own short line
 Resting, the inline widget beside the date says "Back 10:58 PM" / "午後10:58にもどる" later today and "Back
 tomorrow" / "あしたもどる" the next day, with no time; from that day's midnight on, once the date beside it is that
