@@ -76,6 +76,7 @@ public enum TomoPostcardCheck {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tomo-postcard-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
         var count = 0, worst: (scale: CGFloat, what: String) = (1, ""), wrong: [String] = []
+        var spare = CGFloat.infinity
         for ui in lang.learners {
             guard let pack = lang.targets.first(where: { $0.id != ui.id }) else { continue }
             for card in weeks(ui, pack: pack, directory: dir.appendingPathComponent(ui.id)) {
@@ -96,14 +97,15 @@ public enum TomoPostcardCheck {
                             continue
                         }
                         let room = layout.column - (fact.dot == nil ? 0 : layout.dot)
+                        spare = min(spare, text.offered - text.ideal.width)
                         let set = TomoTextProbe.ideal(fact.text, size: layout.size, bold: bold).width
                         let f = { (x: CGFloat) in String(format: "%.1f", x) }
                         if abs(text.ideal.width - set) > 0.5 {
                             wrong.append("\(what): \"\(fact.text)\" isn't set at the facts' size (\(f(text.ideal.width)) pt "
                                          + "wide, \(f(set)) at \(f(layout.size)) pt)")
                         }
-                        if text.ideal.width > text.drawn.width + 0.5 {
-                            wrong.append("\(what): \"\(fact.text)\" shrinks alone (\(f(text.ideal.width)) pt in \(f(text.drawn.width)))")
+                        if text.ideal.width > text.offered {
+                            wrong.append("\(what): \"\(fact.text)\" shrinks alone (" + String(format: "%.2f pt in %.2f", text.ideal.width, text.offered) + ")")
                         }
                         if abs(cell.drawn.width - layout.column) > 0.5 || abs(text.offered - room) > 0.5 {
                             wrong.append("\(what): \"\(fact.text)\" isn't a column wide (its cell \(f(cell.drawn.width)) pt, "
@@ -125,7 +127,8 @@ public enum TomoPostcardCheck {
         check(count > 0 && wrong.isEmpty && worst.scale > TomoPostcardBack.FactsLayout.minScale,
               "postcard: the back as drawn sets every fact in one size, a column wide, and none shrinks alone, in every "
               + "interface on the iPhone and the Mac, with Bold Text on and off (\(count)); the smallest is " + String(format: "%.2f", worst.scale)
-              + " of full" + (worst.what.isEmpty ? "" : " (\(worst.what))")
+              + " of full" + (worst.what.isEmpty ? "" : " (\(worst.what))") + ", and the tightest fact has "
+              + String(format: "%.1f", spare) + " pt to spare"
               + (wrong.isEmpty ? "" : ": " + wrong.prefix(4).joined(separator: ", ")))
     }
 

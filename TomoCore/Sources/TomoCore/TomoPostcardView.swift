@@ -349,6 +349,11 @@ struct TomoPostcardBack: View {
         /// The furthest the facts shrink together; one that still doesn't fit shrinks alone from there (its Text's
         /// minimumScaleFactor), which no fact in any ui pack needs.
         static let minScale: CGFloat = 0.6
+        /// The share of its room a fact may take as measured here. The rest is for what CoreText's width can't see:
+        /// SwiftUI draws a line on the pixel grid (half a point wider at 2×) and may lay it out a little wider on
+        /// another OS. 0.5% left the widest fact 0.4 pt over its room as drawn, so it shrank alone; 2% leaves the
+        /// tightest 2 pt to spare (TomoPostcardCheck prints it).
+        static let margin: CGFloat = 0.98
 
         init(card: TomoPostcard, size: CGSize, portrait: Bool, bold: Bool = false) {
             let w = size.width, unit = Self.unit(size, portrait: portrait)
@@ -359,10 +364,12 @@ struct TomoPostcardBack: View {
             let column = portrait ? (inside - (columns == 2 ? unit * Self.gap : 0)) / CGFloat(columns)
                                   : (inside - 2 * w * Self.spacing - 1) / 2
             let dot = unit * (0.025 + 0.02), full = unit * (card.isFirst ? 0.045 : 0.048)
-            // How far the facts in `pt` are from all fitting: under 1, the widest one's share of its room.
+            // How far the facts in `pt` are from all fitting with `margin` to spare: under 1, the widest one's share of
+            // its room.
             func fit(_ pt: CGFloat) -> CGFloat {
                 card.facts.map { fact in
-                    (column - (fact.dot == nil ? 0 : dot)) / max(TomoPostcardBack.width(fact.text, size: pt, bold: bold), 1)
+                    (column - (fact.dot == nil ? 0 : dot)) * Self.margin
+                        / max(TomoPostcardBack.width(fact.text, size: pt, bold: bold), 1)
                 }.min() ?? 1
             }
             // Text isn't quite proportional to its size (the smaller, the looser its letters), so measure again at
@@ -371,7 +378,7 @@ struct TomoPostcardBack: View {
             for _ in 0..<4 where !card.isFirst {
                 let f = fit(pt)
                 if f >= 1 || pt <= full * Self.minScale { break }
-                pt = max(full * Self.minScale, pt * f * 0.995)
+                pt = max(full * Self.minScale, pt * f)
             }
             self.columns = columns
             self.column = column
