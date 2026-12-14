@@ -134,13 +134,14 @@ never logged, only a refusal's code.
 - **Only while Tomo teaches Japanese** (`TomoZenbuAccount.offered`), the language Zenbu teaches, and
   only in a build with a service. The interface is never the target (#199), so a learner reading
   Tomodachi in Japanese never sees the card.
-- **Debug builds use Zenbu's staging service; Release builds have none until 1.2.** 1.1 ships with
-  no account ([#290](https://github.com/serpcompany/tomodachi-app/issues/290)), so a Release build
-  (TestFlight, the Mac beta, the App Store) shows no card and never asks Zenbu, except a test-only
-  TestFlight build from `testflight.sh --zenbu-staging` ([ios-demo/README.md](../ios-demo/README.md));
-  [#297](https://github.com/serpcompany/tomodachi-app/issues/297) sets production there. The URL is a
-  build setting (`TOMO_ZENBU_SERVICE_URL` in each `project.yml`), written into Info.plist;
-  `TomoZenbuAccountTests` reads both Xcode projects, and the self-test checks which one a build has
+- **Release builds sign in to Zenbu's production service, Debug builds to staging.** A Release
+  build (TestFlight, the App Store, the Mac's betas and the owner's copy) uses
+  `https://api.zenbujapanese.com` ([#297](https://github.com/serpcompany/tomodachi-app/issues/297));
+  a Debug build uses staging, so a test build never touches a real account. The one exception is a
+  test-only TestFlight build from `testflight.sh --zenbu-staging`
+  ([ios-demo/README.md](../ios-demo/README.md)), on staging and never for App Review. The URL is a build setting (`TOMO_ZENBU_SERVICE_URL` in each `project.yml`),
+  written into Info.plist; `TomoZenbuAccountTests` pins each configuration's value in both Xcode
+  projects, `testflight.sh` checks the archive's, and the self-test checks which one a build has
   (`TomoIdentity`). A Debug build may point elsewhere with the environment.
 - **Apple's button only where Apple signs in.** Sign in with Apple needs the product's bundle ID
   (`com.zenbujapanese.tomo`, the one Zenbu accepts from Tomodachi) and its entitlement, which
@@ -201,10 +202,12 @@ replay recorded answers through it, and the iPhone's journeys sign in with a cod
 with Apple, and delete an account. Signing in to the real service (staging included), deleting there,
 and Google's and Apple's real sheets need a person: Google, and deleting an email-code account, on a
 Debug build on staging; Apple on a TestFlight test build from `testflight.sh --zenbu-staging`
-([ios-demo/README.md](../ios-demo/README.md)), which is on staging too. The store builds get production in
-[#297](https://github.com/serpcompany/tomodachi-app/issues/297).
+([ios-demo/README.md](../ios-demo/README.md)), which is on staging too. The store builds and the Mac's betas
+sign in to production; checking them there end to end, with the owner's own account, is
+[#297](https://github.com/serpcompany/tomodachi-app/issues/297)'s.
 
 ## Planned
 
 The privacy manifest and the App Store's privacy answers for the account:
-[#296](https://github.com/serpcompany/tomodachi-app/issues/296).
+[#296](https://github.com/serpcompany/tomodachi-app/issues/296). The end-to-end check on production
+before 1.2 is submitted: [#297](https://github.com/serpcompany/tomodachi-app/issues/297).

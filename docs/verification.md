@@ -127,7 +127,7 @@ its data folder again every 5 minutes. When saves go through, the marking stops.
   preferences, data folder, keychain items and, on the iPhone, App Group, and they never open at login
   ([#54](https://github.com/serpcompany/tomodachi-app/issues/54)). `TomoIdentity` checks it in the Mac's self-test and,
   on the iPhone, in the app itself (`TOMO_SELFTEST=1`, run by the `testThisBuildIsItsOwnApp` journey, with the widgets'
-  ID and App Group), with the build's Zenbu service (staging in Debug, none in Release until 1.2); `TomoLoginItem.selfTest` checks the login item. Only Release builds, the owner's copy among
+  ID and App Group), with the build's Zenbu service (staging in Debug, production in Release); `TomoLoginItem.selfTest` checks the login item. Only Release builds, the owner's copy among
   them, are `com.zenbujapanese.tomo`.
   Both share the process name: launch test runs by their binary path and never `pkill` by name, which quits
   the owner's copy and other agents' runs. If one was quit, relaunch it with `mac-demo/run.sh`.
