@@ -25,8 +25,8 @@ repo follows the
   the seam each one keeps, and links each system's leaf with its invariants (the island, the iPhone
   app, growth, the store and sync, the Zenbu account, visits and reminders, the first run,
   screens). Read it, and the leaf you touch, before changing code. Also
-  [docs/character.md](docs/character.md) (how Tomo the blob is drawn, moved and hosted) and [docs/stats.md](docs/stats.md) (what the stats screens count
-  and the rules they keep).
+  [docs/character.md](docs/character.md) (how Tomo the blob is drawn, moved and hosted) and
+  [docs/stats.md](docs/stats.md) (what the stats screens count and the rules they keep).
 - **Language pairs:** [docs/languages.md](docs/languages.md) covers the pack format, the generated
   word levels, and adding a language.
 - **Why things are the way they are:** [docs/decisions.md](docs/decisions.md), newest first, and
