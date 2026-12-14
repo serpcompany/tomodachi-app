@@ -45,7 +45,8 @@ pack's age boundary. Each run prints a `pace` line: the days to Lv 2, 5 and 10 a
   the largest text on an SE (every word fits its row, every phrase of the Tomo screen its line, Play with Tomo
   breaks only between its phrases, and the first run's one-line labels fit theirs: `TomoLargeTextCheck`); the postcard
   as drawn, with Bold Text on and off: its facts in one size that fits, its first postcard in 5 lines, and its sign-off
-  in one piece (`TomoPostcardCheck`). Each check is a function that reports to a `check` closure
+  in one piece (`TomoPostcardCheck`); the first run's first words whole at one size, and Tomo's age in its text
+  never broken (`TomoFirstRunCheck`). Each check is a function that reports to a `check` closure
   (`TomoCheck.swift`): the tests fail with the check's own words, and `TOMO_SELFTEST=1` prints the same checks
   plus the Mac's island rules (`TomoIslandSelfTest`, in the app). A new rule gets its check beside the others and
   runs in both. The tests set `TOMO_DATA_DIR` to a fresh temporary folder before anything opens a store. A check
