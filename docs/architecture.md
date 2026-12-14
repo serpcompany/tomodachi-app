@@ -86,8 +86,8 @@ rules and the environments: [store-and-sync.md](store-and-sync.md).
 
 **Zenbu account.** `TomoZenbuAccount` signs the learner in to their Zenbu account (with Apple on the
 iPhone, Google, or an emailed code) from Tomo's card at the top of Settings, keeps the session in the Keychain and the rest in
-`zenbu-account.json`, apart from Tomo's store and its iCloud sync, and asks Zenbu whether the
-account includes sync, never on a timer. Only while Tomo teaches Japanese, and only in Debug builds
+`zenbu-account.json`, apart from Tomo's store and its iCloud sync, asks Zenbu whether the
+account includes sync, never on a timer, and deletes the account when the learner asks. Only while Tomo teaches Japanese, and only in Debug builds
 (Zenbu's staging service) until 1.2: Release builds have no service. The card, the tokens, the stand-in service and the invariants:
 [zenbu-account.md](zenbu-account.md).
 

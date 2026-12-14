@@ -27,8 +27,9 @@ import os
 // - **The two agree at launch.** A token with no account beside it (the iPhone keeps the Keychain through a reinstall)
 //   is signed out, as below; an account with no token (a backup restored on a new phone) is signed out by Zenbu.
 // - **Signing out reaches Zenbu, sooner or later.** It signs out here at once, and the token moves to a Keychain item
-//   of its own ("signing out") until Zenbu answers the sign-out with a 2xx or a 401, so a session never stays live
-//   there for its 60 days because the learner was offline. It's sent again at the next launch and Settings visit.
+//   of its own ("signing out") until Zenbu answers the sign-out with a 2xx, or refuses it with a status below 500
+//   other than 429 (sending it again would be refused again), so a session never stays live there for its 60 days
+//   because the learner was offline. It's sent again at the next launch and Settings visit.
 // - **Zenbu can end the session.** A 401 from `/v1/auth/token` signs the learner out on this device ("Signed out of
 //   Zenbu", sign in again); nothing of Tomo's is lost.
 // - **Sync belongs to its account.** Its state is kept through signing out, so the same account signing in again
@@ -36,6 +37,16 @@ import os
 // - **Sync is asked, never timed.** One call to `/v1/sync` after signing in, on Sync now, and when Settings shows if the
 //   last answer is over 15 minutes old. A 402 `subscription_required` means the account doesn't include sync: the card
 //   says so, plainly, and Tomodachi carries on. Nothing is sold here. The Known-words sync (#295) rides on this call.
+// - **Deleting the account needs the learner twice** (#313, App Review 5.1.1(v)): they confirm, then sign in again,
+//   their account's own way first; a code goes only to the account's own address. A fresh sign-in into another
+//   account is refused, and its new session signed out at Zenbu; the account's own replaces this device's session,
+//   whose token is signed out at Zenbu. Then `DELETE /v1/me`. An account that signs in with Apple sends the code of a
+//   fresh Sign in with Apple (the fresh sign-in's, or one more when Zenbu asks), kept in memory for that request only
+//   and never logged. Deleted: signed out here, the account's sync state dropped, Tomo kept. An answer that never
+//   came, a 2xx that doesn't say `deleted`, or a 5xx, is settled by `/v1/auth/token`: a 401 means the account is gone.
+//   No answer to that either, and the deletion is unsettled: kept in the file, and asked about again before any
+//   sign-in to delete, before signing out and when Settings shows (any token for the session settles it), so a learner
+//   never signs in again to a deleted account (which makes a new one).
 // - **Only while Tomo teaches Japanese**, the language Zenbu teaches, and only in a build with a service.
 
 @MainActor
@@ -76,9 +87,11 @@ public final class TomoZenbuAccount: ObservableObject {
     /// Opens a provider's sign-in page in the system's web sign-in sheet, and gives back the address it returned to,
     /// whose scheme is `scheme` (WebAuthenticationSession in the app).
     public typealias Browser = @MainActor (_ page: URL, _ scheme: String) async throws -> URL
-    /// Asks Apple to sign the learner in, for the nonce's SHA-256: Apple's identity token, and the learner's name the
-    /// first time they sign in to the app (AuthorizationController in the app).
-    public typealias Authorize = @MainActor (_ hashedNonce: String) async throws -> (token: String, name: TomoZenbuAPI.Name?)
+    /// Asks Apple to sign the learner in, for the nonce's SHA-256: Apple's identity token, the learner's name the first
+    /// time they sign in to the app, and the authorization code, which only deleting the account uses
+    /// (AuthorizationController in the app).
+    public typealias Authorize = @MainActor (_ hashedNonce: String) async throws
+        -> (token: String, name: TomoZenbuAPI.Name?, code: String?)
 
     /// What this device keeps: `zenbu-account.json` in the data folder.
     public struct Saved: Codable, Equatable, Sendable {
@@ -86,6 +99,8 @@ public final class TomoZenbuAccount: ObservableObject {
             public var userID: String
             public var email: String
             public var method: Method
+            /// A deletion was sent, its answer never came, and Zenbu couldn't be asked whether the account is gone.
+            public var unsettled: Bool?
         }
         /// An account's sync: whether it's included (nil: not asked yet), when that was last asked, and when it last
         /// synced.
@@ -106,9 +121,11 @@ public final class TomoZenbuAccount: ObservableObject {
     /// What the card shows.
     public enum Card: Equatable, Sendable { case signedOut, connected, noSync, ended }
 
-    /// The sign-in sheet: its step, and what it says.
+    /// The sheet: its step, and what it says. It signs in (`email`, `code`, `checking`), or deletes the account
+    /// (`deletes`): the question first (`confirm`), the same steps to sign in again, Apple once more when Zenbu asks
+    /// (`apple`), then `deleting` and `deleted`.
     public struct Flow: Equatable, Sendable {
-        public enum Step: Equatable, Sendable { case email, code, checking }
+        public enum Step: Equatable, Sendable { case email, code, checking, confirm, apple, deleting, deleted }
         public var step: Step = .email
         /// The address the code went to.
         public var email = ""
@@ -120,8 +137,22 @@ public final class TomoZenbuAccount: ObservableObject {
         public var busy = false
         /// Apple or Google is signing the learner in: its button waits, and the others with it.
         public var waiting: Method?
+        /// The sheet deletes the account: its sign-in is the fresh one deleting needs.
+        public var deletes = false
+        /// Deleting: the email step offers every way in, not only the account's own first.
+        public var everyWay = false
+        /// Deleted, and Apple keeps billing the account's App Store subscription until the learner cancels it.
+        public var appStore = false
         public var locked: Bool { tries >= TomoZenbuAccount.maxTries }
+
+        /// The same sheet at another step, for the same purpose, with nothing else carried over.
+        func moved(to step: Step, email: String? = nil) -> Flow {
+            Flow(step: step, email: email ?? self.email, deletes: deletes, everyWay: everyWay)
+        }
     }
+
+    /// What Tomo says on the card just after the account went: see you after signing out, still here after deleting.
+    public enum Farewell: Sendable { case signedOut, deleted }
 
     /// A moment Tomo reacts to on the card; `count` makes each one new.
     public struct Moment: Equatable, Sendable {
@@ -134,8 +165,8 @@ public final class TomoZenbuAccount: ObservableObject {
     @Published public private(set) var syncing = false
     @Published public private(set) var flow: Flow?
     @Published public var confirmingSignOut = false
-    /// Just signed out: Tomo waves and says see you, until Settings is left.
-    @Published public private(set) var farewell = false
+    /// Just signed out, or deleted the account: Tomo waves and says so, until Settings is left.
+    @Published public private(set) var farewell: Farewell?
     @Published public private(set) var moment = Moment()
 
     /// The service, or nil in a build without one.
@@ -193,9 +224,10 @@ public final class TomoZenbuAccount: ObservableObject {
             TomoZenbuStandIn.startFromEnvironment()
             let tokens = TomoZenbuMemoryTokens(), signingOut = TomoZenbuMemoryTokens()
             var seed = Saved()
-            if words.contains("signedin") {
-                let id = "stand-in-" + TomoZenbuStandIn.learner, refused = words.contains("nosync")
-                seed.account = .init(userID: id, email: TomoZenbuStandIn.learner, method: .email)
+            if words.contains("signedin") || words.contains("withapple") {
+                let apple = words.contains("withapple"), refused = words.contains("nosync")
+                let email = apple ? TomoZenbuStandIn.relay : TomoZenbuStandIn.learner, id = "stand-in-" + email
+                seed.account = .init(userID: id, email: email, method: apple ? .apple : .email)
                 seed.sync = .init(userID: id, included: !refused, checked: Date(), synced: refused ? nil : Date())
                 tokens.save(TomoZenbuStandIn.seededSession)
             }
@@ -233,10 +265,25 @@ public final class TomoZenbuAccount: ObservableObject {
     private var standInProviders = false
 
     /// TOMO_ZENBU_OPEN opens a sheet for screenshots: `signIn`, `code`, `codeError` (a wrong code), `checking`,
-    /// `checkingGoogle` (back from Google), `googleError` (Zenbu refused Google's account), or `signOut`
-    /// (docs/debug-flags.md).
+    /// `checkingGoogle` (back from Google), `googleError` (Zenbu refused Google's account), or `signOut`; deleting,
+    /// signed in: `delete` (the question), `deleteSignIn`, `deleteOther` (another account refused), `deleteApple`
+    /// (Apple once more), `deleting`, `deleted` or `deletedAppStore` (docs/debug-flags.md).
     private func openFromEnvironment() {
-        switch ProcessInfo.processInfo.environment["TOMO_ZENBU_OPEN"] {
+        let open = ProcessInfo.processInfo.environment["TOMO_ZENBU_OPEN"] ?? ""
+        if open.hasPrefix("delet"), let account = saved.account {
+            var f = Flow(step: .confirm, email: account.email, deletes: true)
+            switch open {
+            case "deleteSignIn": f.step = .email
+            case "deleteOther": f.step = .email; f.error = "zenbu.delete.otherAccount"
+            case "deleteApple": f.step = .apple
+            case "deleting": f.step = .deleting
+            case "deleted", "deletedAppStore": f.step = .deleted; f.appStore = open == "deletedAppStore"
+            default: break
+            }
+            flow = f
+            return
+        }
+        switch open {
         case "signIn": flow = Flow()
         case "code": flow = Flow(step: .code, email: TomoZenbuStandIn.learner)
         case "codeError": flow = Flow(step: .code, email: TomoZenbuStandIn.learner, error: "zenbu.error.wrongCode", tries: 1)
@@ -268,9 +315,14 @@ public final class TomoZenbuAccount: ObservableObject {
     }
 
     /// What Tomo says on the card.
-    public static func line(_ card: Card, farewell: Bool, in lines: TargetPack.ZenbuLines) -> TargetPack.SpokenLine {
+    public static func line(_ card: Card, farewell: Farewell?, in lines: TargetPack.ZenbuLines) -> TargetPack.SpokenLine {
         switch card {
-        case .signedOut: farewell ? lines.seeYou : lines.invite
+        case .signedOut:
+            switch farewell {
+            case .signedOut: lines.seeYou
+            case .deleted: lines.stillHere
+            case nil: lines.invite
+            }
         case .connected: lines.linked
         case .noSync: lines.noSync
         case .ended: lines.huh
@@ -294,16 +346,22 @@ public final class TomoZenbuAccount: ObservableObject {
 
     /// Opens the sign-in sheet.
     public func connect() {
-        farewell = false
+        farewell = nil
         attempt += 1
         flow = Flow()
     }
 
-    /// Closes the sheet. Not while the sign-in is being checked: that sheet has no Cancel.
+    /// Closes the sheet. Not while the sign-in is being checked or the account deleted: those steps have no Cancel.
+    /// Closing it once the account is deleted is its Done: Tomo waves, still here.
     public func cancel() {
-        guard flow?.step != .checking else { return }
+        guard let f = flow, f.step != .checking, f.step != .deleting else { return }
         attempt += 1
+        applesCode = nil
         flow = nil
+        if f.step == .deleted {
+            farewell = .deleted
+            react(.farewell)
+        }
     }
 
     /// An address the service could send to: something@something.something, nothing blank.
@@ -311,17 +369,19 @@ public final class TomoZenbuAccount: ObservableObject {
         text.trimmingCharacters(in: .whitespaces).range(of: #"^[^\s@]+@[^\s@]+\.[^\s@]+$"#, options: .regularExpression) != nil
     }
 
-    /// Asks Zenbu to email a code, then shows the code step.
+    /// Asks Zenbu to email a code, then shows the code step. When deleting, only to the account's own address: another
+    /// would sign in to another account, or make one.
     public func sendCode(to text: String) async {
         let email = text.trimmingCharacters(in: .whitespaces)
         guard let api, var f = flow, f.step == .email, !f.busy, f.waiting == nil, Self.isEmail(email) else { return }
+        if f.deletes, email.lowercased() != saved.account?.email.lowercased() { return }
         f.busy = true
         f.error = nil
         flow = f
         do {
             try await api.sendCode(email: email)
-            guard flow != nil else { return }
-            flow = Flow(step: .code, email: email)
+            guard let now = flow else { return }
+            flow = now.moved(to: .code, email: email)
         } catch {
             guard var f = flow else { return }
             f.busy = false
@@ -337,8 +397,9 @@ public final class TomoZenbuAccount: ObservableObject {
         flow = f
         do {
             try await api.sendCode(email: f.email)
-            guard flow != nil else { return }
-            flow = Flow(step: .code, email: f.email, info: "zenbu.code.resent")
+            guard var next = flow?.moved(to: .code) else { return }
+            next.info = "zenbu.code.resent"
+            flow = next
         } catch {
             guard var f = flow else { return }
             f.busy = false
@@ -348,10 +409,12 @@ public final class TomoZenbuAccount: ObservableObject {
         }
     }
 
-    /// Back to the email step.
+    /// Back to the email step: when deleting, with every way in.
     public func useAnotherEmail() {
         guard let f = flow, f.step == .code, !f.busy else { return }
-        flow = Flow(email: f.email)
+        var back = f.moved(to: .email)
+        back.everyWay = f.deletes
+        flow = back
     }
 
     /// Signs in with the code (`finish`).
@@ -410,6 +473,7 @@ public final class TomoZenbuAccount: ObservableObject {
             let user = TomoZenbuAPI.claims(ofJWT: given.token)["sub"] as? String
             if let name = given.name, let user { self?.applesName = (user, name) }
             let kept = self?.applesName.flatMap { $0.user == user ? $0.name : nil }
+            if self?.flow?.deletes == true { self?.applesCode = given.code }
             return (given.token, given.name ?? kept)
         }
     }
@@ -465,7 +529,7 @@ public final class TomoZenbuAccount: ObservableObject {
                          method: method)
         } catch {
             guard current() else { return }
-            var back = Flow(email: f.email)
+            var back = f.moved(to: .email)
             if !Self.isCancel(error) { back.error = Self.message(for: error, method: method) }
             flow = back
         }
@@ -508,8 +572,9 @@ public final class TomoZenbuAccount: ObservableObject {
     }
 
     /// Signed in: kept, then asked once whether the account includes sync, still on "Signing in…", so the card and
-    /// Tomo's reaction are right the first time.
+    /// Tomo's reaction are right the first time. When deleting, the fresh sign-in deleting needs (`signedInToDelete`).
     private func finish(_ answer: (session: String, user: TomoZenbuAPI.User), method: Method) async {
+        if flow?.deletes == true { return await signedInToDelete(answer, method: method) }
         signedIn(session: answer.session, user: answer.user, method: method)
         await check()
         flow = nil
@@ -524,7 +589,7 @@ public final class TomoZenbuAccount: ObservableObject {
         sessionToken = token
         access = nil
         applesName = nil
-        farewell = false
+        farewell = nil
         saved = Self.signingIn(saved, user: user, method: method)
         save()
     }
@@ -551,23 +616,37 @@ public final class TomoZenbuAccount: ObservableObject {
 
     // MARK: Signing out, and Zenbu ending the session
 
-    /// Signs out on this device first, whatever the service says, then tells the service. Tomo waves.
+    /// Signs out on this device first, whatever the service says, then tells the service. Tomo waves. A deletion that
+    /// wasn't settled is asked about first (signing in again after a deletion makes a new account): gone, the sheet says
+    /// deleted; there, it signs out; no answer, it stays signed in and the delete sheet says it couldn't tell.
     public func signOut() async {
         confirmingSignOut = false
         applesName = nil
-        guard saved.account != nil else { return }
+        guard let account = saved.account else { return }
+        if account.unsettled == true {
+            switch await isGone() {
+            case .gone: return deleted(appStore: false)
+            case .there: settled()
+            case .unknown:
+                var f = Flow(step: .confirm, email: account.email, deletes: true)
+                f.error = "zenbu.delete.unsettled"
+                flow = f
+                return
+            }
+        }
         if let sessionToken { waitingToSignOut.append(sessionToken) }
         forget()
         saved.account = nil
         saved.ended = false
         save()
-        farewell = true
+        farewell = .signedOut
         react(.farewell)
         await finishSigningOut()
     }
 
-    /// Tells Zenbu about each sign-out it hasn't heard yet. A token is let go after a 2xx or a 401 (the session is over
-    /// either way); no connection, or any other answer, keeps it for the next launch or Settings visit.
+    /// Tells Zenbu about each sign-out it hasn't heard yet. A token is let go after a 2xx, or a refusal below 500 other
+    /// than 429 (a 401: the session is over anyway; any other: sending it again gets the same answer); no connection,
+    /// a 429 or a 5xx keeps it for the next launch or Settings visit.
     public func finishSigningOut() async {
         guard let api, !finishing else { return }
         finishing = true
@@ -576,7 +655,7 @@ public final class TomoZenbuAccount: ObservableObject {
         while let token = waitingToSignOut.first(where: { !sent.contains($0) }) {
             sent.insert(token)
             do { try await api.signOut(session: token) }
-            catch TomoZenbuAPI.Failure.refused(401, _) {}
+            catch TomoZenbuAPI.Failure.refused(let status, _) where status < 500 && status != 429 {}
             catch { continue }
             waitingToSignOut.removeAll { $0 == token }
         }
@@ -591,8 +670,10 @@ public final class TomoZenbuAccount: ObservableObject {
         }
     }
 
-    /// Zenbu said the session is over: signed out here, with the card asking to sign in again.
+    /// Zenbu said the session is over: signed out here, with the card asking to sign in again. After a deletion that
+    /// wasn't settled, the account is gone.
     private func ended() {
+        if saved.account?.unsettled == true { return deleted(appStore: false) }
         forget()
         saved.account = nil
         saved.ended = true
@@ -606,12 +687,230 @@ public final class TomoZenbuAccount: ObservableObject {
         access = nil
     }
 
+    // MARK: Deleting the account (#313)
+
+    /// Opens the sheet at the question: delete the account, after signing in again.
+    public func askToDelete() {
+        guard let account = saved.account else { return }
+        farewell = nil
+        attempt += 1
+        applesCode = nil
+        flow = Flow(step: .confirm, email: account.email, deletes: true)
+    }
+
+    /// The learner said yes: the sheet signs them in again, the account's own way first, its address filled in. After
+    /// a deletion that wasn't settled, Zenbu is asked first: gone, the sheet says so and nothing is sent to sign in.
+    public func confirmDelete() async {
+        guard var f = flow, f.deletes, f.step == .confirm, !f.busy, saved.account != nil else { return }
+        if saved.account?.unsettled == true {
+            f.busy = true
+            f.error = nil
+            flow = f
+            let gone = await isGone()
+            if gone == .gone { return deleted(appStore: false) }
+            if gone == .there { settled() }
+            guard var now = flow, now.deletes, now.step == .confirm else { return }
+            if gone == .unknown {
+                now.busy = false
+                now.error = "zenbu.delete.unsettled"
+                flow = now
+                return
+            }
+            f = now
+        }
+        guard let account = saved.account else { return }
+        var next = f.moved(to: .email, email: account.email)
+        next.everyWay = false
+        flow = next
+    }
+
+    /// "Use another way": the email step shows every way in.
+    public func showEveryWay() {
+        guard flow?.deletes == true, flow?.step == .email else { return }
+        flow?.everyWay = true
+    }
+
+    /// The ways in when signing in again to delete: the account's own first, and the others (`more`) only when asked
+    /// for, or at once when the account's own can't be here (Apple's note in its button's place, no Google client).
+    public nonisolated static func ways(own: Method, apple: Apple, google: Bool, everyWay: Bool)
+        -> (shown: [Method], more: Bool) {
+        let all = [own] + [Method.apple, .google, .email].filter { $0 != own && ($0 != .google || google) }
+        let ownHere = own == .email || (own == .apple && apple == .button) || (own == .google && google)
+        return everyWay || !ownHere ? (all, false) : ([own], all.count > 1)
+    }
+
+    /// The code of a fresh Sign in with Apple, for `DELETE /v1/me` only: in memory, while deleting, never logged.
+    private var applesCode: String?
+
+    /// The fresh sign-in deleting needs. Another account's is refused, and its new session signed out at Zenbu. The
+    /// account's own replaces this device's session, which is signed out at Zenbu, and the account is deleted, with
+    /// Apple's code at once if this sign-in was Apple's.
+    private func signedInToDelete(_ answer: (session: String, user: TomoZenbuAPI.User), method: Method) async {
+        let code = method == .apple ? applesCode : nil
+        applesCode = nil
+        guard flow != nil, let account = saved.account, answer.user.id == account.userID else {
+            waitingToSignOut.append(answer.session)
+            if let f = flow, let account = saved.account {
+                var back = f.moved(to: .email, email: account.email)
+                back.error = "zenbu.delete.otherAccount"
+                flow = back
+            } else {
+                flow = nil
+            }
+            await finishSigningOut()
+            return
+        }
+        if let earlier = sessionToken, earlier != answer.session { waitingToSignOut.append(earlier) }
+        signedIn(session: answer.session, user: answer.user, method: method)
+        await delete(appleCode: code)
+        await finishSigningOut()
+    }
+
+    /// Zenbu asked for a fresh Sign in with Apple: Apple's sheet, then `DELETE /v1/me` with its code. Backing out, or
+    /// Apple failing, deletes nothing and says so.
+    public func deleteWithApple(authorize: @escaping Authorize) async {
+        guard apple == .button, var f = flow, f.deletes, f.step == .apple, f.waiting == nil else { return }
+        var authorize = authorize
+        #if DEBUG
+        if standInProviders { authorize = TomoZenbuStandIn.apple }
+        #endif
+        attempt += 1
+        let mine = attempt
+        f.waiting = .apple
+        f.error = nil
+        flow = f
+        do {
+            // Apple's token isn't sent anywhere here, so its nonce is only this device's.
+            let code = try await authorize(Self.hashed(UUID().uuidString)).code
+            guard attempt == mine, flow != nil else { return }
+            guard let code, !code.isEmpty else { throw ASAuthorizationError(.invalidResponse) }
+            await delete(appleCode: code)
+        } catch {
+            guard attempt == mine, flow != nil else { return }
+            var back = f.moved(to: .apple)
+            back.error = "zenbu.delete.apple.cancelled"
+            flow = back
+        }
+    }
+
+    /// `DELETE /v1/me` with the learner's yes, and Apple's code when there is one, then what the answer asks for. Each
+    /// refusal deletes nothing: Apple's ask for Apple once more, a stale sign-in for signing in again, and the rest go
+    /// back to the question, saying what went wrong. An answer that never came, or one that doesn't say `deleted`, is
+    /// asked about (`isGone`); with no answer to that either, the deletion is kept as unsettled. Zenbu ending the
+    /// session signs out here, as it does anywhere.
+    private func delete(appleCode: String?) async {
+        guard let api, let f = flow, f.deletes else { return }
+        flow = f.moved(to: .deleting)
+        var back = f.moved(to: .confirm)
+        var sent = false
+        do {
+            var token = try await accessToken()
+            sent = true
+            var appStore = false
+            do {
+                appStore = try await api.deleteAccount(access: token, appleCode: appleCode)
+            } catch TomoZenbuAPI.Failure.refused(401, _) {
+                access = nil
+                token = try await accessToken()
+                appStore = try await api.deleteAccount(access: token, appleCode: appleCode)
+            }
+            return deleted(appStore: appStore)
+        } catch TomoZenbuAPI.Failure.refused(_, "apple_authorization_needed") {
+            back = f.moved(to: .apple)
+        } catch TomoZenbuAPI.Failure.refused(_, "apple_account_mismatch") {
+            back = f.moved(to: .apple)
+            back.error = "zenbu.delete.otherAccount"
+        } catch TomoZenbuAPI.Failure.refused(_, let code) where code == "apple_authorization_invalid"
+                    || code == "apple_unavailable" {
+            back = f.moved(to: .apple)
+            back.error = "zenbu.delete.apple.cancelled"
+        } catch TomoZenbuAPI.Failure.refused(403, "sign_in_again") {
+            back = f.moved(to: .email, email: saved.account?.email)
+            back.error = "zenbu.delete.nothing"
+        } catch TomoZenbuAPI.Failure.refused(503, "billing_unavailable") {
+            back.error = "zenbu.delete.billing"
+        } catch let failure as TomoZenbuAPI.Failure where sent && Self.mayHaveDeleted(failure) {
+            switch await isGone() {
+            case .gone: return deleted(appStore: false)
+            case .there: back.error = failure == .unreachable ? "zenbu.error.offline" : "zenbu.error.other"
+            case .unknown:
+                access = nil   // a token from before can't say the account is still there
+                saved.account?.unsettled = true
+                save()
+                back.error = "zenbu.delete.unsettled"
+            }
+        } catch TomoZenbuAPI.Failure.unreachable {
+            back.error = "zenbu.error.offline"
+        } catch is SessionEnded {
+            flow = nil
+            return ended()
+        } catch {
+            back.error = Self.message(for: error)
+        }
+        flow = back
+    }
+
+    /// A failure that may have come after the account was deleted: no answer, one that can't be read, or a 5xx
+    /// (Zenbu's API doesn't say a 500 deleted nothing). `apple_unavailable` and `billing_unavailable` say nothing was
+    /// deleted, and are caught before this.
+    static func mayHaveDeleted(_ failure: TomoZenbuAPI.Failure) -> Bool {
+        switch failure {
+        case .unreachable, .unreadable: return true
+        case .refused(let status, _): return status >= 500
+        }
+    }
+
+    /// Whether a deletion went through, when its answer didn't say.
+    enum Gone: Equatable { case gone, there, unknown }
+
+    /// Whether the account is gone, by asking for an access token for this session: a 401, the account and its
+    /// sessions are gone; a token, it's there; anything else (no connection, a 429 or 5xx), unknown.
+    private func isGone() async -> Gone {
+        guard let api, let session = sessionToken else { return .unknown }
+        do {
+            _ = try await api.accessToken(session: session)
+            return .there
+        } catch TomoZenbuAPI.Failure.refused(401, _) {
+            return .gone
+        } catch {
+            return .unknown
+        }
+    }
+
+    /// The account turned out to be there: nothing was deleted.
+    private func settled() {
+        guard saved.account?.unsettled != nil else { return }
+        saved.account?.unsettled = nil
+        save()
+    }
+
+    /// Zenbu deleted the account: signed out on this device, its sync state dropped with it (signing in again makes a
+    /// new account), and Tomo's data kept. The sheet says so, and that Apple keeps billing an App Store subscription.
+    private func deleted(appStore: Bool) {
+        applesCode = nil
+        applesName = nil
+        forget()
+        saved = Saved()
+        save()
+        var done = (flow ?? Flow(deletes: true)).moved(to: .deleted)
+        done.appStore = appStore
+        flow = done
+        react(.farewell)
+    }
+
     // MARK: Sync
 
-    /// Settings showed: a sign-out Zenbu hasn't heard about is sent again, and sync is asked about if the last answer
-    /// is old.
+    /// Settings showed: a sign-out Zenbu hasn't heard about is sent again, a deletion that wasn't settled is asked about
+    /// (gone: the sheet says the account is deleted), and sync is asked about if the last answer is old.
     public func settingsAppeared() async {
         await finishSigningOut()
+        if saved.account?.unsettled == true {
+            switch await isGone() {
+            case .gone: return deleted(appStore: false)
+            case .there: settled()
+            case .unknown: return
+            }
+        }
         guard Self.needsCheck(saved, now: now()) else { return }
         await check()
     }
@@ -634,7 +933,9 @@ public final class TomoZenbuAccount: ObservableObject {
         var included: Bool?
         do {
             do {
-                try await api.sync(access: try await accessToken())
+                let token = try await accessToken()
+                settled()   // Zenbu gave this session a token: the account is there
+                try await api.sync(access: token)
             } catch TomoZenbuAPI.Failure.refused(401, _) {
                 access = nil
                 try await api.sync(access: try await accessToken())
@@ -686,7 +987,7 @@ public final class TomoZenbuAccount: ObservableObject {
     }
 
     /// Leaving Settings: Tomo's goodbye is over.
-    public func settingsLeft() { farewell = false }
+    public func settingsLeft() { farewell = nil }
 
     // MARK: The file
 

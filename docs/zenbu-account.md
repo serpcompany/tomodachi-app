@@ -9,7 +9,7 @@ and Zenbu's side is the account API in `zenbujapanese-monorepo` (`docs/api/accou
 
 ## How it works
 
-Four files in TomoCore, so both apps get the same account:
+Five files in TomoCore, so both apps get the same account:
 
 - `TomoZenbuAPI.swift`: the service (`TomoZenbuService`, from Info.plist's `TomoZenbuServiceURL`)
   and its routes. Every request says `X-Zenbu-Client: tomodachi` and the learner's language; an
@@ -23,6 +23,8 @@ Four files in TomoCore, so both apps get the same account:
   `tomoZenbuSheets()` adds the sign-in sheet and the sign-out question. It hands the account the
   system's sheets: `ASWebAuthenticationSession` for Google's page, `ASAuthorizationController` for
   Apple.
+- `TomoZenbuDelete.swift`: the sheet's steps only deleting the account has (the question, Apple once
+  more, Deleted).
 
 The card has four states: signed out (Tomo asks いっしょに？ and Connect opens the sheet), connected
 (the email and when it last checked with Zenbu, "Checked just now": until
@@ -30,7 +32,7 @@ The card has four states: signed out (Tomo asks いっしょに？ and Connect o
 includes it), no sync (the account doesn't include it), and signed out by Zenbu (Sign in again). Tomo's lines are the target pack's `zenbu` block
 ([languages.md](languages.md)); its reactions (glad, a wink, puzzled, a wave) play on the learner's
 own Tomo, drawn live. Once signed in, the account's rows sit under the card: who, how, Sync now
-(when sync is included) and Sign out.
+(when sync is included), Sign out and Delete Zenbu account.
 
 The sign-in sheet offers three ways in, in the mockups' order: Apple (or a note in its place),
 Google, then an emailed code. Each ends in "Signing in…" until Zenbu has said whether the account
@@ -50,8 +52,38 @@ includes sync.
   signs in another way is told so.
 
 Backing out of Apple's or Google's sheet goes back to the sheet without a word; Zenbu refusing says
-what to do (try again, an unverified email, sign in another way, or update the app). Deleting the account is
-[#313](https://github.com/serpcompany/tomodachi-app/issues/313).
+what to do (try again, an unverified email, sign in another way, or update the app).
+
+## Deleting the account
+
+Delete Zenbu account… ([#313](https://github.com/serpcompany/tomodachi-app/issues/313), App Review
+5.1.1(v)) opens the same sheet at a question: what goes (the account and all it synced, in every
+Zenbu app), that Tomo isn't part of it, and why it asks for a sign-in. Then a fresh sign-in: the
+account's own way first, its address filled in and read-only (a code goes only there), the others
+behind "Use another way" (all at once where its own can't be here, as with Apple's note). Then `DELETE /v1/me` with `confirm: true`, which
+Zenbu takes only from a sign-in in the last 10 minutes.
+
+- **Another account's sign-in is refused.** Nothing is deleted, its new session is signed out at
+  Zenbu, and this device keeps its own. The account's own replaces this device's session, and the
+  old token is signed out as a sign-out is.
+- **Apple's code.** An account that signs in with Apple needs Apple's authorization code: sent at
+  once when the fresh sign-in was Apple's, else Zenbu answers `apple_authorization_needed` and the
+  sheet asks for Apple once more. Apple's refusals (`apple_authorization_invalid`,
+  `apple_account_mismatch`, `apple_unavailable`) and backing out of Apple's sheet delete nothing and
+  say so. Where Apple can't be (a Debug build, the Mac), the sheet says nothing was deleted and where
+  to delete the account.
+- **Deleted: signed out, Tomo kept.** The session is forgotten and the account's sync state dropped;
+  Tomo, still here, says ここに いるよ！. An App Store subscriber is told Apple keeps billing until
+  they cancel it in the App Store, with no button or link.
+- **A lost answer is asked about.** When the deletion gets no answer, a 2xx that doesn't say
+  `deleted`, or a 5xx (Zenbu's API doesn't say a 500 deleted nothing), `/v1/auth/token` settles it:
+  a 401 means the account is gone. With no answer to that either, the deletion is unsettled: the
+  sheet says it couldn't tell, and `zenbu-account.json` keeps it. It's asked about again before any
+  sign-in to delete, before signing out (which stays signed in without an answer), and when Settings
+  shows, since signing in to a deleted account's address makes a new account. Any token Zenbu gives
+  the session settles it too. `apple_unavailable` and `billing_unavailable` say nothing was deleted.
+  Any other refusal deletes nothing and goes back to the question (to signing in again for a stale
+  sign-in), saying what went wrong.
 
 ## Invariants
 
@@ -84,7 +116,8 @@ what to do (try again, an unverified email, sign in another way, or update the a
   build's own Keychain service (its bundle ID); a run on another data folder (`TOMO_DATA_DIR`) gets
   an item of its own, so it never drops the build's session. Readable after the first unlock and on this device only (on the Mac, in the
   data protection keychain), sent only to `/v1/auth`, and never logged or printed. Nor are the nonce,
-  Google's code, verifier and tokens, or Apple's token: they live in memory for one sign-in. The 15-minute
+  Google's code, verifier and tokens, or Apple's token: they live in memory for one sign-in, and
+  Apple's authorization code only while deleting. The 15-minute
   access token it buys stays in memory, used only while its session is the one signed in (one that
   arrives after signing out, or after another account signed in, is dropped), and is asked for again
   a minute before it expires, or once after a 401.
@@ -92,11 +125,14 @@ what to do (try again, an unverified email, sign in another way, or update the a
   signed in and the account's sync state. Tomo's store and its iCloud sync never see it.
 - **The file and the Keychain agree at launch.** A token with no account is signed out, as below (the
   iPhone keeps the Keychain through a reinstall); an account with no token was signed out by Zenbu.
-- **Signing out never waits on the service, and always reaches it.** The device forgets the session
-  first. Its token moves to a Keychain item of its own (`zenbu-session-signing-out`, beside the
-  session's) until Zenbu answers the sign-out with a 2xx or a 401, sent again at each launch and
-  Settings visit, so going offline never leaves the session live at Zenbu for its 60 days. A 401 from `/v1/auth/token` means Zenbu ended the session: signed out here, with the
-  card asking to sign in again. Nothing of Tomo's is lost either way.
+- **Signing out never waits on the service, and always reaches it,** except while a deletion is
+  unsettled: then it asks Zenbu first and stays signed in without an answer. The device forgets the
+  session first. Its token moves to a Keychain item of its own (`zenbu-session-signing-out`, beside
+  the session's) until Zenbu answers the sign-out with a 2xx, or refuses it with a status below 500
+  other than 429 (it would refuse it again), sent again at each launch and Settings visit, so going
+  offline never leaves the session live at Zenbu for its 60 days. A 401 from `/v1/auth/token` means
+  Zenbu ended the session: signed out here, with the card asking to sign in again. Nothing of Tomo's
+  is lost either way.
 - **Sync is asked, never timed.** One call to `/v1/sync` after signing in, on Sync now, and when
   Settings shows if the last answer is over 15 minutes old. An answer counts only for the account
   that asked, and a different account signing in starts its own sync state.
@@ -110,12 +146,13 @@ The stand-in service (`TomoZenbuStandIn`, Debug only) answers on a host that can
 the app, so a test never reaches Zenbu: `TOMO_ZENBU_STAND_IN` and `TOMO_ZENBU_OPEN`
 ([debug-flags.md](debug-flags.md)). Its code is 123456. It stands in for Apple and Google too:
 Google's page and token endpoint, and Apple's sheet, each checking what the real one does (the
-client and its scheme, PKCE, the nonce in the token). TomoCore's `TomoZenbuAccountTests` replay
+client and its scheme, PKCE, the nonce in the token), and for Zenbu's deletion (the yes, a fresh
+sign-in, Apple's code once). TomoCore's `TomoZenbuAccountTests` and `TomoZenbuDeleteTests` replay
 recorded answers through it, and the iPhone's journeys sign in with a code, with Google and with
-Apple. Signing in to the real service (staging included), and Google's and Apple's real sheets,
-need a person: Google on a Debug build on staging, Apple on a TestFlight test build from
-`testflight.sh --zenbu-staging` ([ios-demo/README.md](../ios-demo/README.md)), which is on staging
-too. The store builds get production in
+Apple, and delete an account. Signing in to the real service (staging included), deleting there,
+and Google's and Apple's real sheets need a person: Google, and deleting an email-code account, on a
+Debug build on staging; Apple on a TestFlight test build from `testflight.sh --zenbu-staging`
+([ios-demo/README.md](../ios-demo/README.md)), which is on staging too. The store builds get production in
 [#297](https://github.com/serpcompany/tomodachi-app/issues/297).
 
 ## Planned
