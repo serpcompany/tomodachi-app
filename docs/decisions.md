@@ -1,6 +1,6 @@
 # Decisions
 
-Newest first. Add an entry when a direction is chosen. Keep the reason, so later sessions don't reopen it by accident. The first days' decisions are in [decisions-2026-10-03.md](decisions-2026-10-03.md), [decisions-2026-10-05.md](decisions-2026-10-05.md), [decisions-2026-10-06.md](decisions-2026-10-06.md) and [decisions-2026-10-07.md](decisions-2026-10-07.md), and the ones about what Tomo teaches (the content source, word lists, levels and rounds) in [decisions-content.md](decisions-content.md).
+Newest first. Add an entry when a direction is chosen. Keep the reason, so later sessions don't reopen it by accident. The first days' decisions are in [decisions-2026-10-03.md](decisions-2026-10-03.md), [decisions-2026-10-05.md](decisions-2026-10-05.md), [decisions-2026-10-06.md](decisions-2026-10-06.md), [decisions-2026-10-07.md](decisions-2026-10-07.md) and [decisions-2026-10-08.md](decisions-2026-10-08.md), and the ones about what Tomo teaches (the content source, word lists, levels and rounds) in [decisions-content.md](decisions-content.md).
 
 ### 2026-12-14: No widget or the Lock Screen card says "tomorrow"
 Resting, they give the time alone before the same wall-clock time the next day as the app wrote the line ("Back at
@@ -11,6 +11,16 @@ the time were cut on an SE's small widget. Beside the date, the day alone ("Back
 "Back tomorrow" was wrong from midnight on, and the card, with no timeline and a suspended app, couldn't switch. A
 time alone written at 05:00 for 04:58 the next day is accepted. The rule covers only lines written ahead of time: the
 app's own resting card is drawn as it's read, so it keeps "Back tomorrow".
+
+### 2026-12-14: Tomo keeps its own item ids; a Japanese word carries its Zenbu ID beside them
+The owner decided that words stay keyed by Tomo's ids (`ja:wanwan`) in the store and in iCloud. Each Japanese word
+round in the pack carries its Zenbu Language Reference ID (`zenbuId`), used only when talking to Zenbu; talking
+questions and the English and Spanish packs carry none. This replaces the plan to make Language Reference IDs the item
+ids (`ja:<LRID>`). The IDs come from a pinned export of Zenbu's word cards, a CDI word's chosen by hand from its
+meaning, and 9 words with no entry, or no clear child sense, are `null` ([languages.md](languages.md),
+[#292](https://github.com/serpcompany/tomodachi-app/issues/292)). **Why:** the ids are part of every word's store key
+and iCloud record name, so changing them would mean a migration on every device and in iCloud, for nothing a learner
+sees; a field beside them gives Zenbu the same connection.
 
 ### 2026-12-14: The Lock Screen's inline widget says when Tomo's back in its own short line
 Superseded for the wording by the entry above ([#320](https://github.com/serpcompany/tomodachi-app/issues/320)): no line
@@ -98,9 +108,3 @@ Both apps now sign with team `847HR8U8D9` (TSMC LLC, the Zenbu Japanese app's te
 
 ### 2026-10-10: Tomo misses you: it sulks when ignored, and never shows a count
 Tomo may now show that it misses you. Visits ignored in a row and time since you last played raise its mood: restless (more bounces, watching the pointer), then pouty (puffed cheeks, かまって！), then lonely (turned half away, さみしい). Any answer resets it, and coming back is always a happy reunion. It gets more expressive, never more intrusive: no extra visits, no louder sounds, nothing in quiet hours, and after several days it stops escalating and sleeps until you're back. The notch never shows how many words are waiting, so the red dot of 2026-10-03 goes. A setting will choose how needy Tomo is ([#19](https://github.com/serpcompany/tomodachi-app/issues/19)). Planned from the research on [#110](https://github.com/serpcompany/tomodachi-app/issues/110). **Why:** the owner prefers a little guilt to a growing to-do list ("guilt is better than accumulation of todos"), and "never disappointed in you" made Tomo easy to ignore. Neglect reactions are normal for virtual pets, a sulky toddler is in character, and its sulky words are real toddler Japanese, so they teach. Gentle sounds stay: a Miss is still never a buzzer.
-
-### 2026-10-08: Tomo sounds like a blob, not a bird: bubbly, picked by ear
-The chick's peeps and chirps are gone: the owner found they no longer made sense for a blob. Three blob palettes replace them, synthesized in code like before: **bubbly** (water-drop bloops and bubble pops), **squishy** (rubbery boings and a jelly wobble) and **toy kalimba** (soft plucked tones). Each covers every moment, now with its own Practice (a smaller win) and dizzy sounds, and gets lower and fuller from 1さい to 6さい (about a fifth lower, with a lower octave and a longer ring); the island's blips don't change with age. Every sound is set to its moment's loudness (K-weighted, peaks under -3 dBFS), so a palette or an age never plays louder than another. The owner listened to all three next to the old bird set, at 1, 3 and 6さい, and picked **bubbly**; the other two are deleted. **Why:** a blob has no beak. Bubbles are the sound a soft, gooey thing makes, and their rising and falling pitch still tells a Win from a Miss; a Miss stays gentle and low, never a buzzer, because of the no-guilt rule ([concepts.md](concepts.md)).
-
-### 2026-10-08: The Mac's first run matches the iPhone's: quiet hours for the visits, and open at login
-Where a step applies, the Mac now asks what the iPhone asks: how often (its visits), quiet hours, and "Let Tomo find you". Quiet hours are 9 PM to 8 AM by default, with no visits or bounces then, and clicking Tomo still plays. "Let Tomo find you" on the Mac is opening Tomodachi at login, on by default but shown with its reason. There are no notification or widget steps on the Mac. Quiet hours are one setting on each device, shared with the iPhone's reminders, and they apply to every Mac learner, not only new ones. The Testing menu's Show the first run plays the flow on a copy. **Why:** the owner asked for the two first runs to match. Tomo can only come to a Mac where the app is running, so opening at login is the Mac's equivalent of notifications. Starting at login needs the learner's consent, so the switch is shown, not assumed. Quiet hours for everyone keep the "no pings at night" promise the same on both devices, and Settings can turn them off.

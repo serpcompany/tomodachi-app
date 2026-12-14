@@ -269,7 +269,7 @@ public enum TomoPostcardCheck {
 // MARK: - Reading the postcard as drawn
 
 /// Test runs only: with one in the environment, the views marked `tomoProbe(_:)` (the back's facts and their cells, the
-/// word flow's words) report
+/// word flow's words, the first run's first words) or `tomoProbeText(_:)` (the first run's body text and eyebrows) report
 /// how they were laid out, so a check reads the card as SwiftUI draws it, not the numbers that went into it.
 final class TomoTextProbe: @unchecked Sendable {
     struct Laid {
@@ -280,11 +280,18 @@ final class TomoTextProbe: @unchecked Sendable {
         var frame = CGRect.zero
     }
     fileprivate(set) var laid: [String: Laid] = [:]
+    /// The strings the views marked `tomoProbeText(_:)` drew, as drawn (a step's body text and eyebrow).
+    fileprivate(set) var texts: Set<String> = []
     static let space = "tomo.probe"
 
     /// What `view`, drawn `size` big as the screens draw it (2×, light; `bold`: with Bold Text on), reports, by key:
     /// the last of SwiftUI's passes.
     @MainActor static func render(_ view: some View, size: CGSize, bold: Bool = false) -> [String: Laid] {
+        draw(view, size: size, bold: bold).laid
+    }
+
+    /// `render`, with the texts drawn too.
+    @MainActor static func draw(_ view: some View, size: CGSize, bold: Bool = false) -> TomoTextProbe {
         let probe = TomoTextProbe()
         let r = ImageRenderer(content: view.frame(width: size.width, height: size.height)
             .coordinateSpace(.named(space))
@@ -293,7 +300,7 @@ final class TomoTextProbe: @unchecked Sendable {
             .environment(\.colorScheme, .light))
         r.scale = 2
         _ = r.cgImage
-        return probe.laid
+        return probe
     }
 
     /// The size of `text` on one line in the system font at `size` pt, as the probe reads a fact: to compare a fact's
@@ -319,6 +326,25 @@ extension View {
     /// Reports how this view is laid out to the environment's `TomoTextProbe`, as `key`; without one (outside the checks),
     /// it adds nothing.
     func tomoProbe(_ key: String) -> some View { modifier(TomoProbed(key: key)) }
+
+    /// Reports `text`, the string this view draws, to the environment's `TomoTextProbe`; without one, it adds nothing.
+    func tomoProbeText(_ text: String) -> some View { modifier(TomoProbedText(text: text)) }
+}
+
+private struct TomoProbedText: ViewModifier {
+    let text: String
+    @Environment(\.tomoTextProbe) private var probe
+
+    func body(content: Content) -> some View {
+        if let probe {
+            content.background(GeometryReader { _ in
+                let _ = probe.texts.insert(text)
+                Color.clear
+            })
+        } else {
+            content
+        }
+    }
 }
 
 private struct TomoProbed: ViewModifier {

@@ -48,4 +48,4 @@ See the root level README.md
 
 ## Related
 
-- The Zenbu Japanese monorepo (`../zenbujapanese-monorepo`) already has the dictionary data (JMdict with Language Reference IDs), a Japanese word splitter (Sudachi), example sentences and word-frequency lists. Tomo's words should use the same Language Reference IDs so progress can sync with the Zenbu app later.
+- The Zenbu Japanese monorepo (`../zenbujapanese-monorepo`) already has the dictionary data (JMdict with Language Reference IDs), a Japanese word splitter (Sudachi), example sentences and word-frequency lists. Tomo's Japanese words carry the same Language Reference IDs, beside Tomo's own ids ([languages.md](languages.md)), so progress can sync with the Zenbu app later.

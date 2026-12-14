@@ -148,6 +148,7 @@ enum TomoIslandSelfTest {
         TomoLanding.selfTest(check)   // Words lands on Tomo's level until the learner scrolls (#193, #218)
         TomoLargeTextCheck.selfTest(check)   // the iPhone's Tomo and Words fit an SE at the largest text (#213, #233)
         TomoPostcardCheck.selfTest(check)   // the postcard's facts share one size, and its sign-off stays whole (#248)
+        TomoFirstRunCheck.selfTest(check)   // the first run's first words and Tomo's age show whole (#322)
         TomoGame.whatsLeftFitSelfTest(check, place: "the card's goal row", size: GoalLine.size,
                                       width: GoalLine.textWidth)   // one line, never cut (#211)
         TomoIdentity.selfTest(check)   // a Debug build is its own app, with its own data folder and keychain (#54)

@@ -436,12 +436,14 @@ public final class TomoProgress {
 
     /// The same checks, each reported to `check`: the self-test prints them, TomoCoreTests asserts them. The word
     /// stages and the store (`rulesSelfTest`), the stats (`TomoStats.selfTest`), Tomo's drawing and the calendar
-    /// (`characterSelfTest`), and the packs and the simulated learners (`simulationSelfTest`).
+    /// (`characterSelfTest`), the packs and the simulated learners (`simulationSelfTest`), and the words' Zenbu IDs
+    /// (`TomoZenbuIDs.selfTest`).
     public static func selfTest(_ check: (Bool, String) -> Void) {
         rulesSelfTest(check)
         TomoStats.selfTest(check)
         characterSelfTest(check)
         simulationSelfTest(check)
+        TomoZenbuIDs.selfTest(check)
     }
 
     /// The word stages, levels, the bar, free play and the store, in a temporary folder.

@@ -18,6 +18,12 @@ final class TomoSimulationTests: TomoCheckCase {
     func testEveryPackAndTheSimulatedLearners() { expect(TomoProgress.simulationSelfTest) }
 }
 
+/// The words' Zenbu Language Reference IDs (#292): Japanese words carry well-formed ones, talking questions and the
+/// English and Spanish packs none, and a malformed or misplaced ID fails.
+final class TomoZenbuIDTests: TomoCheckCase {
+    func testTheWordsZenbuIDs() { expect(TomoZenbuIDs.selfTest) }
+}
+
 /// Tomo's drawing (evolution, Reduce Motion, touches, cue scripts, arrivals, material, hello, badges, particles,
 /// dance), its look, and the calendar.
 final class TomoCharacterTests: TomoCheckCase {
@@ -89,9 +95,11 @@ final class TomoLanguagePairTests: TomoCheckCase {
     func testTheInterfaceIsNeverTheTarget() { expect(TomoLanguages.selfTest) }
 }
 
-/// Who sees the first run, when reminders come, every moment's sound, and the moment's light.
+/// Who sees the first run and that its words and Tomo's age show whole (#322), when reminders come, every moment's
+/// sound, and the moment's light.
 final class TomoAppRuleTests: TomoCheckCase {
     func testWhoSeesTheFirstRun() { expect(TomoOnboarding.selfTest) }
+    func testTheFirstRunShowsItsWordsAndTomosAgeWhole() { expect(TomoFirstRunCheck.selfTest) }
     func testWhenRemindersCome() { expect(TomoReminders.selfTest) }
     func testEveryMomentHasASoftSound() { expect(TomoSounds.selfTest) }
     func testTheMomentsLight() { expect(TomoMoment.selfTest) }

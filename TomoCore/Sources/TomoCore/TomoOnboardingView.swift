@@ -20,10 +20,19 @@ public struct TomoOnboardingView: View {
     /// The learner's text size (Dynamic Type) as a scale of the default's; capped in `textScale`.
     @ScaledMetric(relativeTo: .body) var dynamicScale: CGFloat = 1
 
+    /// TomoFirstRunCheck: draw only this step's page (its text, as the flow shows it), nothing around it.
+    var only: TomoOnboarding.Step?
+
     /// `gaze`: where the pointer is relative to Tomo, −1…1 (positive y = above), for shells that know.
     public init(model: TomoOnboarding, gaze: (() -> CGPoint)? = nil) {
         self.model = model
         self.gaze = gaze
+    }
+
+    /// TomoFirstRunCheck: `step`'s page alone, as the flow draws it for `model`.
+    init(model: TomoOnboarding, only step: TomoOnboarding.Step) {
+        self.model = model
+        self.only = step
     }
 
     /// How long a step's page takes to fade out, and the next one to fade in, which starts only then.
@@ -65,7 +74,15 @@ public struct TomoOnboardingView: View {
         .system(size: size * textScale, weight: weight, design: design)
     }
 
-    public var body: some View {
+    @ViewBuilder public var body: some View {
+        if let only {
+            page(only).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        } else {
+            flow
+        }
+    }
+
+    private var flow: some View {
         // Sized from the space offered, never from what the steps hold (GeometryReader: no layout loop).
         GeometryReader { geo in
             VStack(spacing: 0) {
@@ -76,7 +93,7 @@ public struct TomoOnboardingView: View {
                 // One step's text at a time: the old page fades out before the new one fades in, so the two never
                 // show at once. Tomo, in the hero, moves on its own meanwhile.
                 ZStack(alignment: .top) {
-                    scrolling(page).id(step).transition(.asymmetric(
+                    scrolling(page(step)).id(step).transition(.asymmetric(
                         insertion: .opacity.combined(with: .offset(y: 12))
                             .animation(.easeOut(duration: Self.pageIn).delay(Self.pageOut)),
                         removal: .opacity.animation(.easeIn(duration: Self.pageOut))))
@@ -85,7 +102,7 @@ public struct TomoOnboardingView: View {
                 .padding(.top, 14)
                 buttons
             }
-            .padding(.horizontal, isPhone ? Self.phonePadding : 28)
+            .padding(.horizontal, isPhone ? Self.phonePadding : Self.macPadding)
             .padding(.top, 10)
             .padding(.bottom, isPhone ? 12 : 22)
             .frame(width: geo.size.width, height: geo.size.height)
@@ -178,7 +195,7 @@ public struct TomoOnboardingView: View {
 
     // MARK: Pages
 
-    @ViewBuilder private var page: some View {
+    @ViewBuilder private func page(_ step: TomoOnboarding.Step) -> some View {
         switch step {
         case .hatch: hatchPage
         case .round: roundPage
@@ -200,7 +217,7 @@ public struct TomoOnboardingView: View {
             VStack(alignment: .leading, spacing: 12) {
                 if let line = lang.target.lines.hello { spoken(line) }
                 title("onboarding.hello.title")
-                bodyText(ui("onboarding.hello.body", ["age": game.age]))
+                bodyText(ageText("onboarding.hello.body"))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
@@ -309,7 +326,7 @@ public struct TomoOnboardingView: View {
 
     private var readyPage: some View {
         VStack(alignment: .leading, spacing: 12) {
-            eyebrow(ui("onboarding.ready.eyebrow", ["age": game.age]))
+            eyebrow(ageText("onboarding.ready.eyebrow"))
             title("onboarding.ready.title")
             VStack(alignment: .leading, spacing: 9) {
                 ForEach(1...3, id: \.self) { n in
@@ -327,22 +344,11 @@ public struct TomoOnboardingView: View {
                     }
                 }
             }
-            let first = (lang.target.levels.first?.rounds ?? []).prefix(3)
+            let first = FirstWordChips.words(lang.target, learner: lang.learner.id)
             if !first.isEmpty {
                 Text(ui("onboarding.ready.firstWords")).font(font(11, .bold)).foregroundStyle(Paint.faint)
                     .padding(.top, 4)
-                HStack(spacing: 8) {
-                    ForEach(Array(first), id: \.id) { r in
-                        VStack(spacing: 1) {
-                            Text(r.say).font(font(15, .bold, design: .rounded))
-                            Text(r.meaning(lang.learner.id)).font(font(11)).foregroundStyle(Paint.faint)
-                        }
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                        .padding(.horizontal, 10).padding(.vertical, 6)
-                        .frame(maxWidth: .infinity)
-                        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
-                    }
-                }
+                FirstWordChips(words: first, scale: textScale)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -352,8 +358,7 @@ public struct TomoOnboardingView: View {
         VStack(alignment: .leading, spacing: 12) {
             if let line = lang.target.lines.welcomeBack { spoken(line) }
             title("onboarding.back.title")
-            bodyText(ui(isPhone ? "onboarding.back.body.phone" : "onboarding.back.body",
-                        ["age": game.age, "level": "\(game.level)"]))
+            bodyText(ageText(isPhone ? "onboarding.back.body.phone" : "onboarding.back.body"))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -525,13 +530,35 @@ public struct TomoOnboardingView: View {
 
     func ui(_ key: String, _ args: [String: String] = [:]) -> String { lang.learner(key, args) }
 
+    /// A step's text with Tomo's age in it, `key` in the learner's pack, for this Tomo: hello, the ready step's eyebrow
+    /// and welcome back all draw theirs through this (`ageText(_:ui:age:level:)`).
+    func ageText(_ key: String) -> String { Self.ageText(key, ui: lang.learner, age: game.age, level: game.level) }
+
+    /// `key` in `ui` with Tomo's age (`{age}`, the target pack's label) and level (`{level}`): the age as one piece
+    /// (`TomoLineBreaks.whole`), so 「1さい」 never breaks as 「1さ / い」 (#322); the packs keep it with "· Lv {level}"
+    /// through no-break spaces. TomoFirstRunCheck lays out every first-run text with an age through this, for every age,
+    /// and checks the real steps draw what it makes.
+    static func ageText(_ key: String, ui: LearnerPack, age: String, level: Int) -> String {
+        ui(key, ageArgs(age, level: level))
+    }
+
+    /// `ageText`'s arguments.
+    static func ageArgs(_ age: String, level: Int) -> [String: String] {
+        ["age": TomoLineBreaks.whole(age), "level": "\(level)"]
+    }
+
     func eyebrow(_ s: String) -> some View {
         Text(s.uppercased()).font(font(11, .heavy)).kerning(1.2).foregroundStyle(Color(hex: "#22D3EE"))
             .fixedSize(horizontal: false, vertical: true)
+            .tomoProbeText(s.uppercased())
     }
 
     /// The first run's side padding on the iPhone; its heading check measures an iPhone SE's line with it.
     static let phonePadding: CGFloat = 24
+    /// The Mac's first-run window (TomoOnboardingWindow), a fixed page that never scrolls, and its side padding: the
+    /// page's column is the width less both. TomoFirstRunCheck holds the ready step's first words to one row in it.
+    public static let macWindow = CGSize(width: 460, height: 690)
+    static let macPadding: CGFloat = 28
     /// How far a step's scroll view reaches into that padding on each side (`scrolling`), so nothing the page draws
     /// past its edge is cut off: a wrong answer's shake swings a tile about 11 pt out (`OnboardingChoice.shakeReach`,
     /// checked by TomoOnboarding.selfTest).
@@ -557,6 +584,7 @@ public struct TomoOnboardingView: View {
         Text(s).font(font(15)).foregroundStyle(Paint.soft)
             .lineSpacing(2)
             .fixedSize(horizontal: false, vertical: true)
+            .tomoProbeText(s)
     }
 
     /// Something Tomo says, in the target language, with its reading and translation.
@@ -715,6 +743,35 @@ struct PrimaryButton: View {
         .disabled(!enabled)
         .keyboardShortcut(.defaultAction)
         .onHover { hovered = $0 }
+    }
+}
+
+/// The ready step's first words (#322): a chip for each of the first level's first three, as wide as its word and
+/// meaning, wrapping to another row when they don't fit one (`TomoFlowLayout`). Every word shows whole at one size: none
+/// shrinks or is cut, and one wider than the column (none in today's packs) wraps inside its chip. TomoFirstRunCheck
+/// reads them as drawn.
+struct FirstWordChips: View {
+    struct Word: Identifiable { let id: String, say: String, meaning: String }
+    let words: [Word]
+    var scale: CGFloat = 1      // the text's (TomoOnboardingView.textScale)
+
+    static func words(_ target: TargetPack, learner: String) -> [Word] {
+        (target.levels.first?.rounds ?? []).prefix(3).map { Word(id: $0.id, say: $0.say, meaning: $0.meaning(learner)) }
+    }
+
+    var body: some View {
+        TomoFlowLayout(spacing: 8, lineSpacing: 8) {
+            ForEach(Array(words.enumerated()), id: \.element.id) { i, w in
+                VStack(spacing: 1) {
+                    Text(w.say).font(.system(size: 15 * scale, weight: .bold, design: .rounded)).tomoProbe("word:\(i)")
+                    Text(w.meaning).font(.system(size: 11 * scale)).foregroundStyle(Paint.faint)
+                }
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+                .tomoProbe("chip:\(i)")
+            }
+        }
     }
 }
 

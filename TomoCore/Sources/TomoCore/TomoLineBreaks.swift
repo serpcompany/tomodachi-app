@@ -34,6 +34,21 @@ enum TomoLineBreaks {
         return out
     }
 
+    /// `s` as one piece that never breaks inside (#322): its spaces don't break, and nor does any pair with a Japanese
+    /// character in it, so an age in running text, 「1さい」 or "age 1", stays whole. Beside it, a pack keeps the age with
+    /// what follows through no-break spaces ("{age} · Lv {level}").
+    static func whole(_ s: String) -> String {
+        let c = Array(s)
+        var out = ""
+        for i in c.indices {
+            out.append(c[i] == " " ? keep : c[i])
+            if i + 1 < c.count, !c[i].isWhitespace, !c[i + 1].isWhitespace, isWide(c[i]) || isWide(c[i + 1]) {
+                out.append(join)
+            }
+        }
+        return out
+    }
+
     /// `s` as it reads, for VoiceOver: the phrase marks and the joins taken out. Text that's always one line (the card,
     /// the iPhone header, the Lock Screen) shows a marked line this way too (`timeText`, `TomoGame.whatsLeft`).
     static func spoken(_ s: String) -> String {
