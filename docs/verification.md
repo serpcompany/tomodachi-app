@@ -26,7 +26,7 @@ review; the Mac's island checks and the snapshots run locally.
   don't commit its output.
 
 The self-test: `TOMO_SELFTEST=1 TOMO_DATA_DIR=$(mktemp -d) <app binary>` checks the word-stage, level,
-store, sync-merge and look rules, the island's (which screen, where, Esc, opening and closing, the peek; a visit offered as a peek runs on the game itself, about 3 s, and logs as one), the Tomodachi window's sidebar (every line of every row's label stands out, selected or not, in light and dark, with the window behind others as its snapshots draw it and in front on the accent highlight: `TomoAppWindow.selfTest`), the stats (a learner simulated for three weeks, against its own tally: `TomoStatsCheck.swift`), the Zenbu account's rules (how Zenbu's answers are read, what's kept at launch and as accounts change, the card: `TomoZenbuAccount.selfTest`; whole sign-ins against the stand-in are `TomoZenbuAccountTests`), who sees the first run, when reminders
+store, sync-merge and look rules, the island's (which screen, where, Esc, opening and closing, the peek; a visit offered as a peek runs on the game itself, about 3 s, and logs as one), every pack's Zenbu IDs (`TomoZenbuIDs`), the Tomodachi window's sidebar (every line of every row's label stands out, selected or not, in light and dark, with the window behind others as its snapshots draw it and in front on the accent highlight: `TomoAppWindow.selfTest`), the stats (a learner simulated for three weeks, against its own tally: `TomoStatsCheck.swift`), the Zenbu account's rules (how Zenbu's answers are read, what's kept at launch and as accounts change, the card: `TomoZenbuAccount.selfTest`; whole sign-ins against the stand-in are `TomoZenbuAccountTests`), who sees the first run, when reminders
 come, and that every moment has a short, soft sound, lower for an older Tomo; it prints each
 check and quits (exit code 1 on a failure). A new growth rule gets a new check in `TomoProgress.rulesSelfTest`, a new
 merge rule one in `TomoSync.selfTest`, an island rule one in `TomoIslandSelfTest`. It also checks growth end to end
@@ -45,11 +45,12 @@ pack's age boundary. Each run prints a `pace` line: the days to Lv 2, 5 and 10 a
   the largest text on an SE (every word fits its row, every phrase of the Tomo screen its line, Play with Tomo
   breaks only between its phrases, and the first run's one-line labels fit theirs: `TomoLargeTextCheck`); the postcard
   as drawn, with Bold Text on and off: its facts in one size that fits, its first postcard in 5 lines, and its sign-off
-  in one piece (`TomoPostcardCheck`); the first run's first words whole at one size (one row on the Mac), and
-  Tomo's age in its text never broken, read from the real steps too (`TomoFirstRunCheck`). Each check is a function
-  that reports to a `check` closure (`TomoCheck.swift`): the tests fail with the check's own words, and
-  `TOMO_SELFTEST=1` prints the same checks plus the Mac's island rules (`TomoIslandSelfTest`, in the app). A new rule
-  gets its check beside the others and runs in both. The tests set `TOMO_DATA_DIR` to a fresh temporary folder before anything opens a store. A check
+  in one piece (`TomoPostcardCheck`); the first run's words whole at one size (one row on the Mac)
+  and Tomo's age never broken, from the real steps too (`TomoFirstRunCheck`); each word's Zenbu ID
+  against its pinned sources (`TomoZenbuSourceTests`). Each check reports to a `check` closure
+  (`TomoCheck.swift`): tests fail with its words, and `TOMO_SELFTEST=1` prints them plus the Mac's
+  island rules (`TomoIslandSelfTest`). A new rule gets its check beside the others and runs in both.
+  The tests set `TOMO_DATA_DIR` to a fresh temporary folder before anything opens a store. A check
   never rests on chance: random draws it looks at come from a seed (Tomo's particles: `TomoBlob.dice`, #203).
 - **The iPhone's UI journeys** (`ios-demo/Tomodachi/UITests`, XCUITest): launch, a picture round answered wrong
   then right, the practice offer, Together (and, at the largest text, nothing on it wider than the phone and its range

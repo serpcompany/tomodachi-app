@@ -18,6 +18,12 @@ final class TomoSimulationTests: TomoCheckCase {
     func testEveryPackAndTheSimulatedLearners() { expect(TomoProgress.simulationSelfTest) }
 }
 
+/// The words' Zenbu Language Reference IDs (#292): Japanese words carry well-formed ones, talking questions and the
+/// English and Spanish packs none, and a malformed or misplaced ID fails.
+final class TomoZenbuIDTests: TomoCheckCase {
+    func testTheWordsZenbuIDs() { expect(TomoZenbuIDs.selfTest) }
+}
+
 /// Tomo's drawing (evolution, Reduce Motion, touches, cue scripts, arrivals, material, hello, badges, particles,
 /// dance), its look, and the calendar.
 final class TomoCharacterTests: TomoCheckCase {

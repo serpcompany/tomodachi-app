@@ -1,6 +1,6 @@
 # Learner data schema: what Tomo remembers about you
 
-Researched 2026-10-03. Answers the question in [#4](https://github.com/serpcompany/tomodachi-app/issues/4) (closed; built as the learner store).
+Researched 2026-10-03. Answers the question in [#4](https://github.com/serpcompany/tomodachi-app/issues/4) (closed; built as the learner store). **Since 2026-12-14, words keep Tomo's ids, with the Zenbu ID beside them** ([decisions.md](../decisions.md), 2026-12-14).
 
 ## The answer
 
@@ -25,7 +25,7 @@ Keep an **append-only log** on the Mac in SQLite: visits, turns, and one **evide
 | くっく | 2836993 | `1e7afb2ae36ebf973783d74a35cb4a2a` | 靴 くつ | `c11601455f8593ba5c933728a5332d96` |
 | だっこ | 1516410 (抱っこ) | `ec771451f177607b478dce93c5e525ea` | the same word | n/a |
 
-These IDs come from language-data release 2026.10.1 (`LanguageReferenceData.sqlite3`, queried read-only).
+These IDs come from language-data release 2026.10.1 (`LanguageReferenceData.sqlite3`, read-only).
 
 ## Proposal
 

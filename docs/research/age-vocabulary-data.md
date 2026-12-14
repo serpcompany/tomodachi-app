@@ -2,6 +2,8 @@
 
 > **Status (2026-10-06): the Japanese CDI data from Wordbank is now Tomo's Japanese word list up to 3さい, and NINJAL's 幼児語彙 and 絵本語彙 cover 3–6さい** (`mac-demo/scripts/build-levels.py ja`; [decisions-content.md](../decisions-content.md)). Before a beta ships it, we ask the J-CDI developers ([#40](https://github.com/serpcompany/tomodachi-app/issues/40)).
 
+> **Since 2026-12-14, words keep Tomo's ids, with the Zenbu ID beside them** (`zenbuId`): the Language Reference ID each word maps to below is a field, not the word's id ([decisions.md](../decisions.md), 2026-12-14).
+
 Research for the open question in [concepts.md](../concepts.md). Licenses were checked on official pages on 2026-10-03. Anything not checked is marked **unverified**.
 
 ## Answer
