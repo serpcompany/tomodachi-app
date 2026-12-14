@@ -175,6 +175,12 @@ public final class TomoZenbuAccount: ObservableObject {
     /// Whether Settings shows the card: only while Tomo teaches the language Zenbu teaches, in a build with a service.
     public static func offered(target: String, service: URL?) -> Bool { target == language && service != nil }
 
+    /// Tomo's lines for the card in Settings, or nil when it shows none: not `offered` here, or a pack with no `zenbu`
+    /// block. The card's only gate (TomoZenbuSettings).
+    public static func lines(for target: TargetPack, service: URL?) -> TargetPack.ZenbuLines? {
+        offered(target: target.id, service: service) ? target.zenbu : nil
+    }
+
     public static func card(_ saved: Saved) -> Card {
         if saved.account != nil { return saved.sync?.included == false ? .noSync : .connected }
         return saved.ended ? .ended : .signedOut

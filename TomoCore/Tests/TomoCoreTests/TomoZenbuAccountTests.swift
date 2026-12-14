@@ -41,6 +41,21 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         }
     }
 
+    /// The card shows only while Tomo teaches Japanese, the language Zenbu teaches. The other pack here is Japanese's
+    /// with another id, so it has every Zenbu line: the gate, not a missing block, is what hides the card.
+    func testTheCardShowsOnlyWhileTomoTeachesJapanese() throws {
+        let service = URL(string: "https://api-staging.zenbujapanese.com")!
+        let japanese = try XCTUnwrap(TomoLanguages.shared.targets.first { $0.id == "ja" })
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(japanese)) as? [String: Any])
+        json["id"] = "en"
+        let english = try JSONDecoder().decode(TargetPack.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertNotNil(english.zenbu, "the English pack here has Tomo's Zenbu lines")
+
+        XCTAssertNotNil(TomoZenbuAccount.lines(for: japanese, service: service), "teaching Japanese: the card")
+        XCTAssertNil(TomoZenbuAccount.lines(for: english, service: service), "teaching English: no card")
+        XCTAssertNil(TomoZenbuAccount.lines(for: japanese, service: nil), "no service: no card")
+    }
+
     /// Each build configuration's TOMO_ZENBU_SERVICE_URL in a project.pbxproj, by the configuration's name.
     private static func zenbuServices(in project: String) -> [String: [String]] {
         let block = try! NSRegularExpression(

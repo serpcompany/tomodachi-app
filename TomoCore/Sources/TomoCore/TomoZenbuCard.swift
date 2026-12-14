@@ -15,7 +15,7 @@ struct TomoZenbuSettings: View {
     @ObservedObject var lang = TomoLanguages.shared
 
     var body: some View {
-        if TomoZenbuAccount.offered(target: lang.target.id, service: account.service), let lines = lang.target.zenbu {
+        if let lines = TomoZenbuAccount.lines(for: lang.target, service: account.service) {
             Section { TomoZenbuCard(account: account, lines: lines) }
             if let signedIn = account.saved.account { rows(signedIn) }
         }
