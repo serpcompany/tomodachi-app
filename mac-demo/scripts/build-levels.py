@@ -22,6 +22,18 @@ apps use). Used by all 4 children or in 20+ books → 3さい; 3 children or 10+
 
 English is for learners who speak Japanese: each word's Japanese meaning comes from the Japanese CDI word for the same
 concept (Wordbank's uni_lemma, after the Japanese curation), or from "ja" in en-curation.json.
+
+Each Japanese word round carries its Zenbu Language Reference ID (`zenbuId`, #292), read from the pinned word-card
+export (scripts/data/ja-zenbu-cards.json, pinned in scripts/sources/zenbu-word-cards.source.json): a NINJAL word by its
+JMdict entry number, a CDI word by the ID pinned by hand under "zenbu" in ja-curation.json (null: none, written as
+`"zenbuId": null`, so the pack shows every word was settled). A rebuild never reads the monorepo for it. To export
+again (a new language-data release, or a new or re-pinned word):
+  python3 mac-demo/scripts/build-levels.py ja --zenbu-list <list.tsv>       # the words, one a line
+  pnpm --filter zenbujapanese-dictionary-api word-cards <list.tsv> <out>    # in the monorepo, at a release; settle
+                                                                            # each ambiguous or unresolved word under
+                                                                            # "zenbu", until it exits 0
+  python3 mac-demo/scripts/build-levels.py ja --zenbu-cards <out>/word-cards.json --zenbu-commit <monorepo commit>
+  python3 mac-demo/scripts/build-levels.py ja --check   # the pack is what a rebuild writes, byte for byte
 """
 import csv, hashlib, json, re, sys, unicodedata, urllib.parse, urllib.request
 from pathlib import Path
@@ -208,7 +220,9 @@ def build_items_ninjal(cdi_items, cur):
         return min(pool, key=lambda e: e["score"]) if pool else None
 
     items, seqs = [], set()
-    for key in sorted(set(kids) | set(books), key=lambda k: (age(k), -kids.get(k, 0), -books.get(k, 0), k[0])):
+    pos_order = list(NINJAL_POS)                    # breaks a tie between one word's parts of speech (みな), so a
+    for key in sorted(set(kids) | set(books),       # rebuild never depends on the order a set comes out in
+                      key=lambda k: (age(k), -kids.get(k, 0), -books.get(k, 0), k[0], pos_order.index(k[1]))):
         h, pos = key
         a = age(key)
         if a == 99 or h in cdi or h in block or len(h) < 2 or "," in h or (h.endswith("たち") and len(h) > 3):
@@ -224,6 +238,7 @@ def build_items_ninjal(cdi_items, cur):
         items.append({"id": "ja:" + slug(kana_to_romaji(kana)), "category": NINJAL_CATEGORY[pos], "head": kana,
                       "kana": kana, "note": None, "meaning": fix.get("meaning", meaning), "uni_lemma": "",
                       "picture": fix.get("picture"), "say_mo": None, "und_mo": None, "band": a,
+                      "seq": int(e["seq"]), "dict_head": (e["keb"] or [kana])[0],   # the Zenbu export's lookup
                       "src": f"ninjal:{kids.get(key, 0)}kids/{books.get(key, 0)}books/jmdict{e['seq']}"})
     return items
 
@@ -403,6 +418,76 @@ def build_items_en(files, cur):
         sys.exit(f"No Japanese meaning for {len(missing)} words (add \"ja\" in en-curation.json): " + ", ".join(missing))
     return items
 
+# ---------- Japanese words' Zenbu Language Reference IDs (#292)
+
+ZENBU_SOURCE = ROOT / "scripts/sources/zenbu-word-cards.source.json"
+ZENBU_CARDS = ROOT / "scripts/data/ja-zenbu-cards.json"
+ZENBU_ID = re.compile(r"^[0-9a-f]{32}$")
+
+def zenbu_list(items, cur):
+    """The word list for the monorepo's word-card export: a word's pinned ID, else its headword and reading (a NINJAL
+    word's JMdict headword, so the lookup lands on the entry build_items_ninjal matched). None: pinned as having none."""
+    pins, lines = cur.get("zenbu", {}), []
+    for it in items:
+        pin = pins.get(it["id"], "")
+        if pin is None: continue
+        lines.append(pin or f"{it.get('dict_head') or it['head']}\t{it['kana']}")
+    return "".join(f"{line}\n" for line in lines)
+
+def import_zenbu_cards(export_path, commit, word_list):
+    """Keeps what a rebuild needs from a full export (each card's ID, entry number, headword and reading) in
+    ZENBU_CARDS, and pins it, the export and the list in ZENBU_SOURCE."""
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        sys.exit(f"--zenbu-commit {commit}: the monorepo commit the export ran at, as its full SHA")
+    raw = Path(export_path).read_bytes()
+    full = json.loads(raw)
+    if full["ambiguous"] or full["unresolved"]:
+        sys.exit(f"{export_path}: {len(full['ambiguous'])} ambiguous and {len(full['unresolved'])} unresolved words; "
+                 "settle each under \"zenbu\" in ja-curation.json and export again")
+    cards = sorted(({k: c[k] for k in ("languageReferenceID", "entSeq", "headword", "reading")} for c in full["cards"]),
+                   key=lambda c: c["entSeq"])
+    head = json.dumps({"format": full["format"], "languageData": full["languageData"]}, ensure_ascii=False, indent=1)
+    rows = ",\n".join("  " + json.dumps(c, ensure_ascii=False) for c in cards)    # a card a line, so diffs stay small
+    ZENBU_CARDS.write_text(f'{head[:-2]},\n "cards": [\n{rows}\n ]\n}}\n')
+    src = json.loads(ZENBU_SOURCE.read_text()) if ZENBU_SOURCE.exists() else {}
+    src.update({"commit": commit, "release": full["languageData"]["release"], "languageData": full["languageData"]["files"],
+                "export": {"sha256": hashlib.sha256(raw).hexdigest(), "cards": len(full["cards"])},
+                "list": {"sha256": hashlib.sha256(word_list.encode()).hexdigest(), "words": word_list.count("\n")},
+                "cards": {"path": str(ZENBU_CARDS.relative_to(ROOT)), "sha256": hashlib.sha256(ZENBU_CARDS.read_bytes()).hexdigest()}})
+    ZENBU_SOURCE.write_text(json.dumps(src, ensure_ascii=False, indent=2) + "\n")
+    print(f"{len(cards)} cards from language data {full['languageData']['release']} → {ZENBU_CARDS.relative_to(ROOT)}")
+
+def assign_zenbu(items, cur):
+    """Sets each word's `zenbu` from the pinned cards. Stops on a word it can't settle: a CDI word with no pin, a NINJAL
+    word whose entry isn't in the export, or a pin the export doesn't have."""
+    src = json.loads(ZENBU_SOURCE.read_text())
+    raw = ZENBU_CARDS.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != src["cards"]["sha256"]:
+        sys.exit(f"{ZENBU_CARDS.relative_to(ROOT)} isn't the pinned export (zenbu-word-cards.source.json)")
+    cards = json.loads(raw)
+    if cards["languageData"] != {"release": src["release"], "files": src["languageData"]}:
+        sys.exit(f"{ZENBU_CARDS.relative_to(ROOT)} comes from other language data than zenbu-word-cards.source.json pins")
+    by_id = {c["languageReferenceID"]: c for c in cards["cards"]}
+    by_seq = {c["entSeq"]: c for c in cards["cards"]}
+    pins, problems = cur.get("zenbu", {}), []
+    problems += [f"{k}: a pin for no word" for k in sorted(set(pins) - {it["id"] for it in items})]
+    for it in items:
+        pin = pins.get(it["id"], "")
+        if pin is None:
+            it["zenbu"] = None
+        elif pin:
+            it["zenbu"] = pin if ZENBU_ID.match(pin) and pin in by_id else None
+            if not it["zenbu"]: problems.append(f"{it['id']}: pinned {pin}, not in the export")
+        elif "seq" in it:
+            it["zenbu"] = by_seq.get(it["seq"], {}).get("languageReferenceID")
+            if not it["zenbu"]: problems.append(f"{it['id']} ({it['dict_head']}): entry {it['seq']} isn't in the export")
+        else:
+            problems.append(f"{it['id']} ({it['head']}): a CDI word with no pin")
+    if problems:
+        sys.exit(f"Zenbu IDs (\"zenbu\" in ja-curation.json, or export again): {len(problems)} words\n  "
+                 + "\n  ".join(problems))
+    return by_id
+
 def band(it):
     if "band" in it: return it["band"]                      # NINJAL words come with their age
     u, s = it["und_mo"], it["say_mo"]
@@ -417,7 +502,8 @@ def rounds_for(lang, items, pictures_by_band, all_pictures=()):
     for it in items:
         if lang == "ja":
             say = it["kana"] + ("？" if it["category"] == "question_words" else "！")
-            r = {"id": it["id"], "say": say, "romanization": kana_to_romaji(it["kana"]), "meaning": {"en": it["meaning"]}}
+            r = {"id": it["id"], "zenbuId": it.get("zenbu"), "say": say, "romanization": kana_to_romaji(it["kana"]),
+                 "meaning": {"en": it["meaning"]}}
         else:
             word = it.get("say") or it["head"]
             say = word[:1].upper() + word[1:] + ("?" if it["category"] == "question_words" else "!")
@@ -443,11 +529,24 @@ def rounds_for(lang, items, pictures_by_band, all_pictures=()):
             choices[pos], choices[2] = choices[2], choices[pos]
             r["answer"], r["choices"] = it["picture"], choices
         r["praise"] = say
-        out.append({k: v for k, v in r.items() if v is not None})
+        out.append({k: v for k, v in r.items() if v is not None or k == "zenbuId"})   # null: settled as none
     return out
 
+# ---------- the pack file
+
+INVISIBLE = {"\u00a0", "\u200b", "\u202f", "\u2060"}
+
+def pack_text(pack):
+    """The pack as written: JSON indented by two, with the spaces you can't see (no-break, zero-width) kept as escapes,
+    as the hand-written lines have them (See\\u00a0ya!), so a rebuild changes only what it builds."""
+    return "".join(f"\\u{ord(c):04x}" if c in INVISIBLE else c for c in json.dumps(pack, ensure_ascii=False, indent=2))
+
+def arg(flag):
+    return sys.argv[sys.argv.index(flag) + 1] if flag in sys.argv[:-1] else None
+
 def main():
-    lang = next((a for a in sys.argv[1:] if a in LANGS), None) or sys.exit("usage: build-levels.py ja|en [--review]")
+    lang = next((a for a in sys.argv[1:] if a in LANGS), None) or sys.exit(
+        "usage: build-levels.py ja|en [--review] [--check] [--zenbu-list <path>] [--zenbu-cards <export> --zenbu-commit <sha>]")
     P = paths(lang)
     cur = json.loads(P["curation"].read_text())
     items = build_items_ja(fetch(lang), cur) if lang == "ja" else build_items_en(fetch(lang), cur)
@@ -466,6 +565,14 @@ def main():
         for it in extra:
             it["picture"] = it.get("picture") or pictures.get(it["meaning"].lower())
         items = items + extra
+        if arg("--zenbu-list"):                               # the list to export; the pack is left as it is
+            text = zenbu_list(items, cur)
+            Path(arg("--zenbu-list")).write_text(text)
+            return print(f"{text.count(chr(10))} words for the word-card export → {arg('--zenbu-list')}")
+        if arg("--zenbu-cards"):
+            import_zenbu_cards(arg("--zenbu-cards"), arg("--zenbu-commit") or sys.exit("--zenbu-cards needs --zenbu-commit"),
+                               zenbu_list(items, cur))
+        zenbu_cards = assign_zenbu(items, cur)
     pack = json.loads(P["pack"].read_text())
     talking = [l for l in pack["levels"] if l.get("starters")]
     levels = []
@@ -481,21 +588,30 @@ def main():
             chunks[-1] += leftover
         levels += [{"age": age, "rounds": c} for c in chunks]
     pack["levels"] = levels
-    P["pack"].write_text(json.dumps(pack, ensure_ascii=False, indent=2))
+    text = pack_text(pack)
+    if "--check" in sys.argv:                                 # nothing is written
+        if P["pack"].read_bytes() != text.encode():
+            sys.exit(f"{P['pack'].name} isn't what a rebuild writes: run build-levels.py {lang} and read the diff")
+        print(f"{P['pack'].name}: a rebuild writes it byte for byte")
+    else:
+        P["pack"].write_bytes(text.encode())
     n = {a: sum(1 for it in items if it["band"] == a) for a in sorted({it["band"] for it in items})}
     pics = sum(1 for it in items if it.get("picture") or it.get("need"))
     print(f"{len(items)} words → {len(levels)} levels (" + ", ".join(f"age {a}: {c}" for a, c in n.items()) + "); "
-          f"{pics} with a picture or action, {len(items) - pics} asked by meaning")
+          f"{pics} with a picture or action, {len(items) - pics} asked by meaning"
+          + (f"; {sum(1 for it in items if it['zenbu'])} with a Zenbu ID" if lang == "ja" else ""))
     if "--review" in sys.argv:
         path = P["cache"].parent / f"{lang}-review.tsv"
         with open(path, "w") as f:
-            f.write("id\tband\tsay_mo\tund_mo\tcategory\thead\treading\tmeaning\tpicture\tgrownUp\n")
+            f.write("id\tband\tsay_mo\tund_mo\tcategory\thead\treading\tmeaning\tpicture\tgrownUp\tzenbuId\tzenbuWord\n")
             for it in items:
                 reading = kana_to_romaji(it["kana"]) if lang == "ja" else ""
                 meaning = it["meaning"] if lang == "ja" else it["ja"]
+                card = zenbu_cards.get(it.get("zenbu")) if lang == "ja" else None
                 f.write("\t".join(str(x) for x in (it["id"], it["band"], it["say_mo"], it["und_mo"], it["category"],
                         it["head"], reading, meaning, it.get("picture") or it.get("need") or "",
-                        it.get("grownUp") or "")) + "\n")
+                        it.get("grownUp") or "", it.get("zenbu") or "",
+                        f"{card['headword']} {card['reading']}" if card else "")) + "\n")
         print(f"review: {path}")
 
 if __name__ == "__main__":
