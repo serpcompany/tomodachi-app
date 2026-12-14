@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 // MARK: - Tomo at a glance: what a widget shows
 //
@@ -37,6 +38,11 @@ public struct TomoGlance: Codable, Sendable, Hashable {
     /// app's own line, "Back at 10:12"), else "Tomo is resting". The Lock Screen's inline widget says this alone beside
     /// the date: with Tomo's call before it ("あそぼ！ Tomo wants to…") iOS cut it off, even on a 17 Pro (#247).
     public var line: String { waiting ? status : back ?? status }
+
+    /// The Lock Screen's inline widget, beside the date: `line` alone, as one Text, so iOS can still cut a longer line.
+    /// The widget draws exactly this (`check-swift-text.mjs` holds its `.accessoryInline` case to it) and
+    /// `fitsBesideTheDate` measures it, so what's checked is what the Lock Screen shows (#247).
+    public var inline: Text { Text(line) }
 
     public init(growth: Double, age: String, level: String, progress: Double, waiting: Bool, status: String,
                 nextDue: Date?, statusLater: String, about: String, invite: String, back: String?, play: String,
@@ -138,32 +144,32 @@ public struct TomoGlance: Codable, Sendable, Hashable {
         TomoLargeTextCheck.width("あそぼ！ Tomo wants t…", size: inlineSize, weight: .semibold)   // text-ok: what an SE showed beside the date (#247), a measuring stick
     }
 
-    /// The Lock Screen's inline widget says one thing (`line`), in every ui pack, and it fits beside the date on an SE
-    /// (#247): Tomo wants to play, with no call before it; resting; and back at a time today, on a 24-hour clock in
-    /// either language and a 12-hour one in English. Measured with SwiftUI's own text layout.
+    /// The Lock Screen's inline widget (`inline`, as the widget draws it) says one thing, in every ui pack, and it fits
+    /// beside the date on an SE (#247): Tomo wants to play, with no call before it; resting; and back at a time today,
+    /// on a 24-hour clock in either language and a 12-hour one in English. Measured with SwiftUI's own text layout.
     @MainActor private static func fitsBesideTheDate(_ check: (Bool, String) -> Void) {
         let lang = TomoLanguages.shared, room = inlineRoom
         var lines = 0, wrong: [String] = [], widest = (w: CGFloat(0), line: "")
         for ui in lang.learners {
             var rests = placeholder
             rests.status = ui(state(somethingCounts: false).status)
-            var said = [rests.line]
+            var said = [rests]
             for target in lang.targets where TomoLanguages.allows(learner: ui.id, target: target.id) {
                 var wants = placeholder
                 wants.waiting = true; wants.status = ui(state(somethingCounts: true).status)
                 wants.invite = target.lines.invite ?? target.lines.practice
                 if wants.line != wants.status { wrong.append("\(ui.id) says \"\(wants.line)\" while Tomo wants to play") }
-                said.append(wants.line)
+                said.append(wants)
             }
             for (hourCycle, at) in [(Locale.HourCycle.zeroToTwentyThree, 22), (.oneToTwelve, 12)]
             where hourCycle == .zeroToTwentyThree || ui.id == "en" {
                 var back = rests
                 back.back = timeText("rest.back", until: TomoGame.wallDate(hour: at, minute: 58), ui, hourCycle: hourCycle)
-                said.append(back.line)
+                said.append(back)
             }
-            for line in said {
+            for glance in said {
                 lines += 1
-                let w = TomoLargeTextCheck.width(line, size: inlineSize, weight: .semibold)
+                let line = glance.line, w = TomoLargeTextCheck.width(glance.inline, size: inlineSize, weight: .semibold)
                 if w > widest.w { widest = (w, line) }
                 if line.isEmpty || w > room { wrong.append("\(ui.id) \"\(line)\" (" + String(format: "%.0f pt", w) + ")") }
             }

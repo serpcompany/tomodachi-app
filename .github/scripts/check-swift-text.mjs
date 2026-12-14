@@ -7,6 +7,10 @@
 // `.hourAndMinute` picker or a format with hours in it, on its line or the next) with no `tomoClockLocale` within a few lines: every time a
 // learner sees is in the learner's language on the device's own 12- or 24-hour clock (#197). One that isn't a
 // learner's time (a debug log, a drawing of the system's own clock) can stay: end its line with `// clock-ok: <why>`.
+//
+// Also fails unless the iPhone Lock Screen's inline widget (TomoWidgets.swift's `.accessoryInline` case) draws
+// `glance.inline` and nothing else: TomoGlance.fitsBesideTheDate measures that Text against the room beside the date,
+// so anything else drawn there would go unmeasured and could be cut off again (#247).
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -60,7 +64,35 @@ if (clockFailures.length > 0) {
       "\nview tomoClockLocale(<learner id>). If it isn't a time a learner sees, end the line with `// clock-ok: <why>`.",
   );
 }
-if (failures.length > 0 || clockFailures.length > 0) process.exit(1);
+const INLINE_WIDGET = "ios-demo/Tomodachi/Widgets/TomoWidgets.swift";
+const INLINE_DRAWS = "glance.inline";
+const inlineFailures = [];
+{
+  const lines = readFileSync(INLINE_WIDGET, "utf8").split("\n");
+  const starts = lines.flatMap((line, index) => (/^\s*case \.accessoryInline:/.test(line) ? [index] : []));
+  if (starts.length !== 1) inlineFailures.push(`${INLINE_WIDGET}: ${starts.length} \`case .accessoryInline:\`, not one`);
+  for (const start of starts) {
+    const body = [];
+    for (const line of lines.slice(start + 1)) {
+      if (/^\s*(case\b|default:|\})/.test(line)) break;
+      const code = line.replace(/\/\/.*$/, "").trim();
+      if (code) body.push(code);
+    }
+    if (body.join(" ") !== INLINE_DRAWS) {
+      inlineFailures.push(`${INLINE_WIDGET}:${start + 1}: the inline widget draws \`${body.join(" ")}\``);
+    }
+  }
+}
+if (inlineFailures.length > 0) {
+  inlineFailures.forEach((failure) => console.error(failure));
+  console.error(
+    `\nThe Lock Screen's inline widget must draw \`${INLINE_DRAWS}\` and nothing else: TomoGlance.fitsBesideTheDate` +
+      "\nmeasures that Text beside the date (#247). Change what it says in TomoGlance.inline, where it's measured.",
+  );
+}
+
+if (failures.length > 0 || clockFailures.length > 0 || inlineFailures.length > 0) process.exit(1);
 console.log(
-  `${files.length} Swift files, no language-specific text in string literals, every time of day on tomoClockLocale.`,
+  `${files.length} Swift files, no language-specific text in string literals, every time of day on tomoClockLocale,` +
+    ` the inline widget draws ${INLINE_DRAWS}.`,
 );

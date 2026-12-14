@@ -92,7 +92,7 @@ struct TomoWidgetView: View {
             .gaugeStyle(.accessoryCircularCapacity)
             .widgetAccentable()
         case .accessoryInline:
-            TomoGlanceLine.text(glance)   // one thing beside the date, so it fits on an SE (#247)
+            glance.inline   // exactly what TomoGlance's check measures beside the date (#247): add nothing here
         default:
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(glance.age) · \(glance.level)")
