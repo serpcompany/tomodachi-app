@@ -23,7 +23,7 @@ and iCloud record name, so changing them would mean a migration on every device 
 sees; a field beside them gives Zenbu the same connection.
 
 ### 2026-12-14: The Lock Screen's inline widget says when Tomo's back in its own short line
-Superseded for the wording by the entry above ([#320](https://github.com/serpcompany/tomodachi-app/issues/320)): no line
+Superseded for the wording by "No widget or the Lock Screen card says tomorrow" ([#320](https://github.com/serpcompany/tomodachi-app/issues/320)): no line
 says tomorrow; further off it names the day.
 Resting, the inline widget beside the date says "Back 10:58 PM" / "午後10:58にもどる" later today and "Back
 tomorrow" / "あしたもどる" the next day, with no time; from that day's midnight on, once the date beside it is that
