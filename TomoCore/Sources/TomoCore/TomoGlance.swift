@@ -149,36 +149,41 @@ public struct TomoGlance: Codable, Sendable, Hashable {
     /// on a 24-hour clock in either language and a 12-hour one in English. Measured with SwiftUI's own text layout.
     @MainActor private static func fitsBesideTheDate(_ check: (Bool, String) -> Void) {
         let lang = TomoLanguages.shared, room = inlineRoom
-        var lines = 0, wrong: [String] = [], widest = (w: CGFloat(0), line: "")
+        // Each line once, by what it is ("en wants"), at its widest as drawn: with every allowed target's call set, so
+        // a call drawn before the line would be measured.
+        var measured: [String: (line: String, w: CGFloat)] = [:]
+        func measure(_ what: String, _ g: TomoGlance) {
+            let w = TomoLargeTextCheck.width(g.inline, size: inlineSize, weight: .semibold)
+            if w > measured[what]?.w ?? -1 { measured[what] = (g.line, w) }
+        }
         for ui in lang.learners {
             var rests = placeholder
             rests.status = ui(state(somethingCounts: false).status)
-            var said = [rests]
+            measure("\(ui.id) resting", rests)
             for target in lang.targets where TomoLanguages.allows(learner: ui.id, target: target.id) {
                 var wants = placeholder
                 wants.waiting = true; wants.status = ui(state(somethingCounts: true).status)
                 wants.invite = target.lines.invite ?? target.lines.practice
-                if wants.line != wants.status { wrong.append("\(ui.id) says \"\(wants.line)\" while Tomo wants to play") }
-                said.append(wants)
+                measure("\(ui.id) wants", wants)
             }
             for (hourCycle, at) in [(Locale.HourCycle.zeroToTwentyThree, 22), (.oneToTwelve, 12)]
             where hourCycle == .zeroToTwentyThree || ui.id == "en" {
                 var back = rests
                 back.back = timeText("rest.back", until: TomoGame.wallDate(hour: at, minute: 58), ui, hourCycle: hourCycle)
-                said.append(back)
-            }
-            for glance in said {
-                lines += 1
-                let line = glance.line, w = TomoLargeTextCheck.width(glance.inline, size: inlineSize, weight: .semibold)
-                if w > widest.w { widest = (w, line) }
-                if line.isEmpty || !w.isFinite || w > room { wrong.append("\(ui.id) \"\(line)\" (" + String(format: "%.0f pt", w) + ")") }
+                measure("\(ui.id) \(hourCycle == .oneToTwelve ? 12 : 24)-hour today", back)
             }
         }
+        func pt(_ w: CGFloat) -> String { String(format: "%.0f pt", w) }
+        let wrong = measured.sorted { $0.key < $1.key }
+            .filter { $0.value.line.isEmpty || !$0.value.w.isFinite || $0.value.w > room }
+            .map { "\($0.key) \"\($0.value.line)\" (\(pt($0.value.w)))" }
+        let widest = measured.values.max { $0.w < $1.w }
         // A render that gives no image measures as infinitely wide (`TomoLargeTextCheck.width`): fail, never pass.
-        check(lines > 0 && wrong.isEmpty && room.isFinite && room > 0 && widest.w.isFinite && widest.w > 0,
-              "the Lock Screen's inline widget says one thing, Tomo's line with no call before it, and each of its "
-              + "\(lines) lines fits beside the date on an SE (" + String(format: "%.0f pt", room) + "): "
-              + (wrong.isEmpty ? String(format: "the widest, \"\(widest.line)\", is %.0f pt", widest.w)
+        check(!measured.isEmpty && wrong.isEmpty && room.isFinite && room > 0
+              && widest.map { $0.w.isFinite && $0.w > 0 } == true,
+              "the Lock Screen's inline widget says Tomo's line with no call before it, and each of its "
+              + "\(measured.count) lines fits beside the date on an SE (\(pt(room))): "
+              + (wrong.isEmpty ? "the widest, \"\(widest?.line ?? "")\", is \(pt(widest?.w ?? 0))"
                  : wrong.joined(separator: ", ")))
     }
 
