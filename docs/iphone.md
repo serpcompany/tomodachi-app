@@ -28,11 +28,12 @@ through `forWidgets`), which the self-test checks and `check-swift-text.mjs` hol
 saved glance it can't read is logged and says that new Tomo's line with no age or level. What each family draws is TomoCore's `TomoWidgetFace`, so the Mac renders the
 widgets headless (`TOMO_RENDER_WIDGETS`, [debug-flags.md](debug-flags.md)). Each
 widget says what Tomo's doing in the glance's one line (`TomoGlance.line`: "Tomo wants to play", or
-when it's back), and the Lock Screen's inline widget draws exactly `TomoGlance.inline`: that line
-alone, never Tomo's call before it
-([#247](https://github.com/serpcompany/tomodachi-app/issues/247)), and resting, its own short
-line, "Back 10:58 PM" later today and "Back tomorrow" with no time (the date is beside it), else
-"Tomo is resting" ([#301](https://github.com/serpcompany/tomodachi-app/issues/301)). The widget's timeline
+when it's back), and the Lock Screen's inline widget draws exactly `TomoGlance.inline`, the text of
+`TomoGlance.inlineLine`: never Tomo's call before it
+([#247](https://github.com/serpcompany/tomodachi-app/issues/247)), and resting, its own short line
+(`backInline`, written beside `back` and cleared when the words come due), "Back 10:58 PM" later
+today and "Back tomorrow" with no time (the date is beside it), else "Tomo is resting" (so does a
+glance saved before it) ([#301](https://github.com/serpcompany/tomodachi-app/issues/301)). The widget's timeline
 (`TomoGlance.timeline`) turns "Back tomorrow" into the time at midnight, once the date beside it is
 that day (`pastMidnight`: the app writes that line too, so the widget never formats a time), and has
 Tomo want to play when its words come due (`cameDue`). Every line
