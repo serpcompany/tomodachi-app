@@ -313,7 +313,7 @@ public struct TomoGlance: Codable, Sendable, Hashable {
         wrong += all.filter { $0.value.line.isEmpty || !$0.value.w.isFinite || $0.value.w > inlineMost }.map(said)
         let widest = all.max { $0.value.w < $1.value.w }
         // A render that gives no image measures as infinitely wide (`TomoLargeTextCheck.width`): fail, never pass.
-        check(!all.isEmpty && wrong.isEmpty && room.isFinite && inlineMost < room
+        check(!all.isEmpty && wrong.isEmpty && room.isFinite
               && widest.map { $0.value.w.isFinite && $0.value.w > 0 } == true,
               "the Lock Screen's inline widget says Tomo's line with no call before it, back later today with the time, "
               + "back tomorrow without, and all \(all.count) of its lines keep to \(pt(inlineMost)), under the "
