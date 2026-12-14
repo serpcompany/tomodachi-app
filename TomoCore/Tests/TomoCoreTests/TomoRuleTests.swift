@@ -95,9 +95,11 @@ final class TomoLanguagePairTests: TomoCheckCase {
     func testTheInterfaceIsNeverTheTarget() { expect(TomoLanguages.selfTest) }
 }
 
-/// Who sees the first run, when reminders come, every moment's sound, and the moment's light.
+/// Who sees the first run and that its words and Tomo's age show whole (#322), when reminders come, every moment's
+/// sound, and the moment's light.
 final class TomoAppRuleTests: TomoCheckCase {
     func testWhoSeesTheFirstRun() { expect(TomoOnboarding.selfTest) }
+    func testTheFirstRunShowsItsWordsAndTomosAgeWhole() { expect(TomoFirstRunCheck.selfTest) }
     func testWhenRemindersCome() { expect(TomoReminders.selfTest) }
     func testEveryMomentHasASoftSound() { expect(TomoSounds.selfTest) }
     func testTheMomentsLight() { expect(TomoMoment.selfTest) }

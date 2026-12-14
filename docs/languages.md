@@ -95,7 +95,9 @@ English is for learners who speak Japanese, so every English word needs a Japane
 - **The Tomo screen's lines and the Today line mark their phrases the same way** (「今日は まだ これから」, #233).
   Where a phrase starts or ends with a number or a time, the mark is a zero-width space (`\u200b`, as in
   「{needed}語中\u200b{known}語わかる」), and a number stays with its word through a no-break space (`Lv\u00a0{next}`),
-  as the postcard's sign-off stays one piece (`See\u00a0ya!`, also at the end of the sleepy line: `TomoPostcardCheck`).
+  as the postcard's sign-off stays one piece (`See\u00a0ya!`, also at the end of the sleepy line: `TomoPostcardCheck`)
+  and Welcome back's age stays with its level (`{age}\u00a0·\u00a0Lv\u00a0{level}`; the age itself is kept whole in
+  code, `TomoLineBreaks.whole`: `TomoFirstRunCheck`).
   A line that never wraps (the card, the iPhone header, the Lock Screen) shows them without the marks
   (`TomoGame.whatsLeft`, `timeText`, checked by `restLinesSelfTest`). The Tomo screen's days line has a marked key of
   its own (`growth.days`), since the diary and the postcards draw `words.days` as it is. The self-test
