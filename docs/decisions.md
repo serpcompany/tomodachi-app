@@ -6,9 +6,10 @@ Newest first. Add an entry when a direction is chosen. Keep the reason, so later
 Resting, the inline widget beside the date says "Back 10:58 PM" / "午後10:58にもどる" later today and "Back
 tomorrow" / "あしたもどる" the next day, with no time; from that day's midnight on, once the date beside it is that
 day, it gives the time as later today does ("Back tomorrow" beside that date was wrong,
-[#309](https://github.com/serpcompany/tomodachi-app/pull/309)'s review). Further off, "Tomo is resting". Every other
-place keeps the app's line ("Back tomorrow, 10:58 PM"). Each line keeps to 160 pt, under the 188 pt an SE leaves
-([#301](https://github.com/serpcompany/tomodachi-app/issues/301)). **Why:** the app's lines for a Japanese 12-hour
+[#309](https://github.com/serpcompany/tomodachi-app/pull/309)'s review). Further off, "Tomo is resting": the decided
+wording had no line for that, so the session that built it chose this one (a line that far off would need a date and
+run as long as the lines that were cut off). Every other place keeps the app's line ("Back tomorrow, 10:58 PM"). Each
+line keeps to 160 pt, under the 188 pt an SE leaves ([#301](https://github.com/serpcompany/tomodachi-app/issues/301)). **Why:** the app's lines for a Japanese 12-hour
 clock and for tomorrow were cut off there. The date is right beside it, so "tomorrow" without the time is enough, and
 the app and the rectangular widget still say when. The owner handed the call to the #290 session.
 
