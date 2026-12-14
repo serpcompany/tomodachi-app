@@ -197,7 +197,8 @@ public final class TomoZenbuAccount: ObservableObject {
         }
     }
 
-    /// "Synced just now", "Synced 4 min ago", "Synced yesterday"; nil before the first sync. As a ui key and its values.
+    /// "Checked just now", "Checked 4 min ago", "Checked yesterday" (until #295 syncs Known words, a sync only asks
+    /// whether the account includes it); nil before the first. As a ui key and its values.
     public static func synced(_ date: Date?, now: Date, learner: String) -> (key: String, values: [String: String])? {
         guard let date else { return nil }
         let minutes = max(0, Int(now.timeIntervalSince(date) / 60))

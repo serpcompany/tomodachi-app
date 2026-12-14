@@ -21,8 +21,9 @@ Three files in TomoCore, so both apps get the same account:
   `tomoZenbuSheets()` adds the sign-in sheet and the sign-out question.
 
 The card has four states: signed out (Tomo asks いっしょに？ and Connect opens the sheet), connected
-(the email and when it last synced), no sync (the account doesn't include it), and signed out by Zenbu
-(Sign in again). Tomo's lines are the target pack's `zenbu` block
+(the email and when it last checked with Zenbu, "Checked just now": until
+[#295](https://github.com/serpcompany/tomodachi-app/issues/295) a sync only asks whether the account
+includes it), no sync (the account doesn't include it), and signed out by Zenbu (Sign in again). Tomo's lines are the target pack's `zenbu` block
 ([languages.md](languages.md)); its reactions (glad, a wink, puzzled, a wave) play on the learner's
 own Tomo, drawn live. Once signed in, the account's rows sit under the card: who, how, Sync now
 (when sync is included) and Sign out.
