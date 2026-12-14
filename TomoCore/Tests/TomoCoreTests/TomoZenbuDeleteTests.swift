@@ -293,6 +293,75 @@ final class TomoZenbuDeleteTests: TomoCheckCase {
         XCTAssertNil(tokens.token)
     }
 
+    /// Signing out while a deletion is unsettled asks Zenbu first. No answer: still connected, nothing signed out
+    /// (connecting again after would make a new account), and the sheet says it couldn't tell. Gone: Deleted.
+    func testSigningOutWhileUnsettledAsksFirst() async {
+        TomoZenbuStandIn.lose(delete)
+        TomoZenbuStandIn.record(token, Answer.served, Answer.noConnection, Answer.noConnection)
+        let account = signedIn()
+        await signInAgain(account)
+        account.cancel()
+        let before = TomoZenbuStandIn.requests.count
+        await account.signOut()
+        XCTAssertEqual(account.card, .connected)
+        XCTAssertEqual(TomoZenbuAccount.load(from: folder).account?.unsettled, true, "still unsettled")
+        XCTAssertEqual(account.flow?.error, "zenbu.delete.unsettled")
+        XCTAssertEqual(tokens.token, "stand-in-session-1")
+        XCTAssertNil(signingOut.token)
+        XCTAssertEqual(TomoZenbuStandIn.requests.dropFirst(before).map(\.route), [token], "no sign-out sent")
+        account.cancel()
+        await account.signOut()   // Zenbu answers now: the account is gone
+        XCTAssertEqual(account.flow?.step, .deleted)
+        XCTAssertEqual(account.card, .signedOut)
+        XCTAssertEqual(TomoZenbuStandIn.requests.dropFirst(before).map(\.route), [token, token])
+    }
+
+    /// Signing out while unsettled, and the account is there: nothing was deleted, and it signs out as ever.
+    func testSigningOutWhileUnsettledWithTheAccountThereSignsOut() async {
+        TomoZenbuStandIn.record(delete, Answer.lost)
+        TomoZenbuStandIn.record(token, Answer.served, Answer.noConnection)
+        let account = signedIn()
+        await signInAgain(account)
+        account.cancel()
+        let before = TomoZenbuStandIn.requests.count
+        await account.signOut()
+        XCTAssertNil(account.flow)
+        XCTAssertEqual(account.card, .signedOut)
+        XCTAssertEqual(account.farewell, .signedOut)
+        XCTAssertEqual(TomoZenbuStandIn.requests.dropFirst(before).map(\.route), [token, signOut])
+    }
+
+    /// A sync Zenbu answers settles an unsettled deletion (the account is there), so a later 401 is only Zenbu ending
+    /// the session, not the account deleted.
+    func testASyncZenbuAnswersSettlesAnUnsettledDeletion() async {
+        TomoZenbuStandIn.record(delete, Answer.lost)
+        TomoZenbuStandIn.record(token, Answer.served, Answer.noConnection)
+        let account = signedIn()
+        await signInAgain(account)
+        account.cancel()
+        await account.syncNow()
+        XCTAssertNil(TomoZenbuAccount.load(from: folder).account?.unsettled, "settled: the account is there")
+        TomoZenbuStandIn.record("POST /v1/sync", TomoZenbuStandIn.refusal(401, "unauthorized"))
+        TomoZenbuStandIn.record(token, TomoZenbuStandIn.refusal(401, "unauthorized"))
+        await account.syncNow()
+        XCTAssertNil(account.flow, "not Deleted")
+        XCTAssertEqual(account.card, .ended)
+    }
+
+    /// A 5xx other than the two that say nothing was deleted may come after the account went: it's settled by asking
+    /// for an access token too.
+    func testA5xxIsSettledByAskingForAToken() async {
+        for refusal in [TomoZenbuStandIn.refusal(500, "internal"), TomoZenbuStandIn.refusal(503, "unavailable")] {
+            TomoZenbuStandIn.reset()
+            TomoZenbuStandIn.record(delete, refusal)
+            TomoZenbuStandIn.record(token, Answer.served, TomoZenbuStandIn.refusal(401, "unauthorized"))
+            let account = signedIn()
+            await signInAgain(account)
+            XCTAssertEqual(account.flow?.step, .deleted)
+            XCTAssertEqual(TomoZenbuStandIn.requests.map(\.route), [sendCode, signIn, token, delete, token, signOut])
+        }
+    }
+
     /// A 2xx that doesn't say `deleted` is settled the way a lost answer is, by asking for an access token.
     func testAnAnswerThatDoesntSayDeletedIsSettledByAskingForAToken() async {
         TomoZenbuStandIn.record(delete, Answer(200, #"{"status":"pending"}"#))
@@ -338,20 +407,24 @@ final class TomoZenbuDeleteTests: TomoCheckCase {
         XCTAssertEqual(TomoZenbuStandIn.requests.map(\.route), [sendCode, signIn, token, delete, token, delete, signOut])
     }
 
-    /// Anything else deletes nothing and goes back to the question, saying what went wrong.
+    /// Anything else deletes nothing and goes back to the question, saying what went wrong. A 500 is asked about
+    /// first (the account is there here); a 429 and `billing_unavailable` say nothing was deleted, so nothing is asked.
     func testOtherRefusalsGoBackToTheQuestion() async {
         let account = signedIn()
-        let refusals: [(Answer, String)] = [
-            (TomoZenbuStandIn.refusal(429, "too_many_requests"), "zenbu.error.wait"),
-            (TomoZenbuStandIn.refusal(500, "internal"), "zenbu.error.other"),
-            (TomoZenbuStandIn.refusal(503, "billing_unavailable"), "zenbu.delete.billing"),
+        let refusals: [(Answer, String, asked: Bool)] = [
+            (TomoZenbuStandIn.refusal(429, "too_many_requests"), "zenbu.error.wait", false),
+            (TomoZenbuStandIn.refusal(500, "internal"), "zenbu.error.other", true),
+            (TomoZenbuStandIn.refusal(503, "billing_unavailable"), "zenbu.delete.billing", false),
         ]
-        for (answer, message) in refusals {
+        for (answer, message, asked) in refusals {
             TomoZenbuStandIn.record(delete, answer)
+            let before = TomoZenbuStandIn.requests.count
             await signInAgain(account)
             XCTAssertEqual(account.flow?.step, .confirm)
             XCTAssertEqual(account.flow?.error, message)
             XCTAssertEqual(account.card, .connected)
+            let after = TomoZenbuStandIn.requests.dropFirst(before).map(\.route)
+            XCTAssertEqual(after.drop { $0 != delete }.dropFirst().first == token, asked, message)
         }
     }
 

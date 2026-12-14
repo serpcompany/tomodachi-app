@@ -75,11 +75,13 @@ Zenbu takes only from a sign-in in the last 10 minutes.
 - **Deleted: signed out, Tomo kept.** The session is forgotten and the account's sync state dropped;
   Tomo, still here, says ここに いるよ！. An App Store subscriber is told Apple keeps billing until
   they cancel it in the App Store, with no button or link.
-- **A lost answer is asked about.** When the deletion gets no answer, or a 2xx that doesn't say
-  `deleted`, `/v1/auth/token` settles it: a 401 means the account is gone. With no answer to that
-  either, the deletion is unsettled: the sheet says it couldn't tell, and `zenbu-account.json` keeps
-  it. It's asked about again before any sign-in to delete and when Settings shows, since signing in
-  to a deleted account's address makes a new account. `billing_unavailable` says nothing was deleted.
+- **A lost answer is asked about.** When the deletion gets no answer, a 2xx that doesn't say
+  `deleted`, or a 5xx (Zenbu's API doesn't say a 500 deleted nothing), `/v1/auth/token` settles it:
+  a 401 means the account is gone. With no answer to that either, the deletion is unsettled: the
+  sheet says it couldn't tell, and `zenbu-account.json` keeps it. It's asked about again before any
+  sign-in to delete, before signing out (which stays signed in without an answer), and when Settings
+  shows, since signing in to a deleted account's address makes a new account. Any token Zenbu gives
+  the session settles it too. `apple_unavailable` and `billing_unavailable` say nothing was deleted.
   Any other refusal deletes nothing and goes back to the question (to signing in again for a stale
   sign-in), saying what went wrong.
 

@@ -614,7 +614,10 @@ struct TomoZenbuSignIn: View {
             messages
             HStack(spacing: 18) {
                 Button(ui("zenbu.code.resend")) { code = ""; Task { await account.resend() } }
-                Button(ui("zenbu.code.otherEmail")) { code = ""; account.useAnotherEmail() }
+                Button(ui(flow.deletes ? "zenbu.delete.otherWays" : "zenbu.code.otherEmail")) {   // deleting: the address is fixed
+                    code = ""
+                    account.useAnotherEmail()
+                }
             }
             .buttonStyle(.borderless)
             .font(.subheadline)

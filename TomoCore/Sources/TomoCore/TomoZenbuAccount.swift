@@ -43,9 +43,10 @@ import os
 //   whose token is signed out at Zenbu. Then `DELETE /v1/me`. An account that signs in with Apple sends the code of a
 //   fresh Sign in with Apple (the fresh sign-in's, or one more when Zenbu asks), kept in memory for that request only
 //   and never logged. Deleted: signed out here, the account's sync state dropped, Tomo kept. An answer that never
-//   came, or a 2xx that doesn't say `deleted`, is settled by `/v1/auth/token`: a 401 means the account is gone. No
-//   answer to that either, and the deletion is unsettled: kept in the file, and asked about again before any sign-in
-//   to delete and when Settings shows, so a learner never signs in again to a deleted account (which makes a new one).
+//   came, a 2xx that doesn't say `deleted`, or a 5xx, is settled by `/v1/auth/token`: a 401 means the account is gone.
+//   No answer to that either, and the deletion is unsettled: kept in the file, and asked about again before any
+//   sign-in to delete, before signing out and when Settings shows (any token for the session settles it), so a learner
+//   never signs in again to a deleted account (which makes a new one).
 // - **Only while Tomo teaches Japanese**, the language Zenbu teaches, and only in a build with a service.
 
 @MainActor
@@ -615,11 +616,24 @@ public final class TomoZenbuAccount: ObservableObject {
 
     // MARK: Signing out, and Zenbu ending the session
 
-    /// Signs out on this device first, whatever the service says, then tells the service. Tomo waves.
+    /// Signs out on this device first, whatever the service says, then tells the service. Tomo waves. A deletion that
+    /// wasn't settled is asked about first (signing in again after a deletion makes a new account): gone, the sheet says
+    /// deleted; there, it signs out; no answer, it stays signed in and the delete sheet says it couldn't tell.
     public func signOut() async {
         confirmingSignOut = false
         applesName = nil
-        guard saved.account != nil else { return }
+        guard let account = saved.account else { return }
+        if account.unsettled == true {
+            switch await isGone() {
+            case .gone: return deleted(appStore: false)
+            case .there: settled()
+            case .unknown:
+                var f = Flow(step: .confirm, email: account.email, deletes: true)
+                f.error = "zenbu.delete.unsettled"
+                flow = f
+                return
+            }
+        }
         if let sessionToken { waitingToSignOut.append(sessionToken) }
         forget()
         saved.account = nil
@@ -815,11 +829,12 @@ public final class TomoZenbuAccount: ObservableObject {
             back.error = "zenbu.delete.nothing"
         } catch TomoZenbuAPI.Failure.refused(503, "billing_unavailable") {
             back.error = "zenbu.delete.billing"
-        } catch let failure as TomoZenbuAPI.Failure where sent && (failure == .unreachable || failure == .unreadable) {
+        } catch let failure as TomoZenbuAPI.Failure where sent && Self.mayHaveDeleted(failure) {
             switch await isGone() {
             case .gone: return deleted(appStore: false)
             case .there: back.error = failure == .unreachable ? "zenbu.error.offline" : "zenbu.error.other"
             case .unknown:
+                access = nil   // a token from before can't say the account is still there
                 saved.account?.unsettled = true
                 save()
                 back.error = "zenbu.delete.unsettled"
@@ -833,6 +848,16 @@ public final class TomoZenbuAccount: ObservableObject {
             back.error = Self.message(for: error)
         }
         flow = back
+    }
+
+    /// A failure that may have come after the account was deleted: no answer, one that can't be read, or a 5xx
+    /// (Zenbu's API doesn't say a 500 deleted nothing). `apple_unavailable` and `billing_unavailable` say nothing was
+    /// deleted, and are caught before this.
+    static func mayHaveDeleted(_ failure: TomoZenbuAPI.Failure) -> Bool {
+        switch failure {
+        case .unreachable, .unreadable: return true
+        case .refused(let status, _): return status >= 500
+        }
     }
 
     /// Whether a deletion went through, when its answer didn't say.
@@ -908,7 +933,9 @@ public final class TomoZenbuAccount: ObservableObject {
         var included: Bool?
         do {
             do {
-                try await api.sync(access: try await accessToken())
+                let token = try await accessToken()
+                settled()   // Zenbu gave this session a token: the account is there
+                try await api.sync(access: token)
             } catch TomoZenbuAPI.Failure.refused(401, _) {
                 access = nil
                 try await api.sync(access: try await accessToken())
