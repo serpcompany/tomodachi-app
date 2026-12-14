@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 // MARK: - Tomo at a glance: what a widget shows
 //
@@ -32,6 +33,16 @@ public struct TomoGlance: Codable, Sendable, Hashable {
 
     /// The moment's light, if any (`moment`).
     public var light: TomoMoment? { moment.flatMap(TomoMoment.init(rawValue:)) }
+
+    /// What Tomo is doing, in one short line, as every widget says it: "Tomo wants to play", or when it's back (the
+    /// app's own line, "Back at 10:12"), else "Tomo is resting". The Lock Screen's inline widget says this alone beside
+    /// the date: with Tomo's call before it ("あそぼ！ Tomo wants to…") iOS cut it off, even on a 17 Pro (#247).
+    public var line: String { waiting ? status : back ?? status }
+
+    /// The Lock Screen's inline widget, beside the date: `line` alone, as one Text, so iOS can still cut a longer line.
+    /// The widget draws exactly this (`check-swift-text.mjs` holds its `.accessoryInline` case to it) and
+    /// `fitsBesideTheDate` measures it, so what's checked is what the Lock Screen shows (#247).
+    public var inline: Text { Text(line) }
 
     public init(growth: Double, age: String, level: String, progress: Double, waiting: Bool, status: String,
                 nextDue: Date?, statusLater: String, about: String, invite: String, back: String?, play: String,
@@ -122,7 +133,78 @@ public struct TomoGlance: Codable, Sendable, Hashable {
               "a glance saved before the light and the app's line still reads, unlit")
         followsTheApp(check)
         followsTheClock(check)
+        fitsBesideTheDate(check)
         TomoGame.restLinesSelfTest(check)
+    }
+
+    /// The room an SE's Lock Screen leaves the inline widget beside the date, at `inlineSize` pt semibold: as wide as
+    /// what it showed there before iOS cut it off (#247). The 17 Pro showed one more letter. Measured beside the English
+    /// date "Mon 12" (#247's simulator had an English region): a Japanese-region iPhone draws a wider date ("14日(月)"),
+    /// so its room may be smaller and a `ja` line that fits here may be cut off there. Unverified; on #301.
+    static let inlineSize: CGFloat = 17
+    @MainActor static var inlineRoom: CGFloat {
+        TomoLargeTextCheck.width("あそぼ！ Tomo wants t…", size: inlineSize, weight: .semibold)   // text-ok: what an SE showed beside the date (#247), a measuring stick
+    }
+
+    /// The lines #301 leaves cut off beside the date on an SE, by what they are: Japanese on a 12-hour clock
+    /// ("午後12:58にもどってきます") and back tomorrow ("Back tomorrow, 12:58 PM", "明日 22:58にもどってきます"). Fixing
+    /// them needs new wording, #301's call. `fitsBesideTheDate` holds each of them over the room, so a line that comes
+    /// to fit fails it until it's taken off here, and fixing #301 empties this list.
+    static let leftTo301: Set<String> = ["ja 12-hour today", "en 12-hour tomorrow", "ja 24-hour tomorrow",
+                                         "ja 12-hour tomorrow"]
+
+    /// The Lock Screen's inline widget (`inline`, as the widget draws it) says Tomo's line with no call before it, and
+    /// it fits beside the date on an SE (#247), in every ui pack: Tomo wants to play, resting, and back at a time on a
+    /// 24- or 12-hour clock, today or tomorrow, except the lines left to #301 (`leftTo301`), which it holds over the
+    /// room so fixing #301 shows here. Measured with SwiftUI's own text layout, against `inlineRoom`, the room beside
+    /// the English date.
+    @MainActor private static func fitsBesideTheDate(_ check: (Bool, String) -> Void) {
+        let lang = TomoLanguages.shared, room = inlineRoom
+        // Each line once, by what it is ("en wants"), at its widest as drawn: with every allowed target's call set, so
+        // a call drawn before the line would be measured.
+        var measured: [String: (line: String, w: CGFloat)] = [:]
+        func measure(_ what: String, _ g: TomoGlance) {
+            let w = TomoLargeTextCheck.width(g.inline, size: inlineSize, weight: .semibold)
+            if w > measured[what]?.w ?? -1 { measured[what] = (g.line, w) }
+        }
+        for ui in lang.learners {
+            var rests = placeholder
+            rests.status = ui(state(somethingCounts: false).status)
+            measure("\(ui.id) resting", rests)
+            for target in lang.targets where TomoLanguages.allows(learner: ui.id, target: target.id) {
+                var wants = placeholder
+                wants.waiting = true; wants.status = ui(state(somethingCounts: true).status)
+                wants.invite = target.lines.invite ?? target.lines.practice
+                measure("\(ui.id) wants", wants)
+            }
+            for (hourCycle, at) in [(Locale.HourCycle.zeroToTwentyThree, 22), (.oneToTwelve, 12)] {
+                for (day, days) in [("today", 0), ("tomorrow", 1)] {
+                    var back = rests
+                    back.back = timeText("rest.back", until: TomoGame.wallDate(hour: at, minute: 58, days: days), ui,
+                                         hourCycle: hourCycle)
+                    measure("\(ui.id) \(hourCycle == .oneToTwelve ? 12 : 24)-hour \(day)", back)
+                }
+            }
+        }
+        func pt(_ w: CGFloat) -> String { String(format: "%.0f pt", w) }
+        func said(_ e: (key: String, value: (line: String, w: CGFloat))) -> String {
+            "\(e.key) \"\(e.value.line)\" (\(pt(e.value.w)))"
+        }
+        let all = measured.sorted { $0.key < $1.key }
+        let checked = all.filter { !leftTo301.contains($0.key) }, left = all.filter { leftTo301.contains($0.key) }
+        let wrong = checked.filter { $0.value.line.isEmpty || !$0.value.w.isFinite || $0.value.w > room }.map(said)
+            + left.filter { $0.value.w.isFinite && $0.value.w <= room }
+                .map { said($0) + " now fits: take it off leftTo301" }
+            + leftTo301.subtracting(measured.keys).sorted().map { "leftTo301's \($0) isn't a line this check says" }
+        let widest = checked.max { $0.value.w < $1.value.w }
+        // A render that gives no image measures as infinitely wide (`TomoLargeTextCheck.width`): fail, never pass.
+        check(!checked.isEmpty && wrong.isEmpty && room.isFinite && room > 0
+              && widest.map { $0.value.w.isFinite && $0.value.w > 0 } == true,
+              "the Lock Screen's inline widget says Tomo's line with no call before it, and \(checked.count) of its "
+              + "\(all.count) lines fit beside the English date on an SE (\(pt(room))): "
+              + (wrong.isEmpty ? "the widest, " + (widest.map(said) ?? "none") : wrong.joined(separator: ", "))
+              + (left.isEmpty ? ""
+                 : "; left to #301, not covered and still cut off: " + left.map(said).joined(separator: ", ")))
     }
 
     /// The Lock Screen card, the Dynamic Island and the widgets say what the app says (#192), on a testing Tomo in a
