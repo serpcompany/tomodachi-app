@@ -138,7 +138,9 @@ public struct TomoGlance: Codable, Sendable, Hashable {
     }
 
     /// The room an SE's Lock Screen leaves the inline widget beside the date, at `inlineSize` pt semibold: as wide as
-    /// what it showed there before iOS cut it off (#247). The 17 Pro showed one more letter.
+    /// what it showed there before iOS cut it off (#247). The 17 Pro showed one more letter. Measured beside the English
+    /// date "Mon 12" (#247's simulator had an English region): a Japanese-region iPhone draws a wider date ("14日(月)"),
+    /// so its room may be smaller and a `ja` line that fits here may be cut off there. Unverified; on #301.
     static let inlineSize: CGFloat = 17
     @MainActor static var inlineRoom: CGFloat {
         TomoLargeTextCheck.width("あそぼ！ Tomo wants t…", size: inlineSize, weight: .semibold)   // text-ok: what an SE showed beside the date (#247), a measuring stick
@@ -154,7 +156,8 @@ public struct TomoGlance: Codable, Sendable, Hashable {
     /// The Lock Screen's inline widget (`inline`, as the widget draws it) says Tomo's line with no call before it, and
     /// it fits beside the date on an SE (#247), in every ui pack: Tomo wants to play, resting, and back at a time on a
     /// 24- or 12-hour clock, today or tomorrow, except the lines left to #301 (`leftTo301`), which it holds over the
-    /// room so fixing #301 shows here. Measured with SwiftUI's own text layout.
+    /// room so fixing #301 shows here. Measured with SwiftUI's own text layout, against `inlineRoom`, the room beside
+    /// the English date.
     @MainActor private static func fitsBesideTheDate(_ check: (Bool, String) -> Void) {
         let lang = TomoLanguages.shared, room = inlineRoom
         // Each line once, by what it is ("en wants"), at its widest as drawn: with every allowed target's call set, so
@@ -198,7 +201,7 @@ public struct TomoGlance: Codable, Sendable, Hashable {
         check(!checked.isEmpty && wrong.isEmpty && room.isFinite && room > 0
               && widest.map { $0.value.w.isFinite && $0.value.w > 0 } == true,
               "the Lock Screen's inline widget says Tomo's line with no call before it, and \(checked.count) of its "
-              + "\(all.count) lines fit beside the date on an SE (\(pt(room))): "
+              + "\(all.count) lines fit beside the English date on an SE (\(pt(room))): "
               + (wrong.isEmpty ? "the widest, " + (widest.map(said) ?? "none") : wrong.joined(separator: ", "))
               + (left.isEmpty ? ""
                  : "; left to #301, not covered and still cut off: " + left.map(said).joined(separator: ", ")))
