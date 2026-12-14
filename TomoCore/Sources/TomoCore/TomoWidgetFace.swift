@@ -44,7 +44,7 @@ public struct TomoWidgetFace: View {
             glance.inline   // exactly what TomoGlance's check measures beside the date (#247): add nothing here
         case .rectangular:
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(glance.age) · \(glance.level)")
+                Text(glance.ageAndLevel)
                     .font(.system(size: 15, weight: .bold, design: .rounded)).widgetAccentable()
                 if standInGauge {
                     Capsule().fill(Color.white.opacity(0.25)).frame(height: 6)

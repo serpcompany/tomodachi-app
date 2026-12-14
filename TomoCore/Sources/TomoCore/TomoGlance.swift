@@ -39,6 +39,10 @@ public struct TomoGlance: Codable, Sendable, Hashable {
     /// the date: with Tomo's call before it ("あそぼ！ Tomo wants to…") iOS cut it off, even on a 17 Pro (#247).
     public var line: String { waiting ? status : back ?? status }
 
+    /// The Lock Screen's rectangular widget's top line, "3さい · Lv 61", leaving out what's unknown (a saved glance the
+    /// widget can't read has neither), so it never draws a lone dot.
+    public var ageAndLevel: String { [age, level].filter { !$0.isEmpty }.joined(separator: " · ") }
+
     /// The Lock Screen's inline widget, beside the date: `line` alone, as one Text, so iOS can still cut a longer line.
     /// The widget draws exactly this (`check-swift-text.mjs` holds TomoWidgetFace's `.inline` case to it) and
     /// `fitsBesideTheDate` measures it, so what's checked is what the Lock Screen shows (#247).
@@ -311,8 +315,8 @@ public struct TomoGlance: Codable, Sendable, Hashable {
         var fields = (try? JSONEncoder().encode(saved)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
         fields?["about"] = nil
         let unread = fields.flatMap { try? JSONSerialization.data(withJSONObject: $0) }.map { shown(saved: $0) }
-        check(unread?.line == neverOpened.line && unread?.age == "" && unread?.level == ""
-              && unread?.about == neverOpened.about && unread?.progress == 0,
+        check(unread?.line == neverOpened.line && unread?.age == "" && unread?.level == "" && unread?.ageAndLevel == ""
+              && unread?.about == neverOpened.about && unread?.progress == 0 && neverOpened.ageAndLevel.contains(" · "),
               "a saved glance a widget can't read (one missing its gallery text) says a new Tomo's line, \""
               + "\(neverOpened.line)\", with no age or level, rather than a new Tomo's 1 or a blank")
     }
