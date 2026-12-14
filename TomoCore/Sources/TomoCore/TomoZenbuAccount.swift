@@ -33,9 +33,11 @@ import os
 //   Zenbu", sign in again); nothing of Tomo's is lost.
 // - **Sync belongs to its account.** Its state is kept through signing out, so the same account signing in again
 //   carries on, and dropped when a different account signs in on this device.
-// - **Sync is asked, never timed.** One call to `/v1/sync` after signing in, on Sync now, and when Settings shows if the
-//   last answer is over 15 minutes old. A 402 `subscription_required` means the account doesn't include sync: the card
-//   says so, plainly, and Tomodachi carries on. Nothing is sold here. The Known-words sync (#295) rides on this call.
+// - **Sync is asked, never timed.** A sync (TomoZenbuKnown's: Zenbu's changes, then the Known marks owed) runs after
+//   signing in, on Sync now, when Settings shows if the last answer is over 15 minutes old, at launch if a mark is owed,
+//   and when a word reaches "knows it" here or arrives from iCloud having reached it (#295). A 402
+//   `subscription_required` means the account doesn't include sync: the card says so, plainly, and Tomodachi carries
+//   on. Nothing is sold here.
 // - **Only while Tomo teaches Japanese**, the language Zenbu teaches, and only in a build with a service.
 
 @MainActor
@@ -125,7 +127,7 @@ public final class TomoZenbuAccount: ObservableObject {
 
     /// A moment Tomo reacts to on the card; `count` makes each one new.
     public struct Moment: Equatable, Sendable {
-        public enum Kind: Sendable { case linked, noSync, ended, farewell }
+        public enum Kind: Sendable { case linked, noSync, ended, farewell, marked, notNow }
         public var kind: Kind?
         public var count = 0
     }
@@ -137,6 +139,8 @@ public final class TomoZenbuAccount: ObservableObject {
     /// Just signed out: Tomo waves and says see you, until Settings is left.
     @Published public private(set) var farewell = false
     @Published public private(set) var moment = Moment()
+    /// The words Tomo knows, marked Known in this account (#295).
+    public let known: TomoZenbuKnown
 
     /// The service, or nil in a build without one.
     public let service: URL?
@@ -157,6 +161,8 @@ public final class TomoZenbuAccount: ObservableObject {
     private var sessionToken: String?
     /// The access token in memory, and the session it was bought with: it's used only while that session is this one.
     private var access: (session: String, token: String, expires: Date)?
+    /// Something asked for a sync while one ran: it runs once more after.
+    private var syncAgain = false
     private static let log = Logger(subsystem: "com.zenbujapanese.tomo", category: "zenbu")
 
     public init(service: URL?, tokens: TomoZenbuTokenStore, signingOut: TomoZenbuTokenStore, directory: URL,
@@ -172,6 +178,7 @@ public final class TomoZenbuAccount: ObservableObject {
         self.directory = directory
         self.now = now
         self.learnerLanguage = language
+        known = TomoZenbuKnown(directory: directory, now: now)
         let file = Self.load(from: directory)
         let token = tokens.load()
         let launch = Self.atLaunch(file, hasToken: token != nil)
@@ -216,7 +223,8 @@ public final class TomoZenbuAccount: ObservableObject {
                                 directory: TomoStore.directory)
     }
 
-    /// The app launched: a sign-out Zenbu hasn't heard about is sent again. Nothing at all in a build without a service.
+    /// The app launched: a sign-out Zenbu hasn't heard about is sent again, a Known mark owed is sent, and Tomo learns
+    /// which words Zenbu has as Known (#295). Nothing at all in a build without a service.
     public static func launched() {
         #if DEBUG
         let standIn = TomoZenbuStandIn.words != nil
@@ -224,7 +232,18 @@ public final class TomoZenbuAccount: ObservableObject {
         let standIn = false
         #endif
         guard TomoZenbuService.url != nil || standIn else { return }
-        Task { await shared.finishSigningOut() }
+        TomoProgress.knownInZenbu = { shared.card == .connected && shared.known.isKnown($0, user: shared.saved.account?.userID) }
+        TomoProgress.reachedKnowsIt = { Task { await shared.reachedKnowsIt() } }
+        Task {
+            await shared.finishSigningOut()
+            await shared.reachedKnowsIt()
+        }
+    }
+
+    /// A word reached "knows it" (or the app launched): a sync, if the account includes it and a mark is owed.
+    func reachedKnowsIt() async {
+        guard card == .connected, let user = saved.account?.userID, known.owes(user: user) else { return }
+        await check()
     }
 
     #if DEBUG
@@ -233,8 +252,8 @@ public final class TomoZenbuAccount: ObservableObject {
     private var standInProviders = false
 
     /// TOMO_ZENBU_OPEN opens a sheet for screenshots: `signIn`, `code`, `codeError` (a wrong code), `checking`,
-    /// `checkingGoogle` (back from Google), `googleError` (Zenbu refused Google's account), or `signOut`
-    /// (docs/debug-flags.md).
+    /// `checkingGoogle` (back from Google), `googleError` (Zenbu refused Google's account), `signOut`, or `known` (the
+    /// first-link question about the words Tomo knows, #295) (docs/debug-flags.md).
     private func openFromEnvironment() {
         switch ProcessInfo.processInfo.environment["TOMO_ZENBU_OPEN"] {
         case "signIn": flow = Flow()
@@ -244,6 +263,7 @@ public final class TomoZenbuAccount: ObservableObject {
         case "checkingGoogle": flow = Flow(step: .checking, waiting: .google)
         case "googleError": flow = Flow(error: "zenbu.error.unverified")
         case "signOut": confirmingSignOut = saved.account != nil
+        case "known": if let user = saved.account?.userID { known.openForScreenshot(user: user) }
         default: break
         }
     }
@@ -277,8 +297,7 @@ public final class TomoZenbuAccount: ObservableObject {
         }
     }
 
-    /// "Checked just now", "Checked 4 min ago", "Checked yesterday" (until #295 syncs Known words, a sync only asks
-    /// whether the account includes it); nil before the first. As a ui key and its values.
+    /// "Synced just now", "Synced 4 min ago", "Synced yesterday"; nil before the first. As a ui key and its values.
     public static func synced(_ date: Date?, now: Date, learner: String) -> (key: String, values: [String: String])? {
         guard let date else { return nil }
         let minutes = max(0, Int(now.timeIntervalSince(date) / 60))
@@ -527,6 +546,7 @@ public final class TomoZenbuAccount: ObservableObject {
         farewell = false
         saved = Self.signingIn(saved, user: user, method: method)
         save()
+        known.start(user: user.id)
     }
 
     /// Who's signed in now. Another account than the last one gets a fresh sync state; the same one keeps its own.
@@ -619,6 +639,19 @@ public final class TomoZenbuAccount: ObservableObject {
     /// The learner pressed Sync now.
     public func syncNow() async { await check() }
 
+    /// The first-link question's yes: Tomo's earlier words are marked Known, now (#295).
+    public func markEarlier() async {
+        known.markEarlier()
+        react(.marked)
+        await check()
+    }
+
+    /// The first-link question's "Not now": nothing is marked, and it's asked again only from the account's rows.
+    public func notNow() {
+        known.notNow()
+        react(.notNow)
+    }
+
     /// Whether to ask about sync: signed in, and never asked, or over `checkAfter` ago.
     public static func needsCheck(_ saved: Saved, now: Date) -> Bool {
         guard saved.account != nil else { return false }
@@ -626,18 +659,32 @@ public final class TomoZenbuAccount: ObservableObject {
         return now.timeIntervalSince(checked) > checkAfter
     }
 
-    /// One call to `/v1/sync`. Its answer counts only for the account that asked.
+    /// A sync (TomoZenbuKnown's), with one more after it if something asked meanwhile. Its answers count only for the
+    /// account that asked.
     func check() async {
-        guard let api, let user = saved.account?.userID, !syncing else { return }
+        guard !syncing else {
+            syncAgain = true
+            return
+        }
+        repeat {
+            syncAgain = false
+            await checkOnce()
+        } while syncAgain
+    }
+
+    private func checkOnce() async {
+        guard let api, let user = saved.account?.userID else { return }
         syncing = true
         defer { syncing = false }
         var included: Bool?
         do {
-            do {
-                try await api.sync(access: try await accessToken())
-            } catch TomoZenbuAPI.Failure.refused(401, _) {
-                access = nil
-                try await api.sync(access: try await accessToken())
+            try await known.sync(user: user) { request in
+                do {
+                    return try await api.sync(access: try await self.accessToken(), request)
+                } catch TomoZenbuAPI.Failure.refused(401, _) {
+                    self.access = nil
+                    return try await api.sync(access: try await self.accessToken(), request)
+                }
             }
             included = true
         } catch TomoZenbuAPI.Failure.refused(402, "subscription_required") {

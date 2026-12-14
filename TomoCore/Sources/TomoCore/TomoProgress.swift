@@ -408,8 +408,16 @@ public final class TomoProgress {
         var row = before ?? Item(id: id, stage: 0, due: nil, introduced: now, answered: now, right: 0, wrong: 0)
         if counted {
             row.stage = TomoSRS.next(after: row.stage, wrongTries: wrongTries, hint: hint)
+            // A word the learner marked Known in their Zenbu account is still introduced, and one clean right answer
+            // takes it straight to "knows it", so its level still fills (#295).
+            if row.stage < TomoSRS.knows, wrongTries == 0, !hint,
+               let zenbu = roundIndex[id]?.zenbuId, Self.knownInZenbu?(zenbu) == true {
+                row.stage = TomoSRS.knows
+            }
             row.due = TomoSRS.wait(after: row.stage, level: levelOfItem[id] ?? level).map { now.addingTimeInterval($0) }
         }
+        let knowsIt = (before?.stage ?? 0) < TomoSRS.knows && row.stage >= TomoSRS.knows
+        if knowsIt { row.knowsAt = now }
         row.peak = max(row.peak, row.stage)
         row.answered = now
         row.right += 1
@@ -418,8 +426,16 @@ public final class TomoProgress {
         store?.saveItem(row)
         store?.logAnswer(at: now, item: id, level: level, mode: mode, result: "right", wrongTries: wrongTries,
                          hint: hint, counted: counted, before: before?.stage, after: row.stage)
+        if knowsIt, store != nil, roundIndex[id]?.zenbuId != nil { Self.reachedKnowsIt?() }
         return counted
     }
+
+    /// Whether the learner's Zenbu account has this Zenbu ID as Known (TomoZenbuAccount sets it at launch; false while
+    /// no account with sync is signed in), for rule 1 of TomoZenbuKnown (#295).
+    public static var knownInZenbu: ((String) -> Bool)?
+    /// A saved word with a Zenbu ID reached "knows it", here or (through TomoSync) on another device: the account
+    /// sends its mark (#295).
+    public static var reachedKnowsIt: (() -> Void)?
 
     /// A try that didn't land (wrong, help, language), or a chat reply that isn't about an item. Logged only:
     /// the round's right answer applies the wrong tries.

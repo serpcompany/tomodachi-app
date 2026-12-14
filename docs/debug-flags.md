@@ -156,7 +156,7 @@ Set these in the app's environment (run the binary in `Tomodachi.app/Contents/Ma
   Google and Apple are stood in too, never their real sheets: Google signs in as learner@example.com, Apple as a
   private relay address. An address starting `linked` signs in another way. `TOMO_ZENBU_OPEN=<sheet>` opens the sign-in
   sheet at a step (`signIn`, `code`, `codeError` with a wrong code, `checking`, `checkingGoogle`, `googleError` with
-  Zenbu refusing Google's account) or asks to sign out (`signOut`), with
+  Zenbu refusing Google's account), asks to sign out (`signOut`) or asks about the words Tomo knows (`known`), with
   `TOMO_OPEN_WINDOW=settings` and `TOMO_SNAPSHOT_DIR` for screenshots. `TOMO_ZENBU_SERVICE_URL=<url>` points a Debug
   build at another service; signing in to a real one needs a person, never a test run.
 

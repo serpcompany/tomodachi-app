@@ -13,7 +13,9 @@ evidence each kind of change needs) is in [verification.md](verification.md).
   as drawn, with Bold Text on and off: its facts in one size that fits, its first postcard in 5 lines, and its sign-off
   in one piece (`TomoPostcardCheck`); the first run's words whole at one size (one row on the Mac)
   and Tomo's age never broken, from the real steps too (`TomoFirstRunCheck`); each word's Zenbu ID
-  against its pinned sources (`TomoZenbuSourceTests`). Each check reports to a `check` closure
+  against its pinned sources (`TomoZenbuSourceTests`); the Zenbu account's sign-ins and syncs against recorded
+  answers (`TomoZenbuAccountTests`), and its Known marks, one test per owner rule that fails without it
+  (`TomoZenbuKnownTests`). Each check reports to a `check` closure
   (`TomoCheck.swift`): tests fail with its words, and `TOMO_SELFTEST=1` prints them plus the Mac's
   island rules (`TomoIslandSelfTest`). A new rule gets its check beside the others and runs in both.
   The tests set `TOMO_DATA_DIR` to a fresh temporary folder before anything opens a store. A check

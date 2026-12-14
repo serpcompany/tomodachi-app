@@ -31,11 +31,14 @@ public final class TomoStore {
         public var right: Int
         public var wrong: Int
         public var peak = 0                // the highest stage it ever reached: the experience bar never goes back
+        /// The last time it reached "knows it" (TomoSRS.knows) from below: the moment a mark in the learner's Zenbu
+        /// account comes from (TomoZenbuKnown, #295). Nil: never, or before Tomodachi kept it.
+        public var knowsAt: Date?
 
         public init(id: String, stage: Int, due: Date?, introduced: Date, answered: Date, right: Int, wrong: Int,
-                    peak: Int = 0) {
+                    peak: Int = 0, knowsAt: Date? = nil) {
             self.id = id; self.stage = stage; self.due = due; self.introduced = introduced; self.answered = answered
-            self.right = right; self.wrong = wrong; self.peak = peak
+            self.right = right; self.wrong = wrong; self.peak = peak; self.knowsAt = knowsAt
         }
     }
 
@@ -106,6 +109,8 @@ public final class TomoStore {
             """)
         // Added after the first saved Tomos: each fails harmlessly once the column exists.
         sqlite3_exec(db, "ALTER TABLE item ADD COLUMN peak INTEGER NOT NULL DEFAULT 0", nil, nil, nil)
+        // When the word last reached "knows it" (ItemRow.knowsAt, #295).
+        sqlite3_exec(db, "ALTER TABLE item ADD COLUMN knows_at REAL", nil, nil, nil)
         // When this pair last started over (0: never), so an older Tomo from another device can't come back.
         sqlite3_exec(db, "ALTER TABLE tomo ADD COLUMN reset_at REAL NOT NULL DEFAULT 0", nil, nil, nil)
         // The look of a Tomo moved here from another pair (`move`, #199). It stays on this device: TomoSync doesn't send it.
@@ -152,7 +157,7 @@ public final class TomoStore {
 
     private func items(learner who: String) -> [String: ItemRow] {
         let rows = query("""
-            SELECT item_id, stage, due_at, introduced_at, answered_at, right_count, wrong_count, peak
+            SELECT item_id, stage, due_at, introduced_at, answered_at, right_count, wrong_count, peak, knows_at
             FROM item WHERE learner = ? AND target = ?
             """, [who, target]) { s in
             ItemRow(id: String(cString: sqlite3_column_text(s, 0)),
@@ -162,7 +167,9 @@ public final class TomoStore {
                     introduced: Date(timeIntervalSince1970: sqlite3_column_double(s, 3)),
                     answered: Date(timeIntervalSince1970: sqlite3_column_double(s, 4)),
                     right: Int(sqlite3_column_int64(s, 5)), wrong: Int(sqlite3_column_int64(s, 6)),
-                    peak: max(Int(sqlite3_column_int64(s, 7)), Int(sqlite3_column_int64(s, 1))))
+                    peak: max(Int(sqlite3_column_int64(s, 7)), Int(sqlite3_column_int64(s, 1))),
+                    knowsAt: sqlite3_column_type(s, 8) == SQLITE_NULL
+                        ? nil : Date(timeIntervalSince1970: sqlite3_column_double(s, 8)))
         }
         return Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     }
@@ -176,10 +183,11 @@ public final class TomoStore {
     private func writeItem(_ i: ItemRow) -> Bool {
         run("""
             INSERT OR REPLACE INTO item
-              (learner, target, item_id, stage, due_at, introduced_at, answered_at, right_count, wrong_count, peak)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              (learner, target, item_id, stage, due_at, introduced_at, answered_at, right_count, wrong_count, peak,
+               knows_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, [learner, target, i.id, i.stage, i.due?.timeIntervalSince1970, i.introduced.timeIntervalSince1970,
-                  i.answered.timeIntervalSince1970, i.right, i.wrong, i.peak])
+                  i.answered.timeIntervalSince1970, i.right, i.wrong, i.peak, i.knowsAt?.timeIntervalSince1970])
     }
 
     // MARK: Logs

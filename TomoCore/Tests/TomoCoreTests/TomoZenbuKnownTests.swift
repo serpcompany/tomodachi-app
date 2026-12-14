@@ -1,0 +1,442 @@
+import XCTest
+@testable import TomoCore
+
+// MARK: - Words Tomo knows, marked Known in Zenbu, against recorded answers (#295)
+//
+// Whole syncs played against the stand-in service (TomoZenbuStandIn): its Known-words journal, or the service's answers
+// recorded in the shapes zenbujapanese-monorepo's docs/api/account-api.md gives. Each of the owner's four rules has a
+// test that fails without it (named for the rule), and each reads back what was sent. The rules without a service are
+// the self-test's (TomoZenbuKnownCheck.swift).
+
+final class TomoZenbuKnownTests: TomoCheckCase {
+    typealias Answer = TomoZenbuStandIn.Answer
+    typealias Word = TomoZenbuKnown.Word
+    private let sync = "POST /v1/sync"
+    private let user = "stand-in-learner@example.com"
+    private var folder: URL!
+    private var linked = Date()
+    /// Japanese words with Zenbu IDs, one per ID: changes for any other word are let go.
+    private static let words: [TargetPack.Round] = {
+        let pack = TomoLanguages.shared.targets.first { $0.id == "ja" }!
+        var seen = Set<String>()
+        return pack.levels.flatMap { $0.rounds ?? [] }.filter { r in r.zenbuId.map { seen.insert($0).inserted } ?? false }
+    }()
+
+    func testRules() { expect(TomoZenbuKnown.selfTest) }
+
+    // MARK: Marks
+
+    /// A word that reaches "knows it" after linking is marked at version 0, named by its headword and reading, at the
+    /// moment; Zenbu applies it, and it's never sent again.
+    func testAWordTomoKnowsIsMarkedKnownOnce() async throws {
+        let account = signedIn()
+        let word = self.word(0, at: linked.addingTimeInterval(60))
+        account.known.words = { [word] }
+        await account.syncNow()
+
+        let marks = sentMarks()
+        XCTAssertEqual(marks.count, 1)
+        XCTAssertEqual(marks.first?["entity"] as? String, "knownWord")
+        XCTAssertEqual(marks.first?["operation"] as? String, "mark")
+        XCTAssertEqual(marks.first?["entityId"] as? String, word.zenbuID)
+        XCTAssertEqual(marks.first?["baseVersion"] as? Int, 0)
+        XCTAssertEqual(marks.first?["fields"] as? NSDictionary,
+                       ["headword": word.headword, "reading": word.reading, "stateChangedAt": TomoZenbuAPI.text(word.knowsAt!)])
+        XCTAssertEqual(TomoZenbuStandIn.word(word.zenbuID)?.state, "known")
+        XCTAssertEqual(account.known.saved?.queue, [])
+        XCTAssertEqual(account.known.saved?.zenbu[word.zenbuID]?.state, .known)
+        XCTAssertNotNil(account.saved.sync?.synced)
+
+        await account.syncNow()
+        XCTAssertEqual(sentMarks().count, 1, "a moment Zenbu answered is never sent again")
+    }
+
+    /// The request is the service's: every change from the start (no cursor), 500 at a time, then from the cursor it gave.
+    func testASyncReadsFromTheCursorItWasGiven() async throws {
+        let account = signedIn()
+        await account.syncNow()
+        await account.syncNow()
+        let bodies = TomoZenbuStandIn.requests.filter { $0.route == sync }.map(\.json)
+        XCTAssertEqual(bodies.count, 2)
+        XCTAssertEqual(bodies.first as NSDictionary?, ["limit": 500])
+        XCTAssertEqual(bodies.last as NSDictionary?, ["limit": 500, "cursor": "stand-in-cursor-0"])
+    }
+
+    /// Changes come a page at a time: Tomodachi reads to the end, keeping only its own words, before it sends a mark.
+    func testChangesAreReadToTheEndBeforeAnythingIsSent() async throws {
+        let account = signedIn()
+        let learning = Self.words[0].zenbuId!, known = Self.words[1].zenbuId!
+        TomoZenbuStandIn.record(sync,
+            Answer(200, #"{"results":[],"changes":[\#(change(learning, "learning", 2)),"#
+                   + #"{"entity":"list","entityId":"l1","operation":"put","version":1,"data":{"name":"x"}}],"#
+                   + #""cursor":"c1","hasMore":true}"#),
+            Answer(200, #"{"results":[],"changes":[\#(change(known, "known", 1)),"#
+                   + #"\#(change("kanji:" + known, "known", 1)),\#(change("ffffffffffffffffffffffffffffffff", "known", 1))],"#
+                   + #""cursor":"stand-in-cursor-0","hasMore":false}"#))
+        account.known.words = { [self.word(2, at: self.linked.addingTimeInterval(60))] }
+        await account.syncNow()
+
+        let bodies = TomoZenbuStandIn.requests.filter { $0.route == sync }.map(\.json)
+        XCTAssertEqual(bodies.count, 3)
+        XCTAssertNil(bodies[0]["mutations"])
+        XCTAssertEqual(bodies[1]["cursor"] as? String, "c1")
+        XCTAssertNil(bodies[1]["mutations"], "no mark before the last page")
+        XCTAssertEqual(bodies[2]["cursor"] as? String, "stand-in-cursor-0")
+        XCTAssertEqual((bodies[2]["mutations"] as? [[String: Any]])?.count, 1)
+        let zenbu = try XCTUnwrap(account.known.saved?.zenbu)
+        XCTAssertEqual(zenbu[learning], .init(version: 2, state: .learning, changedAt: TomoZenbuAPI.date("2026-12-01T00:00:00Z")))
+        XCTAssertEqual(zenbu[known]?.state, .known)
+        XCTAssertEqual(Set(zenbu.keys).count, 3, "kanji, lists and words Tomo doesn't teach are let go")
+        XCTAssertTrue(account.known.saved?.readAll == true)
+    }
+
+    // MARK: The owner's rules
+
+    /// Rule 1: a word Known in Zenbu is still introduced, and one clean right answer takes it to "knows it".
+    func testRule1AWordKnownInZenbuIsStillIntroducedAndOneRightAnswerKnowsIt() async throws {
+        let account = signedIn()
+        let known = Self.words[0], other = Self.words[1]
+        TomoZenbuStandIn.setWord(known.zenbuId!, .init(state: "known", version: 3, stateChangedAt: "2026-12-01T00:00:00Z"))
+        await account.syncNow()
+        XCTAssertTrue(account.known.isKnown(known.zenbuId!, user: user))
+
+        TomoProgress.knownInZenbu = { account.card == .connected && account.known.isKnown($0, user: self.user) }
+        defer { TomoProgress.knownInZenbu = nil }
+        let progress = TomoProgress(pack: Self.pack, learner: "en", directory: folder)
+        XCTAssertTrue(progress.answeredRight(known.id, mode: "picture", wrongTries: 0, hint: false), "introduced as any word")
+        XCTAssertEqual(progress.items[known.id]?.stage, TomoSRS.knows, "one clean right answer: knows it")
+        XCTAssertNotNil(progress.items[known.id]?.knowsAt)
+        progress.answeredRight(other.id, mode: "picture", wrongTries: 0, hint: false)
+        XCTAssertEqual(progress.items[other.id]?.stage, 1, "a word Zenbu doesn't have as Known climbs as before")
+
+        await account.syncNow()
+        XCTAssertEqual(sentMarks().count, 0, "a word Known in Zenbu needs no mark")
+    }
+
+    /// Rule 1 asks for a clean answer: a wrong try or a hint climbs as before.
+    func testRule1NeedsACleanAnswer() async throws {
+        let known = Self.words[0], also = Self.words[1]
+        TomoProgress.knownInZenbu = { _ in true }
+        defer { TomoProgress.knownInZenbu = nil }
+        let progress = TomoProgress(pack: Self.pack, learner: "en", directory: folder)
+        progress.answeredRight(known.id, mode: "picture", wrongTries: 1, hint: false)
+        progress.answeredRight(also.id, mode: "picture", wrongTries: 0, hint: true)
+        XCTAssertLessThan(progress.items[known.id]?.stage ?? 9, TomoSRS.knows)
+        XCTAssertLessThan(progress.items[also.id]?.stage ?? 9, TomoSRS.knows)
+    }
+
+    /// Rule 2: a word that reached "knows it" on a device that isn't linked arrives through iCloud, moment and all, and
+    /// the linked device marks it.
+    func testRule2AWordLearnedOnAnotherDeviceIsMarked() async throws {
+        let account = signedIn()
+        await account.syncNow()                                    // linked here
+        let round = Self.words[0], moment = Date().addingTimeInterval(1)
+        let elsewhere = TomoStore.ItemRow(id: round.id, stage: TomoSRS.knows, due: nil, introduced: linked,
+                                          answered: moment, right: 5, wrong: 0, knowsAt: moment)
+        // This device's copy was answered later, by a build that kept no moment: the moment still comes through.
+        let here = TomoStore.ItemRow(id: round.id, stage: TomoSRS.knows, due: nil, introduced: linked,
+                                     answered: moment.addingTimeInterval(5), right: 6, wrong: 0)
+        let merged = TomoSync.mergeItem(local: here, remote: elsewhere)
+        XCTAssertEqual(merged.knowsAt, moment)
+        let store = try XCTUnwrap(TomoStore(learner: "en", target: "ja", directory: folder))
+        store.syncWriteItem(merged)                                // as iCloud merges it in
+        await account.syncNow()
+
+        let marks = sentMarks()
+        XCTAssertEqual(marks.map { $0["entityId"] as? String }, [round.zenbuId])
+        XCTAssertEqual((marks.first?["fields"] as? [String: Any])?["headword"] as? String, round.zenbuHeadword)
+    }
+
+    /// Rule 3: on first link, Tomodachi asks once about the words Tomo knew; a yes marks them at version 0, so a word
+    /// the learner set in Zenbu meanwhile keeps its own state.
+    func testRule3TheFirstLinkAsksAndAYesMarksTheWordsTomoKnew() async throws {
+        let account = signedIn()
+        let before = linked.addingTimeInterval(-86400)
+        let words = [word(0, at: before), word(1, at: nil), word(2, at: before), word(3, at: before)]
+        TomoZenbuStandIn.setWord(words[2].zenbuID, .init(state: "learning", version: 1))
+        TomoZenbuStandIn.setWord(words[3].zenbuID, .init(state: "known", version: 4))
+        account.known.words = { words }
+        await account.syncNow()
+        XCTAssertEqual(account.known.asking, 2, "the words Zenbu doesn't have")
+        XCTAssertEqual(sentMarks().count, 0, "nothing marked before the learner says yes")
+
+        TomoZenbuStandIn.setWord(words[1].zenbuID, .init(state: "unknown", version: 2))   // set in Zenbu meanwhile
+        await account.markEarlier()
+        XCTAssertNil(account.known.asking)
+        XCTAssertEqual(account.known.saved?.answer, .yes)
+        XCTAssertEqual(account.moment.kind, .marked)
+        let marks = sentMarks()
+        XCTAssertEqual(Set(marks.compactMap { $0["entityId"] as? String }), [words[0].zenbuID, words[1].zenbuID])
+        XCTAssertTrue(marks.allSatisfy { $0["baseVersion"] as? Int == 0 })
+        let noMoment = marks.first { $0["entityId"] as? String == words[1].zenbuID }?["fields"] as? [String: Any]
+        XCTAssertNotNil(noMoment)
+        XCTAssertNil(noMoment?["stateChangedAt"], "a word with no moment kept sends none")
+        XCTAssertEqual(TomoZenbuStandIn.word(words[0].zenbuID)?.state, "known")
+        XCTAssertEqual(TomoZenbuStandIn.word(words[1].zenbuID)?.state, "unknown", "the learner's own state stays")
+        XCTAssertEqual(TomoZenbuStandIn.word(words[2].zenbuID)?.state, "learning")
+        XCTAssertEqual(account.known.saved?.queue, [])
+
+        await account.syncNow()
+        XCTAssertNil(account.known.asking, "asked once")
+        XCTAssertEqual(sentMarks().count, 2, "nothing more is sent")
+    }
+
+    /// Rule 3: "Not now" marks nothing, and the question comes back only when the learner asks for it, not at the next
+    /// sync or launch.
+    func testRule3NotNowMarksNothingAndTheQuestionDoesntComeBackBySurprise() async throws {
+        let account = signedIn()
+        let words = [word(0, at: linked.addingTimeInterval(-60))]
+        account.known.words = { words }
+        await account.syncNow()
+        XCTAssertEqual(account.known.asking, 1)
+
+        account.notNow()
+        XCTAssertNil(account.known.asking)
+        XCTAssertEqual(account.known.saved?.answer, .notNow)
+        XCTAssertEqual(account.moment.kind, .notNow)
+        await account.syncNow()
+        XCTAssertNil(account.known.asking, "not asked again at the next sync")
+        let relaunched = make()
+        relaunched.known.words = { words }
+        await relaunched.syncNow()
+        XCTAssertNil(relaunched.known.asking, "nor after a launch")
+        XCTAssertEqual(sentMarks().count, 0)
+
+        XCTAssertTrue(relaunched.known.canAskAgain(user: user))
+        relaunched.known.askAgain()
+        XCTAssertEqual(relaunched.known.asking, 1, "the learner asked for it")
+        await relaunched.markEarlier()
+        XCTAssertEqual(sentMarks().count, 1)
+        XCTAssertFalse(relaunched.known.canAskAgain(user: user))
+    }
+
+    /// Rule 3: with no word to ask about, the question is never asked, then or later.
+    func testRule3WithNothingToAskTheQuestionNeverShows() async throws {
+        let account = signedIn()
+        var words: [Word] = []
+        account.known.words = { words }
+        await account.syncNow()
+        XCTAssertNil(account.known.asking)
+        XCTAssertEqual(account.known.saved?.answer, .nothingToAsk)
+        words = [word(0, at: linked.addingTimeInterval(-60))]
+        await account.syncNow()
+        XCTAssertNil(account.known.asking)
+    }
+
+    /// The question waits for Zenbu to be read through: a failed read asks nothing.
+    func testRule3WaitsForZenbuToBeReadThrough() async throws {
+        let account = signedIn()
+        account.known.words = { [self.word(0, at: self.linked.addingTimeInterval(-60))] }
+        TomoZenbuStandIn.record(sync, Answer(200, #"{"results":[],"changes":[],"cursor":"stand-in-cursor-0","hasMore":true}"#),
+                                TomoZenbuStandIn.refusal(500, "internal"))
+        await account.syncNow()
+        XCTAssertNil(account.known.asking)
+        XCTAssertEqual(account.known.saved?.answer, .notAsked)
+        XCTAssertEqual(account.known.saved?.readingAll, true)
+        await account.syncNow()                  // the read carries on from where it stopped, and reaches the end
+        XCTAssertEqual(TomoZenbuStandIn.requests.filter { $0.route == sync }.last?.json["cursor"] as? String,
+                       "stand-in-cursor-0")
+        XCTAssertEqual(account.known.asking, 1)
+    }
+
+    /// Rule 4: a word that's Learning in Zenbu stays Learning when Tomo reaches "knows it": no mark is sent.
+    func testRule4AWordLearningInZenbuStaysLearning() async throws {
+        let account = signedIn()
+        let word = self.word(0, at: linked.addingTimeInterval(60))
+        TomoZenbuStandIn.setWord(word.zenbuID, .init(state: "learning", version: 2))
+        account.known.words = { [word] }
+        await account.syncNow()
+        XCTAssertEqual(sentMarks().count, 0)
+        XCTAssertEqual(TomoZenbuStandIn.word(word.zenbuID)?.state, "learning")
+        XCTAssertEqual(account.known.saved?.settled[word.zenbuID], word.knowsAt, "settled: never sent later")
+    }
+
+    /// Rule 4, when the learner sets the word to Learning just after Tomodachi read it: the mark is a conflict, Zenbu's
+    /// state is kept, and the mark isn't sent again.
+    func testRule4AConflictWithLearningIsTakenAndNeverSentAgain() async throws {
+        let account = signedIn()
+        let word = self.word(0, at: linked.addingTimeInterval(60))
+        account.known.words = { [word] }
+        TomoZenbuStandIn.setWord(word.zenbuID, .init(state: "learning", version: 1))
+        TomoZenbuStandIn.record(sync, Answer(200, #"{"results":[],"changes":[],"cursor":"stand-in-cursor-0","hasMore":false}"#))
+        await account.syncNow()                  // the read misses it: the mark goes at version 0
+        let marks = sentMarks()
+        XCTAssertEqual(marks.count, 1)
+        XCTAssertEqual(marks.first?["baseVersion"] as? Int, 0)
+        XCTAssertEqual(account.known.saved?.zenbu[word.zenbuID]?.state, .learning, "the conflict's current state is kept")
+        XCTAssertEqual(TomoZenbuStandIn.word(word.zenbuID)?.state, "learning")
+        XCTAssertEqual(account.known.saved?.queue, [])
+        await account.syncNow()
+        XCTAssertEqual(sentMarks().count, 1, "a conflict is never sent again")
+    }
+
+    /// A word the learner un-marked in Zenbu isn't marked again for the same moment; only once Tomo reaches "knows it"
+    /// again, at the version Tomodachi last read (the service's rule for Tomodachi).
+    func testAWordUnmarkedInZenbuIsMarkedAgainOnlyWhenTomoKnowsItAgain() async throws {
+        let account = signedIn()
+        let first = self.word(0, at: linked.addingTimeInterval(60))
+        account.known.words = { [first] }
+        await account.syncNow()
+        XCTAssertEqual(TomoZenbuStandIn.word(first.zenbuID)?.version, 1)
+
+        TomoZenbuStandIn.setWord(first.zenbuID, .init(state: "unknown", version: 2, stateChangedAt: TomoZenbuAPI.text(linked.addingTimeInterval(90))))
+        await account.syncNow()
+        XCTAssertEqual(sentMarks().count, 1, "the same moment isn't sent again")
+        XCTAssertEqual(account.known.saved?.zenbu[first.zenbuID]?.state, .unknown)
+
+        let again = self.word(0, at: linked.addingTimeInterval(180))
+        account.known.words = { [again] }
+        await account.syncNow()
+        let marks = sentMarks()
+        XCTAssertEqual(marks.count, 2)
+        XCTAssertEqual(marks.last?["baseVersion"] as? Int, 2)
+        XCTAssertEqual(TomoZenbuStandIn.word(first.zenbuID)?.state, "known")
+    }
+
+    // MARK: The service's other answers
+
+    /// A refusal settles the mark (only its code is logged); `unknown_entity` keeps it, with its ID, for a later sync.
+    func testARefusedMarkIsLetGoAndAnUnknownEntityWaits() async throws {
+        let known = TomoZenbuKnown(directory: folder, now: { self.linked })
+        let a = word(0, at: linked.addingTimeInterval(60)), b = word(1, at: linked.addingTimeInterval(60))
+        known.words = { [a, b] }
+        var sent: [TomoZenbuAPI.SyncRequest] = []
+        let answer: TomoZenbuKnown.Send = { request in
+            sent.append(request)
+            let results = (request.mutations ?? []).map { m in
+                #"{"id":"\#(m.id)","status":"rejected","error":{"code":"\#(m.entityId == a.zenbuID ? "validation_error" : "unknown_entity")","message":"m"}}"#
+            }
+            return try JSONDecoder().decode(TomoZenbuAPI.SyncAnswer.self, from: Data(
+                #"{"results":[\#(results.joined(separator: ","))],"changes":[],"cursor":"c","hasMore":false}"#.utf8))
+        }
+        try await known.sync(user: "u", send: answer)
+        XCTAssertEqual(sent.map { $0.mutations?.count ?? 0 }, [0, 2], "the waiting mark isn't sent again in the same sync")
+        XCTAssertEqual(known.saved?.queue.map(\.zenbuID), [b.zenbuID], "unknown_entity waits")
+        XCTAssertEqual(known.saved?.settled[a.zenbuID], a.knowsAt, "a refusal is final")
+        XCTAssertNil(known.saved?.settled[b.zenbuID])
+
+        try await known.sync(user: "u", send: answer)
+        XCTAssertEqual(sent.last?.mutations?.map(\.id), [sent[1].mutations![1].id], "sent again as the same change")
+    }
+
+    /// A 410 reads everything again from no cursor before the marks go.
+    func testAnInvalidCursorReadsEverythingAgain() async throws {
+        let account = signedIn()
+        await account.syncNow()
+        account.known.words = { [self.word(0, at: self.linked.addingTimeInterval(60))] }
+        TomoZenbuStandIn.record(sync, TomoZenbuStandIn.refusal(410, "invalid_cursor"))
+        await account.syncNow()
+        let bodies = TomoZenbuStandIn.requests.filter { $0.route == sync }.map(\.json)
+        XCTAssertEqual(bodies.count, 4)
+        XCTAssertEqual(bodies[1]["cursor"] as? String, "stand-in-cursor-0")
+        XCTAssertNil(bodies[2]["cursor"], "read again from the start")
+        XCTAssertEqual((bodies[3]["mutations"] as? [Any])?.count, 1, "then the mark")
+        XCTAssertEqual(account.known.saved?.queue, [])
+        XCTAssertEqual(account.known.saved?.readAll, true)
+    }
+
+    /// A 400 or 413 halves the batch; a mark refused alone is let go, and the rest are sent.
+    func testATooLargeBatchIsHalved() async throws {
+        let account = signedIn()
+        let words = (0..<4).map { word($0, at: linked.addingTimeInterval(60)) }
+        account.known.words = { words }
+        TomoZenbuStandIn.record(sync, Answer(200, #"{"results":[],"changes":[],"cursor":"stand-in-cursor-0","hasMore":false}"#),
+                                TomoZenbuStandIn.refusal(413, "payload_too_large"), TomoZenbuStandIn.refusal(400, "validation_error"),
+                                TomoZenbuStandIn.refusal(400, "validation_error"))
+        await account.syncNow()
+        let counts = TomoZenbuStandIn.requests.filter { $0.route == sync }.map { ($0.json["mutations"] as? [Any])?.count ?? 0 }
+        XCTAssertEqual(counts, [0, 4, 2, 1, 1, 1, 1])
+        XCTAssertEqual(account.known.saved?.queue, [])
+        XCTAssertNil(TomoZenbuStandIn.word(words[0].zenbuID), "refused alone: let go")
+        XCTAssertEqual(account.known.saved?.settled[words[0].zenbuID], words[0].knowsAt)
+        XCTAssertEqual(words.filter { TomoZenbuStandIn.word($0.zenbuID)?.state == "known" }.count, 3)
+    }
+
+    /// A 402 says the account doesn't include sync: nothing is asked or marked.
+    func testWithoutSyncNothingIsAskedOrMarked() async throws {
+        TomoZenbuStandIn.reset(refusesSync: true)
+        let account = signedIn()
+        account.known.words = { [self.word(0, at: self.linked.addingTimeInterval(60))] }
+        await account.syncNow()
+        XCTAssertEqual(account.card, .noSync)
+        XCTAssertNil(account.known.asking)
+        XCTAssertEqual(sentMarks().count, 0)
+    }
+
+    /// An answer that comes after another account signed in is dropped: it never reaches that account's state.
+    func testAnAnswerForTheLastAccountIsDropped() async throws {
+        let known = TomoZenbuKnown(directory: folder, now: { self.linked })
+        known.words = { [self.word(0, at: self.linked.addingTimeInterval(60))] }
+        do {
+            try await known.sync(user: "a") { _ in
+                known.start(user: "b")
+                return try JSONDecoder().decode(TomoZenbuAPI.SyncAnswer.self, from: Data(
+                    #"{"results":[],"changes":[\#(self.change(Self.words[0].zenbuId!, "known", 1))],"cursor":"c","hasMore":false}"#.utf8))
+            }
+            XCTFail("the sync goes on for an account that's gone")
+        } catch is CancellationError {}
+        XCTAssertEqual(known.saved?.userID, "b")
+        XCTAssertEqual(known.saved?.zenbu, [:])
+        XCTAssertNil(known.saved?.cursor)
+    }
+
+    /// What's kept is apart from Tomo, and read back as written.
+    func testTheStateIsKeptBesideTheAccount() async throws {
+        let account = signedIn()
+        account.known.words = { [self.word(0, at: self.linked.addingTimeInterval(60))] }
+        await account.syncNow()
+        XCTAssertEqual(TomoZenbuKnown.load(from: folder), account.known.saved)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: TomoZenbuKnown.file(in: folder).path))
+    }
+
+    // MARK: Helpers
+
+    private static var pack: TargetPack { TomoLanguages.shared.targets.first { $0.id == "ja" }! }
+
+    override func setUp() async throws {
+        TomoZenbuStandIn.reset()
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("tomo-known-\(UUID().uuidString)")
+        linked = Date()
+    }
+
+    override func tearDown() async throws {
+        TomoProgress.knownInZenbu = nil
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    /// The marks sent so far, in order.
+    private func sentMarks() -> [[String: Any]] {
+        TomoZenbuStandIn.requests.filter { $0.route == sync }.flatMap { $0.json["mutations"] as? [[String: Any]] ?? [] }
+    }
+
+    /// The nth word with a Zenbu ID, at "knows it" since `at`.
+    private func word(_ n: Int, at: Date?) -> Word {
+        let r = Self.words[n]
+        return Word(zenbuID: r.zenbuId!, headword: r.zenbuHeadword!, reading: r.zenbuReading ?? "", stage: TomoSRS.knows,
+                    knowsAt: at)
+    }
+
+    /// A Known word's change, as the service sends it.
+    private func change(_ id: String, _ state: String, _ version: Int) -> String {
+        #"{"entity":"knownWord","entityId":"\#(id)","operation":"put","version":\#(version),"#
+            + #""data":{"itemId":"\#(id)","headword":"h","reading":"r","state":"\#(state)","known":\#(state == "known"),"#
+            + #""stateChangedAt":"2026-12-01T00:00:00Z"}}"#
+    }
+
+    /// An account on the stand-in, in this test's folder; its clock is the moment it linked, so moments after it are
+    /// owed and ones before are the first-link question's.
+    private func make() -> TomoZenbuAccount {
+        TomoZenbuAccount(service: TomoZenbuStandIn.url, tokens: tokens, signingOut: TomoZenbuMemoryTokens(),
+                         directory: folder, session: TomoZenbuStandIn.session(), google: nil, apple: .debugNote,
+                         language: { "en" }, now: { self.linked })
+    }
+    private let tokens = TomoZenbuMemoryTokens()
+
+    /// Signed in as learner@example.com, with sync included, and a session the stand-in knows.
+    private func signedIn() -> TomoZenbuAccount {
+        tokens.save(TomoZenbuStandIn.seededSession)
+        TomoZenbuAccount.write(.init(account: .init(userID: user, email: "learner@example.com", method: .email),
+                                     sync: .init(userID: user, included: true, checked: linked)), to: folder)
+        return make()
+    }
+}

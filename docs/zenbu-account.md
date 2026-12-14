@@ -9,7 +9,7 @@ and Zenbu's side is the account API in `zenbujapanese-monorepo` (`docs/api/accou
 
 ## How it works
 
-Four files in TomoCore, so both apps get the same account:
+Five files in TomoCore, so both apps get the same account:
 
 - `TomoZenbuAPI.swift`: the service (`TomoZenbuService`, from Info.plist's `TomoZenbuServiceURL`)
   and its routes. Every request says `X-Zenbu-Client: tomodachi` and the learner's language; an
@@ -17,6 +17,8 @@ Four files in TomoCore, so both apps get the same account:
   isn't JSON counts as no connection.
 - `TomoZenbuAccount.swift`: the account on this device, what the card shows (`Card`), the sign-in
   flow (`Flow`) and what Tomo just reacted to (`Moment`). Its header lists the rules below.
+- `TomoZenbuKnown.swift`: the words Tomo knows, marked Known in the account (below), and the
+  first-link question. Its header lists the owner's rules.
 - `TomoZenbuGoogle.swift`: Google's OAuth for an iOS client, with PKCE and no SDK: the page's
   address, and its return checked and exchanged for Google's ID token.
 - `TomoZenbuCard.swift`: draws them. The card is the first section of `TomoSettingsScreen`, and
@@ -25,12 +27,10 @@ Four files in TomoCore, so both apps get the same account:
   Apple.
 
 The card has four states: signed out (Tomo asks いっしょに？ and Connect opens the sheet), connected
-(the email and when it last checked with Zenbu, "Checked just now": until
-[#295](https://github.com/serpcompany/tomodachi-app/issues/295) a sync only asks whether the account
-includes it), no sync (the account doesn't include it), and signed out by Zenbu (Sign in again). Tomo's lines are the target pack's `zenbu` block
+(the email and when it last synced with Zenbu, "Synced just now"), no sync (the account doesn't include it), and signed out by Zenbu (Sign in again). Tomo's lines are the target pack's `zenbu` block
 ([languages.md](languages.md)); its reactions (glad, a wink, puzzled, a wave) play on the learner's
 own Tomo, drawn live. Once signed in, the account's rows sit under the card: who, how, Sync now
-(when sync is included) and Sign out.
+(when sync is included), "Mark Tomo's words as Known…" (after Not now, below) and Sign out.
 
 The sign-in sheet offers three ways in, in the mockups' order: Apple (or a note in its place),
 Google, then an emailed code. Each ends in "Signing in…" until Zenbu has said whether the account
@@ -52,6 +52,37 @@ includes sync.
 Backing out of Apple's or Google's sheet goes back to the sheet without a word; Zenbu refusing says
 what to do (try again, an unverified email, sign in another way, or update the app). Deleting the account is
 [#313](https://github.com/serpcompany/tomodachi-app/issues/313).
+
+## Known words
+
+When a word with a Zenbu ID reaches "knows it" (stage 5, [growth.md](growth.md)), Tomodachi marks it
+Known in the learner's Zenbu account ([#295](https://github.com/serpcompany/tomodachi-app/issues/295)):
+`knownWord`'s `mark` through `/v1/sync`, naming the word by its dictionary form and reading on
+Zenbu's card (`zenbuHeadword`, `zenbuReading`, [languages.md](languages.md)), with the moment as
+`stateChangedAt`. A sync reads Zenbu's changes from its cursor first (500 at a time, keeping only
+the words Tomodachi teaches), then sends the marks owed (50 at a time). The owner's rules
+([#295](https://github.com/serpcompany/tomodachi-app/issues/295#issuecomment-7699057044)):
+
+1. **A word already Known in Zenbu is still introduced**, and one clean right answer (no wrong try,
+   no hint) takes it to "knows it", so its level can still reach its 90% (`TomoProgress.knownInZenbu`).
+2. **A word learned on a device that isn't linked still gets marked.** The moment it reached "knows
+   it" syncs through iCloud ([store-and-sync.md](store-and-sync.md)), and a linked device marks
+   every moment since it linked, wherever it happened.
+3. **On first link, the learner is asked**, once Zenbu has been read through, about the words Tomo
+   knew before linking that Zenbu doesn't have: Tomo says しってる！ ("I know these!") and the card
+   asks "Tomo knows {n} words already", with Mark as Known and Not now. Only a yes marks them. After
+   Not now it comes back only from the account's rows; with no word to ask about, it's never asked.
+4. **A word that's Learning in Zenbu stays Learning.** A mark goes only for a word Zenbu doesn't
+   have, or has as Unknown since before the moment, at the version last read, so a word the learner
+   set in Zenbu meanwhile (on the first-link yes too) comes back as a conflict, and Zenbu's state
+   stays.
+
+One mark per moment: once Zenbu answers it (applied, a conflict or a refusal) it's settled, and the
+word is marked again only when it reaches "knows it" again (after the learner un-marked it in Zenbu
+and it slipped, say). Marks wait in a queue with their mutation IDs, so one sent again after a lost
+answer is the same change. A 410 reads everything again, a 400 or 413 halves the batch and lets go
+of a mark refused alone, and `unknown_entity` waits for the next sync. It's kept in
+`zenbu-known.json`, for one account; words are never logged, only a refusal's code.
 
 ## Invariants
 
@@ -97,9 +128,11 @@ what to do (try again, an unverified email, sign in another way, or update the a
   session's) until Zenbu answers the sign-out with a 2xx or a 401, sent again at each launch and
   Settings visit, so going offline never leaves the session live at Zenbu for its 60 days. A 401 from `/v1/auth/token` means Zenbu ended the session: signed out here, with the
   card asking to sign in again. Nothing of Tomo's is lost either way.
-- **Sync is asked, never timed.** One call to `/v1/sync` after signing in, on Sync now, and when
-  Settings shows if the last answer is over 15 minutes old. An answer counts only for the account
-  that asked, and a different account signing in starts its own sync state.
+- **Sync is asked, never timed.** A sync after signing in, on Sync now, when Settings shows if the
+  last answer is over 15 minutes old, and when a mark is owed: at launch, or when a word reaches
+  "knows it" here or arrives from iCloud having reached it. One runs at a time, and one asked
+  meanwhile runs after it. An answer counts only for the account that asked, and a different
+  account signing in starts its own sync state and Known words.
 - **Nothing is sold.** A 402 `subscription_required` means the account doesn't include sync: the
   card says so plainly, with no price and no link, and Tomodachi carries on. Progress stays in
   iCloud.
@@ -110,8 +143,10 @@ The stand-in service (`TomoZenbuStandIn`, Debug only) answers on a host that can
 the app, so a test never reaches Zenbu: `TOMO_ZENBU_STAND_IN` and `TOMO_ZENBU_OPEN`
 ([debug-flags.md](debug-flags.md)). Its code is 123456. It stands in for Apple and Google too:
 Google's page and token endpoint, and Apple's sheet, each checking what the real one does (the
-client and its scheme, PKCE, the nonce in the token). TomoCore's `TomoZenbuAccountTests` replay
-recorded answers through it, and the iPhone's journeys sign in with a code, with Google and with
+client and its scheme, PKCE, the nonce in the token). It keeps a Known-words journal
+(`setWord`, `word`), so a sync's marks, conflicts and cursor play out as Zenbu's would. TomoCore's
+`TomoZenbuAccountTests` and `TomoZenbuKnownTests` (one test per owner rule, each failing without
+it) replay recorded answers through it, and the iPhone's journeys sign in with a code, with Google and with
 Apple. Signing in to the real service (staging included), and Google's and Apple's real sheets,
 need a person: Google on a Debug build on staging, Apple on a TestFlight test build from
 `testflight.sh --zenbu-staging` ([ios-demo/README.md](../ios-demo/README.md)), which is on staging
@@ -120,6 +155,5 @@ too. The store builds get production in
 
 ## Planned
 
-Known words in the Zenbu app: [#295](https://github.com/serpcompany/tomodachi-app/issues/295). The
-privacy manifest and the App Store's privacy answers for the account:
+The privacy manifest and the App Store's privacy answers for the account:
 [#296](https://github.com/serpcompany/tomodachi-app/issues/296).

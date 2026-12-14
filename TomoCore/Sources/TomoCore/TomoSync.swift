@@ -196,15 +196,8 @@ public final class TomoSync {
                 engine?.state.remove(pendingRecordZoneChanges: [.saveRecord(id)])
                 return nil
             }
-            record["item"] = item
             record["life"] = tomo.resetAt
-            record["stage"] = row.stage
-            record["due"] = row.due
-            record["introduced"] = row.introduced
-            record["answered"] = row.answered
-            record["right"] = row.right
-            record["wrong"] = row.wrong
-            record["peak"] = row.peak
+            Self.write(row, into: record, knowsAt: Self.sendsKnowsAt)
         } else {
             record["metAt"] = tomo.row.metAt
             record["level"] = tomo.row.level
@@ -242,8 +235,30 @@ public final class TomoSync {
               let answered = r["answered"] as? Date else { return nil }
         return TomoStore.ItemRow(id: id, stage: stage, due: r["due"] as? Date, introduced: introduced, answered: answered,
                                  right: r["right"] as? Int ?? 0, wrong: r["wrong"] as? Int ?? 0,
-                                 peak: max(r["peak"] as? Int ?? 0, stage))
+                                 peak: max(r["peak"] as? Int ?? 0, stage), knowsAt: r["knowsAt"] as? Date)
     }
+
+    /// A word's fields on its record. `knowsAt` (when it last reached "knows it", #295) is a field older builds don't
+    /// know: they read the rest and never write it, so it stays as the last build that knew it left it. It goes only
+    /// where the iCloud schema has it (`sendsKnowsAt`); a record without it reads as nil.
+    static func write(_ row: TomoStore.ItemRow, into record: CKRecord, knowsAt: Bool) {
+        record["item"] = row.id
+        record["stage"] = row.stage
+        record["due"] = row.due
+        record["introduced"] = row.introduced
+        record["answered"] = row.answered
+        record["right"] = row.right
+        record["wrong"] = row.wrong
+        record["peak"] = row.peak
+        if knowsAt, let at = row.knowsAt { record["knowsAt"] = at }
+    }
+
+    /// Whether word records carry `knowsAt`. CloudKit's Production environment refuses a save with a field its schema
+    /// doesn't have, until the owner deploys the schema from Development (docs/verification.md), and a refused save
+    /// would hold back the word's progress with it. So until then only Development builds (Debug, which create the
+    /// field) send it; Production builds keep it on the device. Deploying the schema before 1.2 (#297) turns it on
+    /// everywhere.
+    static var sendsKnowsAt: Bool { environment == "Development" }
 
     // MARK: Merge rules (they never move progress back)
 
@@ -259,7 +274,8 @@ public final class TomoSync {
     }
 
     /// The copy answered last decides the stage and wait; the best stage and the counts take the higher, the first
-    /// meeting the earlier.
+    /// meeting the earlier, and the moment it last reached "knows it" the later (a copy without one, from an older
+    /// build, never takes it away).
     static func mergeItem(local: TomoStore.ItemRow?, remote: TomoStore.ItemRow) -> TomoStore.ItemRow {
         guard let local else { return remote }
         var m = remote.answered > local.answered ? remote : local
@@ -267,6 +283,7 @@ public final class TomoSync {
         m.peak = max(local.peak, remote.peak, m.stage)
         m.right = max(local.right, remote.right)
         m.wrong = max(local.wrong, remote.wrong)
+        m.knowsAt = [local.knowsAt, remote.knowsAt].compactMap { $0 }.max()
         return m
     }
 
@@ -309,9 +326,14 @@ public final class TomoSync {
         let before = store.loadItems()[remote.id]
         let m = Self.mergeItem(local: before, remote: remote)
         if m != before { store.syncWriteItem(m) }
+        // A word reached "knows it" on another device: a linked Zenbu account marks it from here too (#295).
+        if let at = m.knowsAt, at > before?.knowsAt ?? .distantPast { knowsItArrived = true }
         if m != remote { engine.state.add(pendingRecordZoneChanges: [.saveRecord(r.recordID)]) }
         return m != before ? pair : nil
     }
+
+    /// A merged word brought a later "knows it" moment than this device had (`arrived`).
+    private var knowsItArrived = false
 
     private func arrived(_ records: [CKRecord]) {
         // Tomos first: a newer start over clears the old words before any word is merged. Then the words that
@@ -319,8 +341,10 @@ public final class TomoSync {
         let earlier = waiting
         waiting = []
         let ordered = records.filter { $0.recordType == "Tomo" } + records.filter { $0.recordType != "Tomo" } + earlier
+        knowsItArrived = false
         let changed = Set(ordered.compactMap { merge($0) })
         if !changed.isEmpty { onArrived?(changed) }
+        if knowsItArrived { TomoProgress.reachedKnowsIt?() }
     }
 
     private func sent(_ e: CKSyncEngine.Event.SentRecordZoneChanges) {
@@ -391,6 +415,7 @@ public final class TomoSync {
               "a device meeting the iCloud Tomo for the first time joins it, even after a start over elsewhere")
 
         typealias Item = TomoStore.ItemRow
+        let pair0 = Pair(learner: "en", target: "ja")
         let early = Item(id: "ja:wanwan", stage: 5, due: day(7), introduced: day(-9), answered: day(0), right: 6, wrong: 1, peak: 5)
         let late = Item(id: "ja:wanwan", stage: 4, due: day(2), introduced: day(-3), answered: day(1), right: 3, wrong: 2, peak: 4)
         let w = mergeItem(local: early, remote: late)
@@ -399,7 +424,25 @@ public final class TomoSync {
               "a word: the best stage, the counts and the first meeting are kept")
         check(mergeItem(local: nil, remote: late) == late, "a word only the other device knows is added")
 
-        let pair = Pair(learner: "en", target: "ja")
+        // When a word last reached "knows it" (#295): the later wins, whichever copy decides the stage, and a copy
+        // from an older build (no knowsAt) never takes it away.
+        var knew = early, knewAgain = late, old = late
+        knew.knowsAt = day(-1)
+        knewAgain.knowsAt = day(1)
+        check(mergeItem(local: knew, remote: knewAgain).knowsAt == day(1)
+              && mergeItem(local: knewAgain, remote: knew).knowsAt == day(1),
+              "a word: the later knows-it moment is kept, from either copy")
+        old.knowsAt = nil
+        check(mergeItem(local: knew, remote: old).knowsAt == day(-1) && mergeItem(local: old, remote: knew).knowsAt == day(-1),
+              "a word: a copy without a knows-it moment (an older build's) keeps the one there is")
+        let record = CKRecord(recordType: "Item", recordID: itemID(pair0, "ja:wanwan"))
+        write(knew, into: record, knowsAt: false)
+        check(record["knowsAt"] == nil && itemRow(record).map { $0.knowsAt == nil && $0.stage == 5 } == true,
+              "a word's record leaves knowsAt out where the schema hasn't got it, and reads back without one")
+        write(knew, into: record, knowsAt: true)
+        check(itemRow(record)?.knowsAt == day(-1), "a word's record carries knowsAt where the schema has it")
+
+        let pair = pair0
         check(parse(itemID(pair, "ja:inaiinaibaa"))?.item == "ja:inaiinaibaa" && parse(tomoID(pair))?.pair == pair,
               "record names round-trip")
 
@@ -425,6 +468,8 @@ public final class TomoSync {
         let before = heard.count
         store.syncWriteItem(late)
         check(heard.count == before && store.loadItems()["ja:wanwan"] == late, "what arrives is saved without echoing back")
+        store.syncWriteItem(knew)
+        check(store.loadItems()["ja:wanwan"]?.knowsAt == day(-1), "a word's knows-it moment is saved and read back")
         store.setCloudFields("tomo.en.ja", Data([1, 2, 3]))
         check(store.cloudFields("tomo.en.ja") == Data([1, 2, 3]), "CloudKit's record fields are kept")
     }

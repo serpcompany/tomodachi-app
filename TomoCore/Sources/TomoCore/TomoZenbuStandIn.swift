@@ -25,6 +25,12 @@ import Foundation
 //             address), the beta's note on the Mac
 // An address starting "linked" gets 403 account_not_linked: it signs in another way. A sign-in that doesn't name the
 // app in `X-Zenbu-Client: tomodachi` gets 400 unknown_client, as the service's does.
+//
+// `/v1/sync` keeps a journal of the account's Known words (#295), by the service's rules: a `mark` applies only at the
+// word's version (0 for a word it never had) and makes it Known, a Known word's mark is applied and changes nothing,
+// and any other is a conflict with the word as it is; a mutation ID answers the same each time. Its changes are the
+// words changed since the cursor (`stand-in-cursor-<n>`), `limit` at a time; another cursor is 410 invalid_cursor.
+// A test sets a word's state as the learner would in the Zenbu app (`setWord`) and reads it back (`word`).
 
 public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
     /// The stand-in's address: `.invalid` never resolves.
@@ -107,6 +113,26 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
         var given = 0
         /// The codes Google's page gave, each good once at the token endpoint, with what its page was asked for.
         var codes: [String: GoogleCode] = [:]
+        /// The account's Known words, by Language Reference ID, each with the journal's count when it last changed;
+        /// and each mutation's result, by its ID.
+        var words: [String: (word: Word, seq: Int)] = [:]
+        var seq = 0
+        var results: [String: String] = [:]
+    }
+    /// A word in the stand-in's Known-words journal.
+    public struct Word: Equatable, Sendable {
+        public var state: String
+        public var version: Int
+        public var headword: String
+        public var reading: String
+        public var stateChangedAt: String?
+        public init(state: String, version: Int, headword: String = "", reading: String = "", stateChangedAt: String? = nil) {
+            self.state = state
+            self.version = version
+            self.headword = headword
+            self.reading = reading
+            self.stateChangedAt = stateChangedAt
+        }
     }
     private struct GoogleCode {
         let challenge: String, nonce: String, client: String, redirect: String
@@ -145,6 +171,18 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
         get { with { $0.clock } }
         set { with { $0.clock = newValue } }
     }
+
+    /// Sets a word in the account's Known-words journal, as the learner would in the Zenbu app: a change at the next
+    /// read.
+    public static func setWord(_ id: String, _ word: Word) {
+        with { s in
+            s.seq += 1
+            s.words[id] = (word, s.seq)
+        }
+    }
+
+    /// A word as the journal has it, or nil if the account never had it.
+    public static func word(_ id: String) -> Word? { with { $0.words[id]?.word } }
 
     /// The session an access token was given for, or nil if the stand-in never gave it.
     public static func session(ofAccess token: String) -> String? { with { $0.access[token] } }
@@ -354,10 +392,66 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
         case "POST /v1/sync":
             guard let bearer, s.access[bearer] != nil else { return refusal(401, "unauthorized") }
             if s.refusesSync { return refusal(402, "subscription_required") }
-            return Answer(200, #"{"results":[],"changes":[],"cursor":"stand-in-cursor","hasMore":false}"#)
+            return sync(body, &s)
         default:
             return refusal(404, "not_found")
         }
+    }
+
+    /// `/v1/sync`: each mark's result by the journal, then the words changed since the cursor.
+    private static func sync(_ body: [String: Any], _ s: inout State) -> Answer {
+        let prefix = "stand-in-cursor-", limit = body["limit"] as? Int ?? 100
+        var after = 0
+        if let cursor = body["cursor"] as? String {
+            guard cursor.hasPrefix(prefix), let n = Int(cursor.dropFirst(prefix.count)), n <= s.seq
+            else { return refusal(410, "invalid_cursor") }
+            after = n
+        }
+        var results: [String] = []
+        for m in body["mutations"] as? [[String: Any]] ?? [] {
+            let id = m["id"] as? String ?? ""
+            if let known = s.results[id] {
+                results.append(known)
+                continue
+            }
+            let result: String
+            if m["entity"] as? String != "knownWord" {
+                result = #"{"id":"\#(id)","status":"rejected","error":{"code":"unknown_entity","message":"stand-in"}}"#
+            } else {
+                let word = m["entityId"] as? String ?? "", base = m["baseVersion"] as? Int ?? -1
+                let fields = m["fields"] as? [String: Any] ?? [:], had = s.words[word]?.word
+                if had?.state == "known" {
+                    result = #"{"id":"\#(id)","status":"applied","version":\#(had!.version)}"#
+                } else if base == (had?.version ?? 0) {
+                    s.seq += 1
+                    let now = Word(state: "known", version: base + 1, headword: fields["headword"] as? String ?? "",
+                                   reading: fields["reading"] as? String ?? "",
+                                   stateChangedAt: fields["stateChangedAt"] as? String ?? "2026-12-14T00:00:00Z")
+                    s.words[word] = (now, s.seq)
+                    result = #"{"id":"\#(id)","status":"applied","version":\#(base + 1)}"#
+                } else {
+                    result = #"{"id":"\#(id)","status":"conflict","version":\#(had?.version ?? 0),"current":\#(change(word, had))}"#
+                }
+            }
+            s.results[id] = result
+            results.append(result)
+        }
+        let since = s.words.filter { $0.value.seq > after }.sorted { $0.value.seq < $1.value.seq }
+        let page = since.prefix(max(1, limit))
+        let cursor = page.last?.value.seq ?? max(after, s.seq)
+        let changes = page.map { change($0.key, $0.value.word) }
+        return Answer(200, #"{"results":[\#(results.joined(separator: ","))],"changes":[\#(changes.joined(separator: ","))],"#
+                      + #""cursor":"\#(prefix)\#(cursor)","hasMore":\#(since.count > page.count)}"#)
+    }
+
+    /// A Known word as the service sends it in a change.
+    private static func change(_ id: String, _ word: Word?) -> String {
+        let w = word ?? Word(state: "unknown", version: 0)
+        let data: [String: Any] = ["itemId": id, "headword": w.headword, "reading": w.reading, "state": w.state,
+                                   "known": w.state == "known", "stateChangedAt": w.stateChangedAt ?? NSNull()]
+        let json = (try? JSONSerialization.data(withJSONObject: data, options: .sortedKeys)) ?? Data()
+        return #"{"entity":"knownWord","entityId":"\#(id)","operation":"put","version":\#(w.version),"data":"#
+            + String(decoding: json, as: UTF8.self) + "}"
     }
 
     /// A sign-in's answer: a new session for the address, in `set-auth-token`.

@@ -167,13 +167,6 @@ public struct TomoZenbuAPI: Sendable {
         _ = try await send("POST", "/v1/auth/sign-out", body: [String: String](), bearer: token)
     }
 
-    /// One call to sync with the access token. Today Tomodachi only asks whether this account includes sync (`limit`
-    /// 1, no cursor, no changes): a 402 `subscription_required` says it doesn't. The Known-words sync (#295) will send
-    /// its cursor and changes in this same call, and read the answer.
-    public func sync(access token: String) async throws {
-        _ = try await send("POST", "/v1/sync", body: ["limit": 1], bearer: token)
-    }
-
     // MARK: Sending, and reading the answer
 
     func send(_ method: String, _ path: String, body: (any Encodable & Sendable)? = nil,

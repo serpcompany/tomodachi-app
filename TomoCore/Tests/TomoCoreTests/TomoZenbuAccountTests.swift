@@ -137,7 +137,7 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         let access = try XCTUnwrap(sent[3].headers["authorization"])
         XCTAssertTrue(access.hasPrefix("Bearer ") && !access.contains("stand-in-session"),
                       "sync gets the access token, never the session")
-        XCTAssertEqual(sent[3].json as NSDictionary, ["limit": 1])
+        XCTAssertEqual(sent[3].json as NSDictionary, ["limit": 500])
 
         let file = try String(contentsOf: TomoZenbuAccount.file(in: folder), encoding: .utf8)
         XCTAssertFalse(file.contains("stand-in-session"), "the session token is never written to the file")
@@ -611,13 +611,13 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         await account.sendCode(to: "other@example.com")
         await account.submit(code: "123456")
         XCTAssertEqual(account.saved.account?.email, "other@example.com")
-        TomoZenbuStandIn.release(token)
-        await asking.value
-
         let before = TomoZenbuStandIn.requests.count
+        TomoZenbuStandIn.release(token)
+        await asking.value                       // the sign-in's own sync waits for the dropped one, then runs (#295)
+
         await account.syncNow()
         let sent = Array(TomoZenbuStandIn.requests.dropFirst(before))
-        XCTAssertEqual(sent.map(route), [token, sync], "the next account asks for its own access token")
+        XCTAssertEqual(sent.map(route), [token, sync, sync], "the next account asks for its own access token")
         XCTAssertEqual(sent.first?.headers["authorization"], "Bearer stand-in-session-1")
         for request in TomoZenbuStandIn.requests where route(request) == sync {
             let access = String(request.headers["authorization"]?.dropFirst("Bearer ".count) ?? "")

@@ -67,6 +67,8 @@ public struct TargetPack: Codable, Sendable {
         public let noSync: SpokenLine
         public let huh: SpokenLine
         public let seeYou: SpokenLine
+        /// The first-link question: Tomo knows these words already (#295).
+        public let knows: SpokenLine
     }
     /// Tomo's words on its weekly postcard (TomoPostcard.swift): a level-up, signing off, and a week Tomo slept through
     /// (which it never says was quiet).
@@ -96,6 +98,8 @@ public struct TargetPack: Codable, Sendable {
     public struct Round: Codable, Sendable {
         public let id: String          // "ja:wanwan": the item's key in the store and iCloud, for good (#292)
         public let zenbuId: String?    // the word's Zenbu Language Reference ID, Japanese only (TomoZenbuIDs)
+        public let zenbuHeadword: String?  // its dictionary form and reading on Zenbu's card: what a mark names (#295)
+        public let zenbuReading: String?
         public let say: String
         public let romanization: String?
         public let meaning: Localized

@@ -8,8 +8,10 @@ import SwiftUI
 // out, waving when they sign out. Sync isn't mentioned until they've signed in. Once they have, the account's rows sit
 // under the card (who, how, Sync now) with Sign out. The same card on the iPhone (centred, a section of its own) and
 // the Mac (two columns). The sheet signs in with Apple (its button, or the note in its place), Google, or an emailed
-// code, in that order (#312). What the card shows and what it does are TomoZenbuAccount's; this file only draws them,
-// and hands the account the system's sheets for Apple and Google.
+// code, in that order (#312). Once Zenbu has been read the first time, the card asks once whether to mark the words
+// Tomo already knew as Known in Zenbu too, with Tomo saying it knows them (#295, TomoZenbuKnown). What the card shows
+// and what it does are TomoZenbuAccount's; this file only draws them, and hands the account the system's sheets for
+// Apple and Google.
 
 /// The card and the account's rows, for the top of `TomoSettingsScreen`: nothing unless Zenbu is offered here.
 struct TomoZenbuSettings: View {
@@ -18,7 +20,7 @@ struct TomoZenbuSettings: View {
 
     var body: some View {
         if let lines = TomoZenbuAccount.lines(for: lang.target, service: account.service) {
-            Section { TomoZenbuCard(account: account, lines: lines) }
+            Section { TomoZenbuCard(account: account, known: account.known, lines: lines) }
             if let signedIn = account.saved.account { rows(signedIn) }
         }
     }
@@ -41,6 +43,7 @@ struct TomoZenbuSettings: View {
                 .accessibilityIdentifier("zenbu.syncNow")
                 #endif
             }
+            if includesSync { TomoZenbuAskAgain(account: account, known: account.known) }
             #if os(macOS)
             Button(ui("zenbu.signOut.more")) { account.confirmingSignOut = true }
                 .buttonStyle(.link)
@@ -85,14 +88,34 @@ struct TomoZenbuSynced: View {
     }
 }
 
+/// After "Not now", the first-link question again, when the learner asks for it (#295).
+struct TomoZenbuAskAgain: View {
+    @ObservedObject var account: TomoZenbuAccount
+    @ObservedObject var known: TomoZenbuKnown
+    @ObservedObject var lang = TomoLanguages.shared
+
+    var body: some View {
+        if known.canAskAgain(user: account.saved.account?.userID) {
+            Button(lang.learner("zenbu.known.askAgain")) { known.askAgain() }
+                #if os(macOS)
+                .buttonStyle(.link)
+                #endif
+                .accessibilityIdentifier("zenbu.known.askAgain")
+        }
+    }
+}
+
 /// The card: Tomo saying its line, a title, a sentence, and the button for what comes next.
 struct TomoZenbuCard: View {
     @ObservedObject var account: TomoZenbuAccount
+    @ObservedObject var known: TomoZenbuKnown
     @ObservedObject var lang = TomoLanguages.shared
     let lines: TargetPack.ZenbuLines
 
     private func ui(_ key: String) -> String { lang.learner(key) }
     private var card: TomoZenbuAccount.Card { account.card }
+    /// The first-link question, while it's asked: how many words Tomo knew that Zenbu doesn't have.
+    private var asking: Int? { card == .connected ? known.asking : nil }
 
     var body: some View {
         content
@@ -109,7 +132,13 @@ struct TomoZenbuCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.headline)
                 bodyText.font(.callout).foregroundStyle(.secondary)
-                if let action {
+                if asking != nil {
+                    HStack(spacing: 8) {
+                        markButton
+                        notNowButton.controlSize(.large)
+                    }
+                    .padding(.top, 4)
+                } else if let action {
                     Button(ui(action.key)) { action.run() }
                         .buttonStyle(.borderedProminent).controlSize(.large)
                         .padding(.top, 4)
@@ -125,7 +154,10 @@ struct TomoZenbuCard: View {
             tomo(size: 150)
             Text(title).font(.title3.bold())
             bodyText.font(.subheadline).foregroundStyle(.secondary)
-            if let action {
+            if asking != nil {
+                markButton.padding(.top, 6)
+                notNowButton.buttonStyle(.borderless)
+            } else if let action {
                 Button { action.run() } label: { Text(ui(action.key)).frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent).controlSize(.large)
                     .padding(.top, 6)
@@ -142,14 +174,33 @@ struct TomoZenbuCard: View {
     /// room above Tomo for its hops and toppers, so the bubble reaches down into it (`TomoZenbuSays.overlap`).
     private func tomo(size: CGFloat) -> some View {
         VStack(spacing: -size * TomoZenbuSays.overlap) {
-            TomoZenbuSays(line: TomoZenbuAccount.line(card, farewell: account.farewell, in: lines)).zIndex(1)
-            TomoZenbuTomo(moment: account.moment, card: card).frame(width: size, height: size)
+            TomoZenbuSays(line: asking != nil ? lines.knows : TomoZenbuAccount.line(card, farewell: account.farewell, in: lines))
+                .zIndex(1)
+            TomoZenbuTomo(moment: account.moment, card: card, asking: asking != nil).frame(width: size, height: size)
         }
         .frame(minWidth: 150)
     }
 
+    /// The question's yes: Tomo's earlier words are marked Known in Zenbu.
+    private var markButton: some View {
+        Button { Task { await account.markEarlier() } } label: {
+            Text(ui("zenbu.known.yes"))
+                #if os(iOS)
+                .frame(maxWidth: .infinity)
+                #endif
+        }
+        .buttonStyle(.borderedProminent).controlSize(.large)
+        .accessibilityIdentifier("zenbu.known.yes")
+    }
+
+    private var notNowButton: some View {
+        Button(ui("zenbu.known.notNow")) { account.notNow() }
+            .accessibilityIdentifier("zenbu.known.notNow")
+    }
+
     private var title: String {
-        switch card {
+        if let asking { return lang.learner.counted("zenbu.known.title", asking) }
+        return switch card {
         case .signedOut: ui("zenbu.card.signedOut.title")
         case .connected: ui("zenbu.card.connected.title")
         case .noSync: ui("zenbu.card.noSync.title")
@@ -158,6 +209,14 @@ struct TomoZenbuCard: View {
     }
 
     @ViewBuilder private var bodyText: some View {
+        if asking != nil {
+            Text(ui("zenbu.known.body"))
+        } else {
+            cardText
+        }
+    }
+
+    @ViewBuilder private var cardText: some View {
         switch card {
         case .signedOut: Text(ui("zenbu.card.signedOut.body"))
         case .noSync: Text(ui("zenbu.card.noSync.body"))
@@ -215,6 +274,8 @@ struct TomoZenbuSays: View {
 struct TomoZenbuTomo: View {
     let moment: TomoZenbuAccount.Moment
     let card: TomoZenbuAccount.Card
+    /// The first-link question shows: Tomo is proud of the words it knows.
+    var asking = false
     @ObservedObject var game = TomoGame.shared
     @State private var blob = TomoBlob(look: nil, material: .own, motion: .shared)
 
@@ -233,6 +294,7 @@ struct TomoZenbuTomo: View {
         }
         .onChange(of: card) { _, now in settle(now) }
         .onChange(of: moment) { _, now in react(now.kind) }
+        .onChange(of: asking) { _, now in if now { blob.emote(.proud); blob.talk() } }
         .accessibilityHidden(true)
     }
 
@@ -247,6 +309,8 @@ struct TomoZenbuTomo: View {
         case .noSync: blob.emote(.wink)
         case .ended: blob.setState(.question, force: true)
         case .farewell: blob.greet()
+        case .marked: blob.setState(.finished, force: true); blob.emote(.happy)
+        case .notNow: blob.emote(.wink)
         case nil: return
         }
         blob.talk()
