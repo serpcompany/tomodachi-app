@@ -8,7 +8,7 @@ import TomoCore
 // the first run's own journey (`launchFirstRun`). Saved progress a journey needs is written into that folder through
 // TomoCore's own store before launch (`TomoSeed`). Text is read from the interface pack, so a test checks what a
 // learner sees. Run headless: `xcodebuild test` with the Pull Request test plan on a simulator of your own
-// (docs/verification.md).
+// (docs/automated-tests.md).
 
 @MainActor
 final class TomodachiUITests: XCTestCase {
