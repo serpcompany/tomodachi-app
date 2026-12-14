@@ -30,7 +30,7 @@ settings:
     TOMO_DISPLAY_NAME: Tomodachi
     # Zenbu's account service (TomoZenbuService, #294), read from Info.plist, never hard-coded: Debug signs in to
     # staging (below), so a test build never touches a real Zenbu account. Release has none until 1.2 (#297 sets
-    # production there): no card in Settings and no request to Zenbu, as 1.1 ships with no account (#290).
+    # production there): no card in Settings and no request to Zenbu. TestFlight's 1.1 build never shipped (#290).
     TOMO_ZENBU_SERVICE_URL: ""
     # Signing in with Google (#312, TomoZenbuGoogle): the Google iOS client for this build's bundle ID, read from
     # Info.plist. Both are in staging's GOOGLE_CLIENT_IDS, and Release's in production's; the Mac uses the same ones.

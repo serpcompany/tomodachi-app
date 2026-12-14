@@ -49,11 +49,12 @@ final class TomoZenbuSourceTests: XCTestCase {
             problems.append("ja-zenbu-cards.json: from other language data than the source record pins")
         }
 
-        var byID: [String: Int] = [:], bySeq: [Int: String] = [:]
+        var byID: [String: Int] = [:], bySeq: [Int: String] = [:], text: [String: [String]] = [:]
         for card in cardsFile["cards"] as? [[String: Any]] ?? [] {
             guard let id = card["languageReferenceID"] as? String, let seq = card["entSeq"] as? Int else { continue }
             byID[id] = seq
             bySeq[seq] = id
+            text[id] = [card["headword"] as? String ?? "", card["reading"] as? String ?? ""]
         }
         let pins = object(s.curation)["zenbu"] as? [String: Any] ?? [:]
         let entries = object(s.entries)["entries"] as? [String: Int] ?? [:]
@@ -89,6 +90,10 @@ final class TomoZenbuSourceTests: XCTestCase {
                 let written = round["zenbuId"] as? String
                 if written != expected {
                     problems.append("\(id): ja.json has \(written ?? "null"), its sources give \(expected ?? "null")")
+                }
+                let words = [round["zenbuHeadword"], round["zenbuReading"]].compactMap { $0 as? String }
+                if words != (expected.flatMap { text[$0] } ?? []) {      // what a mark in Zenbu names (#295)
+                    problems.append("\(id): ja.json's headword and reading aren't its card's")
                 }
             }
         }
@@ -132,6 +137,12 @@ final class TomoZenbuSourceTests: XCTestCase {
         var byte = committed     // the cards file, one byte off
         byte.cards[byte.cards.count / 2] ^= 1
         XCTAssertTrue(Self.problems(byte).contains { $0.hasPrefix("ja-zenbu-cards.json: SHA-256") }, "a changed byte")
+
+        var reworded = committed   // a word's headword no longer its card's (a mark would name another word)
+        reworded.pack = try replacing(reworded.pack, "\"zenbuHeadword\": \"\u{72AC}\"",      // inu's card says dog
+                                      "\"zenbuHeadword\": \"\u{72AC}\u{3060}\"")
+        XCTAssertTrue(Self.problems(reworded).contains("ja:inu: ja.json's headword and reading aren't its card's"),
+                      "a changed headword")
 
         var unsourced = committed  // a word with neither a pin nor an entry
         unsourced.entries = try replacing(unsourced.entries, #""ja:koto": "#, #""ja:was-koto": "#)

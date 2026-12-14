@@ -543,6 +543,74 @@ final class TomodachiUITests: XCTestCase {
         record("connected with Apple", screenshot: app.screenshot())
     }
 
+    /// Deleting the Zenbu account (#313), against the stand-in service: the question first, then a fresh sign-in, the
+    /// account's own way (an emailed code) with its address filled in and the other ways behind a link. Zenbu deletes
+    /// the account; the sheet says so, and after Done Settings is signed out, with Tomo still here.
+    func testDeleteTheZenbuAccountAfterSigningInAgain() {
+        launch(tab: "settings", env: ["TOMO_ZENBU_STAND_IN": "signedIn"])
+        XCTAssertTrue(app.staticTexts[ui("zenbu.card.connected.title")].waitForExistence(timeout: 20))
+        let delete = app.buttons["zenbu.delete"]
+        for _ in 0..<4 where !(delete.exists && delete.isHittable) { app.swipeUp() }
+        XCTAssertEqual(delete.label, ui("zenbu.delete"), "under Sign out, in its own section")
+        record("delete: the row under Sign out", screenshot: app.screenshot())
+        delete.tap()
+        let go = app.buttons["zenbu.deleteGo"]
+        XCTAssertTrue(go.waitForExistence(timeout: 10), "deleting asks first")
+        XCTAssertTrue(app.staticTexts[ui("zenbu.delete.title")].exists)
+        XCTAssertTrue(app.staticTexts[ui("zenbu.delete.keeps")].exists, "and says Tomo isn't part of it")
+        record("delete: the question", screenshot: app.screenshot())
+        go.tap()
+
+        let email = app.textFields["zenbu.email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 10), "then a fresh sign-in, the account's own way")
+        XCTAssertEqual(email.value as? String, "learner@example.com", "its address filled in")
+        XCTAssertTrue(app.buttons["zenbu.otherWays"].exists, "the other ways wait behind a link")
+        XCTAssertFalse(app.buttons["zenbu.google"].exists)
+        record("delete: signing in again", screenshot: app.screenshot())
+        app.buttons["zenbu.send"].tap()
+        let code = app.textFields["zenbu.code"]
+        XCTAssertTrue(code.waitForExistence(timeout: 10))
+        code.tap()
+        code.typeText("123456")
+        app.buttons["zenbu.submit"].tap()
+
+        let deleted = app.staticTexts["zenbu.deleted"]
+        XCTAssertTrue(deleted.waitForExistence(timeout: 15), "Zenbu deleted the account")
+        XCTAssertEqual(deleted.label, ui("zenbu.deleted.title"))
+        XCTAssertFalse(app.staticTexts["zenbu.appStore"].exists, "no App Store subscription to mention")
+        XCTAssertFalse(app.buttons[ui("zenbu.cancel")].exists, "nothing to cancel any more")
+        record("delete: deleted", screenshot: app.screenshot())
+        app.buttons["zenbu.done"].tap()
+
+        let connect = app.buttons["zenbu.connect"]
+        for _ in 0..<4 where !connect.exists { app.swipeDown() }
+        XCTAssertTrue(connect.waitForExistence(timeout: 10), "signed out: the card asks to connect again")
+        XCTAssertFalse(delete.exists, "and the account's rows are gone")
+        let stillHere = TomoSeed.pack.zenbu?.stillHere.say ?? "-"
+        let said = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", stillHere))
+        XCTAssertGreaterThan(said.count, 0, "Tomo says it's still here")
+        record("delete: Tomo still here", screenshot: app.screenshot())
+    }
+
+    /// An account that signs in with Apple (#313) signs in again with Apple's button first, and its code goes with the
+    /// deletion at once. `apple` gives this Debug build the Release sheet; Apple is the stand-in's.
+    func testDeleteAnAppleAccountWithApplesButton() {
+        launch(tab: "settings", env: ["TOMO_ZENBU_STAND_IN": "signedIn,withApple,apple"])
+        XCTAssertTrue(app.staticTexts[ui("zenbu.card.connected.title")].waitForExistence(timeout: 20))
+        let delete = app.buttons["zenbu.delete"]
+        for _ in 0..<4 where !(delete.exists && delete.isHittable) { app.swipeUp() }
+        delete.tap()
+        let go = app.buttons["zenbu.deleteGo"]
+        XCTAssertTrue(go.waitForExistence(timeout: 10))
+        go.tap()
+        let apple = app.buttons["zenbu.apple"]
+        XCTAssertTrue(apple.waitForExistence(timeout: 10), "Apple's button, the account's own way")
+        XCTAssertFalse(app.textFields["zenbu.email"].exists, "the other ways wait behind a link")
+        record("delete: signing in again with Apple", screenshot: app.screenshot())
+        apple.tap()
+        XCTAssertTrue(app.staticTexts["zenbu.deleted"].waitForExistence(timeout: 15), "Zenbu deleted the account")
+    }
+
     /// A Debug build (`.debug`) can't sign in with Apple: the sheet says so where Apple's button would be, above Google.
     func testADebugBuildsSheetSaysWhyAppleIsMissing() {
         launch(tab: "settings", env: ["TOMO_ZENBU_STAND_IN": "1"])

@@ -1,6 +1,6 @@
 # Decisions
 
-Newest first. Add an entry when a direction is chosen. Keep the reason, so later sessions don't reopen it by accident. The first days' decisions are in [decisions-2026-10-03.md](decisions-2026-10-03.md), [decisions-2026-10-05.md](decisions-2026-10-05.md), [decisions-2026-10-06.md](decisions-2026-10-06.md), [decisions-2026-10-07.md](decisions-2026-10-07.md) and [decisions-2026-10-08.md](decisions-2026-10-08.md), and the ones about what Tomo teaches (the content source, word lists, levels and rounds) in [decisions-content.md](decisions-content.md).
+Newest first. Add an entry when a direction is chosen. Keep the reason, so later sessions don't reopen it by accident. The first days' decisions are in [decisions-2026-10-03.md](decisions-2026-10-03.md), [decisions-2026-10-05.md](decisions-2026-10-05.md), [decisions-2026-10-06.md](decisions-2026-10-06.md), [decisions-2026-10-07.md](decisions-2026-10-07.md), [decisions-2026-10-08.md](decisions-2026-10-08.md) and [decisions-2026-10-10.md](decisions-2026-10-10.md), and the ones about what Tomo teaches (the content source, word lists, levels and rounds) in [decisions-content.md](decisions-content.md).
 
 ### 2026-12-14: Signed in, Tomodachi collects data; its first App Store version is 1.2
 App Privacy and the app's and the Mac's manifests list the five types Zenbu keeps for Tomodachi's
@@ -8,6 +8,14 @@ account ([#296](https://github.com/serpcompany/tomodachi-app/issues/296)); 2026-
 Collected" holds only while signed out. **Why:** the label is the app's, and a signed-in learner's
 email and Known marks stay at Zenbu. 1.2, not 1.1: the plan and the code name the connected release
 1.2, and it keeps TestFlight's unsubmitted 1.1 build apart from it.
+
+### 2026-12-14: Words Tomo knows show as Known in Zenbu, by the owner's four rules
+Known in Zenbu: still introduced, its first Win (what Tomodachi already counts as a right answer, with
+no condition of its own) knows it. Learned on an unlinked device: still marked. On first link: asked
+once, with Not now, per device and per account. Learning in Zenbu: stays Learning, replacing the
+research's advice ([#295](https://github.com/serpcompany/tomodachi-app/issues/295#issuecomment-7699057044)).
+**Why:** levels still fill, nothing is marked by surprise, and what the learner set in Zenbu stays.
+Each device asks because each knows only the words it learned before it linked.
 
 ### 2026-12-14: No widget or the Lock Screen card says "tomorrow"
 Resting, they give the time alone before the same wall-clock time the next day as the app wrote the line ("Back at
@@ -106,12 +114,3 @@ The no-guilt rule of 2026-10-10 ("Tomo misses you; it never keeps score", #129) 
 
 ### 2026-10-11: The new app is "Tomodachi by Zenbu Japanese" on the App Store
 The App Store Connect record on TSMC LLC is **Tomodachi by Zenbu Japanese** (app ID `6821401516`, bundle ID `com.zenbujapanese.tomo`, SKU `zenbujapanese-tomo`, primary language English (U.S.)), with iOS and macOS versions, so one purchase covers both. The new iCloud container's schema (`Tomo`, `Item`) is deployed to Production. **Why:** the old name, "Tomodachi: Language Companion", is held by the rejected record on the old team, and the owner chose a name that ties Tomodachi to the Zenbu Japanese brand. It can still change before the first release.
-
-### 2026-10-10: A visit can peek first; opening the card stays the default for now
-On the Mac a visit can start as a peek: the island widens into a bar where Tomo calls, with あそぼ！ over the visit's word, and it opens into the card when the pointer rests on it or on a click. Or it opens the card, as before. It's a Settings switch (**Peek first**, **Open the card**), and the default stays **Open the card**, so a learner who never touches it sees nothing new. The iPhone is unchanged. The lasting default is still open in [#19](https://github.com/serpcompany/tomodachi-app/issues/19). **Why:** the owner wants to try both for a while before choosing. A peek is never pushier than the card: it takes no keystroke, says nothing until it's opened, and leaves on the same countdown.
-
-### 2026-10-10: Tomodachi moves to TSMC LLC's team, as a new app (`com.zenbujapanese.tomo`)
-Both apps now sign with team `847HR8U8D9` (TSMC LLC, the Zenbu Japanese app's team), with bundle ID `com.zenbujapanese.tomo` (the widgets `com.zenbujapanese.tomo.widgets`), App Group `group.com.zenbujapanese.tomo` and iCloud container `iCloud.com.zenbujapanese.tomo`. Each app names its App Group and container in its Info.plist (`TomoAppGroup`, `TomoCloudContainer`), so TomoCore hard-codes none of them. It's a new app, not a transfer: App Store Connect only transfers an app with a version released on the App Store, and iPhone 1.0 was rejected. A bundle ID with uploaded builds can't be reused, and an iCloud container can't be deleted, so `com.zenbujapanese.tomodachi`, its container and its App Store record ("Tomodachi: Language Companion") stay on team `W3GXL2NQQP`. The new app starts with an empty iCloud container: the owner, the only tester, carries the Mac's Tomo across by hand. **Why:** the owner chose the team the Zenbu Japanese app ships on. App Groups, iCloud containers and sign-in can only be shared within one team, so this keeps moving Tomo into the Zenbu app (2026-10-06) or sharing with it possible.
-
-### 2026-10-10: Tomo misses you: it sulks when ignored, and never shows a count
-Tomo may now show that it misses you. Visits ignored in a row and time since you last played raise its mood: restless (more bounces, watching the pointer), then pouty (puffed cheeks, かまって！), then lonely (turned half away, さみしい). Any answer resets it, and coming back is always a happy reunion. It gets more expressive, never more intrusive: no extra visits, no louder sounds, nothing in quiet hours, and after several days it stops escalating and sleeps until you're back. The notch never shows how many words are waiting, so the red dot of 2026-10-03 goes. A setting will choose how needy Tomo is ([#19](https://github.com/serpcompany/tomodachi-app/issues/19)). Planned from the research on [#110](https://github.com/serpcompany/tomodachi-app/issues/110). **Why:** the owner prefers a little guilt to a growing to-do list ("guilt is better than accumulation of todos"), and "never disappointed in you" made Tomo easy to ignore. Neglect reactions are normal for virtual pets, a sulky toddler is in character, and its sulky words are real toddler Japanese, so they teach. Gentle sounds stay: a Miss is still never a buzzer.

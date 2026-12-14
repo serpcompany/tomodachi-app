@@ -23,8 +23,19 @@ import Foundation
 //   offline   no connection: every request fails as it does with no network
 //   apple     the sheet as a Release build has it: Apple's button on the iPhone (signing in with a private relay
 //             address), the beta's note on the Mac
+//   withApple starts signed in with Apple, as the private relay address
+//   appStore  deleting the account says its App Store subscription carries on
 // An address starting "linked" gets 403 account_not_linked: it signs in another way. A sign-in that doesn't name the
 // app in `X-Zenbu-Client: tomodachi` gets 400 unknown_client, as the service's does.
+//
+// `/v1/sync` keeps a journal of the account's Known words (#295), by the service's rules: a `mark` applies only at the
+// word's version (0 for a word it never had) and makes it Known, a Known word's mark is applied and changes nothing,
+// and any other is a conflict with the word as it is; a mutation ID answers the same each time. Its changes are the
+// words changed since the cursor (`stand-in-cursor-<n>`), `limit` at a time; another cursor is 410 invalid_cursor.
+// A test sets a word's state as the learner would in the Zenbu app (`setWord`) and reads it back (`word`).
+// Deleting the account (`DELETE /v1/me`, #313) checks what the service does: the learner's yes, a sign-in from the
+// last 10 minutes (the session a learner starts with is older), and for an account that signed in with Apple a code
+// Apple's stand-in gave, once. Then the account's sessions are over: `/v1/auth/token` answers 401.
 
 public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
     /// The stand-in's address: `.invalid` never resolves.
@@ -78,6 +89,8 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
         public var body: Data
         /// The load fails with this, as URLSession's does with no network: no status, no body.
         public var failure: URLError.Code?
+        /// Not a recorded answer: the stand-in answers this request itself (`served`).
+        var serve = false
         public init(_ status: Int, _ body: String, headers: [String: String] = ["Content-Type": "application/json"]) {
             self.status = status
             self.headers = headers
@@ -87,6 +100,18 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
         public static var noConnection: Answer {
             var answer = Answer(0, "")
             answer.failure = .notConnectedToInternet
+            return answer
+        }
+        /// The connection dropped before the answer came back.
+        public static var lost: Answer {
+            var answer = Answer(0, "")
+            answer.failure = .networkConnectionLost
+            return answer
+        }
+        /// The stand-in's own answer, in a queue of recorded ones: a later request gets the next recorded one.
+        public static var served: Answer {
+            var answer = Answer(0, "")
+            answer.serve = true
             return answer
         }
     }
@@ -99,6 +124,8 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
         var access: [String: String] = [:]
         /// Routes whose next answer waits until `release`, and that request's answer once it has come.
         var held: [String: Parked?] = [:]
+        /// Routes whose next request is served and its answer lost on the way back.
+        var lost: Set<String> = []
         var refusesSync = false, offline = false
         /// The stand-in's time, for a test that sets it; else the real time.
         var clock: Date?
@@ -107,6 +134,36 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
         var given = 0
         /// The codes Google's page gave, each good once at the token endpoint, with what its page was asked for.
         var codes: [String: GoogleCode] = [:]
+        /// Whose each session is, and when it signed in (none for the session a learner starts with: not fresh).
+        var owners: [String: String] = [TomoZenbuStandIn.seededSession: TomoZenbuStandIn.learner]
+        var made: [String: Date] = [:]
+        /// The accounts that sign in with Apple, the codes Apple's stand-in gave (each good once), and the accounts
+        /// deleted.
+        var appleAccounts: Set<String> = []
+        var appleCodes: Set<String> = []
+        var appleGiven = 0
+        var deleted: Set<String> = []
+        var appStore = false
+        /// The account's Known words, by Language Reference ID, each with the journal's count when it last changed;
+        /// and each mutation's result, by its ID.
+        var words: [String: (word: Word, seq: Int)] = [:]
+        var seq = 0
+        var results: [String: String] = [:]
+    }
+    /// A word in the stand-in's Known-words journal.
+    public struct Word: Equatable, Sendable {
+        public var state: String
+        public var version: Int
+        public var headword: String
+        public var reading: String
+        public var stateChangedAt: String?
+        public init(state: String, version: Int, headword: String = "", reading: String = "", stateChangedAt: String? = nil) {
+            self.state = state
+            self.version = version
+            self.headword = headword
+            self.reading = reading
+            self.stateChangedAt = stateChangedAt
+        }
     }
     private struct GoogleCode {
         let challenge: String, nonce: String, client: String, redirect: String
@@ -127,9 +184,18 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
 
     // MARK: For tests
 
-    /// A fresh service: no requests seen, nothing recorded, and how it behaves.
-    public static func reset(refusesSync: Bool = false, offline: Bool = false) {
-        with { $0 = State(refusesSync: refusesSync, offline: offline) }
+    /// A fresh service: no requests seen, nothing recorded, and how it behaves. `seededWithApple`: the session a learner
+    /// starts with is the private relay address's, an account that signs in with Apple.
+    public static func reset(refusesSync: Bool = false, offline: Bool = false, appStore: Bool = false,
+                             seededWithApple: Bool = false) {
+        with {
+            $0 = State(refusesSync: refusesSync, offline: offline)
+            $0.appStore = appStore
+            if seededWithApple {
+                $0.owners[seededSession] = relay
+                $0.appleAccounts.insert(relay)
+            }
+        }
     }
 
     /// Queues recorded answers for a route ("POST /v1/sync"), answered in order before the stand-in's own.
@@ -146,8 +212,25 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
         set { with { $0.clock = newValue } }
     }
 
+    /// Sets a word in the account's Known-words journal, as the learner would in the Zenbu app: a change at the next
+    /// read.
+    public static func setWord(_ id: String, _ word: Word) {
+        with { s in
+            s.seq += 1
+            s.words[id] = (word, s.seq)
+        }
+    }
+
+    /// A word as the journal has it, or nil if the account never had it.
+    public static func word(_ id: String) -> Word? { with { $0.words[id]?.word } }
+
     /// The session an access token was given for, or nil if the stand-in never gave it.
     public static func session(ofAccess token: String) -> String? { with { $0.access[token] } }
+
+    /// Serves the route's next request, then loses its answer: the connection drops after the service acted.
+    public static func lose(_ route: String) {
+        with { _ = $0.lost.insert(route) }
+    }
 
     /// Holds the route's next answer, decided when its request arrives, until `release`: a slow service.
     public static func hold(_ route: String) {
@@ -171,7 +254,8 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
     /// The app's stand-in, set up from TOMO_ZENBU_STAND_IN's words.
     static func startFromEnvironment() {
         guard let words else { return }
-        reset(refusesSync: words.contains("nosync"), offline: words.contains("offline"))
+        reset(refusesSync: words.contains("nosync"), offline: words.contains("offline"), appStore: words.contains("appstore"),
+              seededWithApple: words.contains("withapple"))
     }
 
     /// A session token the stand-in accepts, for a learner who starts signed in.
@@ -207,12 +291,19 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
         return back.url!
     }
 
-    /// Sign in with Apple, stood in: Apple's identity token for the hashed nonce, for a private relay address, and the
-    /// learner's name, as Apple gives on the first sign-in.
-    @MainActor public static func apple(_ hashedNonce: String) async throws -> (token: String, name: TomoZenbuAPI.Name?) {
-        (idToken(issuer: "https://appleid.apple.com", audience: "com.zenbujapanese.tomo", email: relay,
-                 nonce: hashedNonce),
-         TomoZenbuAPI.Name(firstName: "Stand-in", lastName: "Learner"))
+    /// Sign in with Apple, stood in: Apple's identity token for the hashed nonce, for a private relay address, the
+    /// learner's name, as Apple gives on the first sign-in, and an authorization code, good once for deleting.
+    @MainActor public static func apple(_ hashedNonce: String) async throws
+        -> (token: String, name: TomoZenbuAPI.Name?, code: String?) {
+        let code = with { s -> String in
+            s.appleGiven += 1
+            let code = "stand-in-apple-code-\(s.appleGiven)"
+            s.appleCodes.insert(code)
+            return code
+        }
+        return (idToken(issuer: "https://appleid.apple.com", audience: "com.zenbujapanese.tomo", email: relay,
+                        nonce: hashedNonce),
+                TomoZenbuAPI.Name(firstName: "Stand-in", lastName: "Learner"), code)
     }
 
     /// An unsigned ID token, like Apple's and Google's.
@@ -292,9 +383,13 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
             if var queue = s.recorded[route], !queue.isEmpty {
                 let next = queue.removeFirst()
                 s.recorded[route] = queue
-                return next
+                if !next.serve { return next }
             }
             if s.offline { return .noConnection }
+            if s.lost.remove(route) != nil {
+                _ = serve(request, &s)
+                return Answer.lost
+            }
             return serve(request, &s)
         }
     }
@@ -332,7 +427,7 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
             guard claims["iss"] as? String == issuer, claims["nonce"] as? String == expected,
                   let address = (claims["email"] as? String)?.lowercased() else { return refusal(401, "invalid_token") }
             if address.hasPrefix("linked") { return refusal(401, "oauth_link_error") }
-            return signedIn(address, &s)
+            return signedIn(address, apple: provider == "apple", &s)
         case "POST oauth2.googleapis.com/token":
             // Google's token endpoint: a code its page gave, once, with the verifier whose S256 was the challenge.
             let form = request.form
@@ -345,25 +440,102 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
                                 nonce: given.nonce)
             return Answer(200, #"{"access_token":"stand-in","expires_in":3599,"token_type":"Bearer","id_token":"\#(token)"}"#)
         case "GET /v1/auth/token":
-            guard let bearer, bearer.hasPrefix("stand-in-session") else { return refusal(401, "unauthorized") }
+            guard let bearer, bearer.hasPrefix("stand-in-session"), !s.deleted.contains(s.owners[bearer] ?? "")
+            else { return refusal(401, "unauthorized") }
             let token = jwt(expires: (s.clock ?? Date()).addingTimeInterval(15 * 60), id: s.access.count)
             s.access[token] = bearer
             return Answer(200, #"{"token":"\#(token)"}"#)
         case "POST /v1/auth/sign-out":
             return Answer(200, #"{"success":true}"#)
         case "POST /v1/sync":
-            guard let bearer, s.access[bearer] != nil else { return refusal(401, "unauthorized") }
+            guard let bearer, let session = s.access[bearer], !s.deleted.contains(s.owners[session] ?? "")
+            else { return refusal(401, "unauthorized") }
             if s.refusesSync { return refusal(402, "subscription_required") }
-            return Answer(200, #"{"results":[],"changes":[],"cursor":"stand-in-cursor","hasMore":false}"#)
+            return sync(body, &s)
+        case "DELETE /v1/me":
+            guard let bearer, let session = s.access[bearer], let owner = s.owners[session], !s.deleted.contains(owner)
+            else { return refusal(401, "unauthorized") }
+            guard body["confirm"] as? Bool == true else { return refusal(400, "bad_request") }
+            guard let made = s.made[session], (s.clock ?? Date()).timeIntervalSince(made) <= 10 * 60
+            else { return refusal(403, "sign_in_again") }
+            if s.appleAccounts.contains(owner) {
+                guard let code = body["appleAuthorizationCode"] as? String
+                else { return refusal(400, "apple_authorization_needed") }
+                guard s.appleCodes.remove(code) != nil else { return refusal(400, "apple_authorization_invalid") }
+            }
+            s.deleted.insert(owner)
+            s.appleAccounts.remove(owner)
+            return Answer(200, #"{"status":"deleted","appStoreSubscriptionContinues":\#(s.appStore)}"#)
         default:
             return refusal(404, "not_found")
         }
     }
 
-    /// A sign-in's answer: a new session for the address, in `set-auth-token`.
-    private static func signedIn(_ email: String, _ s: inout State) -> Answer {
+    /// `/v1/sync`: each mark's result by the journal, then the words changed since the cursor.
+    private static func sync(_ body: [String: Any], _ s: inout State) -> Answer {
+        let prefix = "stand-in-cursor-", limit = body["limit"] as? Int ?? 100
+        var after = 0
+        if let cursor = body["cursor"] as? String {
+            guard cursor.hasPrefix(prefix), let n = Int(cursor.dropFirst(prefix.count)), n <= s.seq
+            else { return refusal(410, "invalid_cursor") }
+            after = n
+        }
+        var results: [String] = []
+        for m in body["mutations"] as? [[String: Any]] ?? [] {
+            let id = m["id"] as? String ?? ""
+            if let known = s.results[id] {
+                results.append(known)
+                continue
+            }
+            let result: String
+            if m["entity"] as? String != "knownWord" {
+                result = #"{"id":"\#(id)","status":"rejected","error":{"code":"unknown_entity","message":"stand-in"}}"#
+            } else {
+                let word = m["entityId"] as? String ?? "", base = m["baseVersion"] as? Int ?? -1
+                let fields = m["fields"] as? [String: Any] ?? [:], had = s.words[word]?.word
+                if had?.state == "known" {
+                    result = #"{"id":"\#(id)","status":"applied","version":\#(had!.version)}"#
+                } else if base == (had?.version ?? 0) {
+                    s.seq += 1
+                    let now = Word(state: "known", version: base + 1, headword: fields["headword"] as? String ?? "",
+                                   reading: fields["reading"] as? String ?? "",
+                                   stateChangedAt: fields["stateChangedAt"] as? String ?? "2026-12-14T00:00:00Z")
+                    s.words[word] = (now, s.seq)
+                    result = #"{"id":"\#(id)","status":"applied","version":\#(base + 1)}"#
+                } else {
+                    result = #"{"id":"\#(id)","status":"conflict","version":\#(had?.version ?? 0),"current":\#(change(word, had))}"#
+                }
+            }
+            s.results[id] = result
+            results.append(result)
+        }
+        let since = s.words.filter { $0.value.seq > after }.sorted { $0.value.seq < $1.value.seq }
+        let page = since.prefix(max(1, limit))
+        let cursor = page.last?.value.seq ?? max(after, s.seq)
+        let changes = page.map { change($0.key, $0.value.word) }
+        return Answer(200, #"{"results":[\#(results.joined(separator: ","))],"changes":[\#(changes.joined(separator: ","))],"#
+                      + #""cursor":"\#(prefix)\#(cursor)","hasMore":\#(since.count > page.count)}"#)
+    }
+
+    /// A Known word as the service sends it in a change.
+    private static func change(_ id: String, _ word: Word?) -> String {
+        let w = word ?? Word(state: "unknown", version: 0)
+        let data: [String: Any] = ["itemId": id, "headword": w.headword, "reading": w.reading, "state": w.state,
+                                   "known": w.state == "known", "stateChangedAt": w.stateChangedAt ?? NSNull()]
+        let json = (try? JSONSerialization.data(withJSONObject: data, options: .sortedKeys)) ?? Data()
+        return #"{"entity":"knownWord","entityId":"\#(id)","operation":"put","version":\#(w.version),"data":"#
+            + String(decoding: json, as: UTF8.self) + "}"
+    }
+
+    /// A sign-in's answer: a new session for the address, in `set-auth-token`. A deleted account's address makes a new
+    /// account.
+    private static func signedIn(_ email: String, apple: Bool = false, _ s: inout State) -> Answer {
         s.sessions += 1
         let token = "stand-in-session-\(s.sessions)"
+        s.owners[token] = email
+        s.made[token] = s.clock ?? Date()
+        if s.deleted.remove(email) != nil { s.appleAccounts.remove(email) }
+        if apple { s.appleAccounts.insert(email) }
         let user = #"{"id":"stand-in-\#(email)","name":"","email":"\#(email)","emailVerified":true,"image":null,"#
             + #""createdAt":"2026-12-14T00:00:00.000Z","updatedAt":"2026-12-14T00:00:00.000Z"}"#
         return Answer(200, #"{"token":"raw-\#(token)","user":\#(user)}"#,

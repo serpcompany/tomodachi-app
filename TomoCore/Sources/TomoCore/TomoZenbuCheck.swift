@@ -24,6 +24,13 @@ extension TomoZenbuAccount {
         "zenbu.error.codeExpired", "zenbu.error.tooManyTries", "zenbu.error.wait", "zenbu.error.badEmail",
         "zenbu.error.offline", "zenbu.error.noEmail", "zenbu.error.otherWay", "zenbu.error.tryAgain",
         "zenbu.error.unverified", "zenbu.error.update", "zenbu.error.other",
+        "zenbu.delete", "zenbu.delete.title", "zenbu.delete.body", "zenbu.delete.keeps", "zenbu.delete.why",
+        "zenbu.device.phone", "zenbu.device.mac", "zenbu.delete.go", "zenbu.delete.signIn.title",
+        "zenbu.delete.signIn.body", "zenbu.delete.otherWays", "zenbu.delete.otherAccount", "zenbu.delete.apple.title",
+        "zenbu.delete.apple.body", "zenbu.delete.apple.cancelled", "zenbu.delete.nothing", "zenbu.delete.unsettled",
+        "zenbu.delete.billing", "zenbu.delete.apple.debug",
+        "zenbu.delete.apple.mac", "zenbu.close", "zenbu.deleting", "zenbu.deleted.title", "zenbu.deleted.body",
+        "zenbu.deleted.appStore", "zenbu.done",
     ]
 
     public static func selfTest(_ check: (Bool, String) -> Void) {
@@ -32,6 +39,7 @@ extension TomoZenbuAccount {
         keeping(check)
         showing(check)
         words(check)
+        TomoZenbuKnown.selfTest(check)
     }
 
     /// The service's answers, read by its rules.
@@ -180,10 +188,11 @@ extension TomoZenbuAccount {
               "every word of the Zenbu card is in every interface pack: \(missing.joined(separator: ", "))")
         let packs = lang.targets.filter { $0.zenbu != nil }.map(\.id)
         if let lines = lang.targets.first(where: { $0.id == language })?.zenbu {
-            let said = [Card.signedOut, .connected, .noSync, .ended].map { line($0, farewell: false, in: lines).say }
-                + [line(.signedOut, farewell: true, in: lines).say]
-            check(Set(said).count == 5 && packs == [language]
-                  && lang.learners.allSatisfy { ui in [lines.invite, lines.seeYou].allSatisfy { !$0.translation(ui.id).isEmpty } },
+            let said = [Card.signedOut, .connected, .noSync, .ended].map { line($0, farewell: nil, in: lines).say }
+                + [Farewell.signedOut, .deleted].map { line(.signedOut, farewell: $0, in: lines).say }
+            let all = [lines.invite, lines.linked, lines.noSync, lines.huh, lines.seeYou, lines.stillHere]
+            check(Set(said).count == 6 && packs == [language]
+                  && lang.learners.allSatisfy { ui in all.allSatisfy { !$0.translation(ui.id).isEmpty } },
                   "Tomo says its own line in each of the card's states, with what it means: \(said.joined(separator: " "))")
         } else {
             check(false, "the pack of the language Zenbu teaches has Tomo's Zenbu lines")

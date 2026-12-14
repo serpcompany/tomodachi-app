@@ -137,7 +137,7 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         let access = try XCTUnwrap(sent[3].headers["authorization"])
         XCTAssertTrue(access.hasPrefix("Bearer ") && !access.contains("stand-in-session"),
                       "sync gets the access token, never the session")
-        XCTAssertEqual(sent[3].json as NSDictionary, ["limit": 1])
+        XCTAssertEqual(sent[3].json as NSDictionary, ["limit": 500])
 
         let file = try String(contentsOf: TomoZenbuAccount.file(in: folder), encoding: .utf8)
         XCTAssertFalse(file.contains("stand-in-session"), "the session token is never written to the file")
@@ -332,7 +332,7 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         await account.signOut()
         TomoZenbuStandIn.reset()
         account.connect()
-        await account.signInWithApple { hashed in (try await TomoZenbuStandIn.apple(hashed).token, nil) }
+        await account.signInWithApple { hashed in (try await TomoZenbuStandIn.apple(hashed).token, nil, nil) }
         XCTAssertEqual(account.card, .connected)
         sent = TomoZenbuStandIn.requests
         id = try XCTUnwrap(sent.first { route($0) == social }?.json["idToken"] as? [String: Any])
@@ -349,7 +349,7 @@ final class TomoZenbuAccountTests: TomoCheckCase {
             }
         }
         let account = make(apple: .button)
-        let nameless: TomoZenbuAccount.Authorize = { hashed in (try await TomoZenbuStandIn.apple(hashed).token, nil) }
+        let nameless: TomoZenbuAccount.Authorize = { hashed in (try await TomoZenbuStandIn.apple(hashed).token, nil, nil) }
 
         TomoZenbuStandIn.record(social, TomoZenbuStandIn.refusal(500, "internal"))
         account.connect()
@@ -389,7 +389,7 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         XCTAssertEqual(account.flow, .init(error: "zenbu.error.other"))
         await account.signInWithApple { hashed in
             (TomoZenbuStandIn.idToken(issuer: "https://appleid.apple.com", audience: "com.zenbujapanese.tomo",
-                                      email: "someone-else@privaterelay.appleid.com", nonce: hashed), nil)
+                                      email: "someone-else@privaterelay.appleid.com", nonce: hashed), nil, nil)
         }
         XCTAssertEqual(account.card, .connected)
         let users = TomoZenbuStandIn.requests.filter { route($0) == social }.map {
@@ -417,7 +417,7 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         account.connect()
         await account.signInWithApple { _ in
             (TomoZenbuStandIn.idToken(issuer: "https://appleid.apple.com", audience: "com.zenbujapanese.tomo",
-                                      email: TomoZenbuStandIn.relay, nonce: "stand-in-nonce-1"), nil)
+                                      email: TomoZenbuStandIn.relay, nonce: "stand-in-nonce-1"), nil, nil)
         }
         XCTAssertEqual(account.flow, .init(error: "zenbu.error.tryAgain"))
         XCTAssertNil(account.saved.account)
@@ -611,13 +611,13 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         await account.sendCode(to: "other@example.com")
         await account.submit(code: "123456")
         XCTAssertEqual(account.saved.account?.email, "other@example.com")
-        TomoZenbuStandIn.release(token)
-        await asking.value
-
         let before = TomoZenbuStandIn.requests.count
+        TomoZenbuStandIn.release(token)
+        await asking.value                       // the sign-in's own sync waits for the dropped one, then runs (#295)
+
         await account.syncNow()
         let sent = Array(TomoZenbuStandIn.requests.dropFirst(before))
-        XCTAssertEqual(sent.map(route), [token, sync], "the next account asks for its own access token")
+        XCTAssertEqual(sent.map(route), [token, sync, sync], "the next account asks for its own access token")
         XCTAssertEqual(sent.first?.headers["authorization"], "Bearer stand-in-session-1")
         for request in TomoZenbuStandIn.requests where route(request) == sync {
             let access = String(request.headers["authorization"]?.dropFirst("Bearer ".count) ?? "")
@@ -684,7 +684,7 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         XCTAssertEqual(TomoZenbuAccount.load(from: folder).sync, sync, "in the file too")
         XCTAssertFalse(account.confirmingSignOut)
         XCTAssertEqual(account.card, .signedOut)
-        XCTAssertTrue(account.farewell, "Tomo says see you")
+        XCTAssertEqual(account.farewell, .signedOut, "Tomo says see you")
         XCTAssertEqual(account.moment.kind, .farewell)
         XCTAssertNil(tokens.token)
         XCTAssertNil(TomoZenbuAccount.load(from: folder).account)
@@ -692,7 +692,7 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         XCTAssertEqual(sent.map(route), [signOut])
         XCTAssertEqual(sent.first?.headers["authorization"], "Bearer \(TomoZenbuStandIn.seededSession)")
         account.settingsLeft()
-        XCTAssertFalse(account.farewell)
+        XCTAssertNil(account.farewell)
     }
 
     func testLaunchMakesTheFileAndTheKeychainAgree() {
@@ -743,6 +743,23 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         XCTAssertNil(signingOut.token, "a 401 means the session is over at Zenbu: let go")
         XCTAssertEqual(TomoZenbuStandIn.requests.map(route), [signOut, signOut])
         XCTAssertEqual(Set(TomoZenbuStandIn.requests.map { $0.headers["authorization"] }), ["Bearer left-from-before"])
+    }
+
+    /// Zenbu refusing a sign-out with a status below 500 (other than 429) won't take it later either: let go. A 429 or a
+    /// 5xx may pass later: kept.
+    func testARefusedSignOutIsLetGoUnlessItMayPassLater() async {
+        TomoZenbuStandIn.record(signOut, TomoZenbuStandIn.refusal(429, "too_many_requests"),
+                                TomoZenbuStandIn.refusal(503, "unavailable"), TomoZenbuStandIn.refusal(400, "unknown_client"),
+                                TomoZenbuStandIn.refusal(403, "forbidden"), TomoZenbuStandIn.refusal(500, "internal"),
+                                TomoZenbuStandIn.refusal(499, "http_499"))
+        let signingOut = TomoZenbuMemoryTokens()
+        for (left, kept) in [("left-1", true), ("left-1", true), ("left-1", false), ("left-2", false), ("left-3", true),
+                             ("left-3", false)] {
+            if signingOut.token == nil { signingOut.save(left) }
+            await make(signingOut: signingOut).finishSigningOut()
+            XCTAssertEqual(signingOut.token != nil, kept, left)
+        }
+        XCTAssertEqual(TomoZenbuStandIn.requests.map(route), Array(repeating: signOut, count: 6))
     }
 
     /// Signing out with no connection signs out here at once, and Zenbu hears it later: at a Settings visit or the next
