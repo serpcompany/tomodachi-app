@@ -6,10 +6,19 @@
 # key file at ~/.appstoreconnect/private_keys/AuthKey_<ASC_KEY_ID>.p8 (never in the repo): Xcode signs and exports
 # locally, and altool uploads with the key. Without a key, Xcode's own account uploads (scripts/ExportOptions.plist).
 # Each build is numbered by its date and time (YYMMDD.HHMM), so every upload counts up.
+# --zenbu-staging: a test build whose Settings connects to Zenbu's staging service (Release has no service URL
+# until 1.2, #290). Test only: never submit it for App Review.
 set -euo pipefail
 # Xcode packages the upload with /usr/bin/rsync, which starts a second rsync from PATH; Homebrew's rsync 3.x
 # rejects Apple's options ("Copy failed"). Apple's tools first.
 export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+staging_url="https://api-staging.zenbujapanese.com"
+zenbu_url=""
+case "${1:-}" in
+  "") ;;
+  --zenbu-staging) zenbu_url="$staging_url" ;;
+  *) echo "usage: testflight.sh [--zenbu-staging]" >&2; exit 2 ;;
+esac
 root="${0:A:h}/../.."
 if [[ -f "$root/.env" ]]; then set -a; source "$root/.env"; set +a; fi
 cd "${0:A:h}/../Tomodachi"
@@ -18,7 +27,8 @@ build=$(date +%y%m%d.%H%M)
 archive=../build/Tomodachi.xcarchive
 rm -rf "$archive" ../build/export
 xcodebuild archive -scheme Tomodachi -configuration Release -destination 'generic/platform=iOS' \
-  -archivePath "$archive" -derivedDataPath ../build -allowProvisioningUpdates CURRENT_PROJECT_VERSION="$build"
+  -archivePath "$archive" -derivedDataPath ../build -allowProvisioningUpdates CURRENT_PROJECT_VERSION="$build" \
+  ${zenbu_url:+TOMO_ZENBU_SERVICE_URL="$zenbu_url"}
 # Only the product's identity goes to TestFlight (SERP's native-app-build-identity standard): the app is
 # com.zenbujapanese.tomo and its widgets com.zenbujapanese.tomo.widgets, never a Debug or test build's.
 check_identity() {
@@ -28,7 +38,14 @@ check_identity() {
   widgets=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/PlugIns/TomoWidgets.appex/Info.plist" 2>/dev/null || true)
   [[ "$widgets" == "com.zenbujapanese.tomo.widgets" ]] || { echo "error: the widgets' bundle ID is '$widgets', not com.zenbujapanese.tomo.widgets" >&2; exit 1; }
 }
+# The archived Info.plist's Zenbu service URL must match the mode: empty for a store build, staging only on request.
+check_zenbu_url() {
+  local url
+  url=$(/usr/libexec/PlistBuddy -c "Print :TomoZenbuServiceURL" "$1/Products/Applications/Tomodachi.app/Info.plist" 2>/dev/null || true)
+  [[ "$url" == "$zenbu_url" ]] || { echo "error: the archived app's TomoZenbuServiceURL is '$url', expected '$zenbu_url'" >&2; exit 1; }
+}
 check_identity "$archive"
+check_zenbu_url "$archive"
 key="$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID:-none}.p8"
 if [[ -n "${ASC_KEY_ID:-}" && -n "${ASC_ISSUER_ID:-}" && -f "$key" ]]; then
   local_options="$(mktemp -d)/ExportOptions.plist"
@@ -39,5 +56,11 @@ if [[ -n "${ASC_KEY_ID:-}" && -n "${ASC_ISSUER_ID:-}" && -f "$key" ]]; then
 else
   xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist ../scripts/ExportOptions.plist \
     -exportPath ../build/export -allowProvisioningUpdates
+fi
+if [[ -n "$zenbu_url" ]]; then
+  echo "Mode: --zenbu-staging, build $build."
+  echo "This build talks to Zenbu's staging service: test only, never submit it for App Review."
+else
+  echo "Mode: store build (no Zenbu service), build $build."
 fi
 echo "Uploaded build $build. It shows in App Store Connect → TestFlight once Apple has processed it (usually 5–15 min)."
