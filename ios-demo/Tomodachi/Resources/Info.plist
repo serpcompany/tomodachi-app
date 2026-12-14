@@ -30,6 +30,8 @@
 	<string>$(TOMO_ICLOUD_CONTAINER)</string>
 	<key>TomoICloudEnvironment</key>
 	<string>$(TOMO_ICLOUD_ENV)</string>
+	<key>TomoZenbuServiceURL</key>
+	<string>$(TOMO_ZENBU_SERVICE_URL)</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

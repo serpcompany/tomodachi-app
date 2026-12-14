@@ -27,12 +27,17 @@ settings:
     CODE_SIGN_ENTITLEMENTS: Resources/Tomodachi.entitlements
     # The app's name to macOS (window titles, About). Tomo's own screens draw CFBundleName, the same in every build.
     TOMO_DISPLAY_NAME: Tomodachi
+    # Zenbu's account service (TomoZenbuService, #294), read from Info.plist, never hard-coded: Debug signs in to
+    # staging (below), so a test build never touches a real Zenbu account. Release has none until 1.2 (#297 sets
+    # production there): no card in Settings and no request to Zenbu, as 1.1 ships with no account (#290).
+    TOMO_ZENBU_SERVICE_URL: ""
   configs:
     # iCloud sync (TomoSync) and its push notifications: Debug builds use CloudKit's Development environment,
     # so tests never touch a learner's real Tomo; Developer ID builds use Production, like the iPhone app.
     Debug:
       TOMO_ICLOUD_ENV: Development
       TOMO_DISPLAY_NAME: Tomodachi Debug
+      TOMO_ZENBU_SERVICE_URL: https://api-staging.zenbujapanese.com
     Release:
       TOMO_ICLOUD_ENV: Production
       CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
@@ -84,6 +89,7 @@ targets:
           NSAllowsLocalNetworking: true
         TomoICloudEnvironment: $(TOMO_ICLOUD_ENV)   # this build has iCloud (TomoSync)
         TomoCloudContainer: $(TOMO_ICLOUD_CONTAINER)
+        TomoZenbuServiceURL: $(TOMO_ZENBU_SERVICE_URL)   # Zenbu's account service (TomoZenbuService)
     settings:
       base:
         # The product's identity, for Release only: the owner's copy and the betas (release-beta.sh refuses any other).

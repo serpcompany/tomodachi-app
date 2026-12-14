@@ -58,6 +58,16 @@ public struct TargetPack: Codable, Sendable {
         /// What a widget's Tomo calls out while something is waiting: `invite`, else `practice`.
         public var glanceInvite: String { invite ?? practice }
     }
+    /// Tomo's words on the Zenbu card at the top of Settings (TomoZenbuCard, #294): asking to connect, glad once it's
+    /// connected, fine when the account has no sync, puzzled when Zenbu signed the learner out, and waving after they
+    /// sign out. Only the pack of the language Zenbu teaches has them (`TomoZenbuAccount.language`).
+    public struct ZenbuLines: Codable, Sendable {
+        public let invite: SpokenLine
+        public let linked: SpokenLine
+        public let noSync: SpokenLine
+        public let huh: SpokenLine
+        public let seeYou: SpokenLine
+    }
     /// Tomo's words on its weekly postcard (TomoPostcard.swift): a level-up, signing off, and a week Tomo slept through
     /// (which it never says was quiet).
     public struct PostcardLines: Codable, Sendable {
@@ -133,6 +143,7 @@ public struct TargetPack: Codable, Sendable {
     public let lines: Lines
     public let reminders: [AgeLines]?      // reminders (TomoReminders), by age; none: Tomo's `invite`
     public let postcard: PostcardLines?    // Tomo's week (TomoPostcard); none: its level-up and see-you lines
+    public let zenbu: ZenbuLines?          // the Zenbu card in Settings (TomoZenbuCard); none: no card
     public let diary: [DiaryLines]?        // Tomo's diary (TomoDiary), by age; none: no sulks, runs or hard days
     public let calendar: TomoCalendar?     // the language's year (TomoCalendar): the seasons' weather; none: no weather
     public let ai: AIProfile

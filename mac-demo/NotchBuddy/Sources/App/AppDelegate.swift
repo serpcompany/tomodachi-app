@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !TomoHeadless.isOn { NSApp.setActivationPolicy(.regular) }
         setupMenuBarItem()
         setupIsland()
+        TomoZenbuAccount.launched()   // a Zenbu sign-out the service hasn't heard is sent again (#294)
     }
 
     // MARK: - Menu bar
