@@ -36,6 +36,9 @@ public enum TomoIdentity {
         // 1.1 ships with no account (#290): until 1.2 (#297), a Release build has no service, so no card and no request.
         check(zenbu == "no service", "a Release build has no Zenbu service until 1.2, so Settings shows no card: \(zenbu)")
         #endif
+        // Signing in with Google (#312): the build's own Google client, one per bundle ID (TOMO_GOOGLE_CLIENT_ID).
+        let google = TomoZenbuService.googleClientID
+        check(google != nil, "this build signs in with Google through its own client: \(google ?? "none")")
         #if os(iOS)
         widgets(check, id: id, name: name)
         #endif

@@ -382,6 +382,7 @@
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 6.0;
 				TOMO_DISPLAY_NAME = "Tomodachi Debug";
+				TOMO_GOOGLE_CLIENT_ID = "881343714137-gmkckq19nej506255caomlkuhvj2r6ki.apps.googleusercontent.com";
 				TOMO_ICLOUD_CONTAINER = iCloud.com.zenbujapanese.tomo;
 				TOMO_ICLOUD_ENV = Development;
 				TOMO_ZENBU_SERVICE_URL = "https://api-staging.zenbujapanese.com";
@@ -449,6 +450,7 @@
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 6.0;
 				TOMO_DISPLAY_NAME = Tomodachi;
+				TOMO_GOOGLE_CLIENT_ID = "881343714137-e3ggiiqdj0j5en40ji1bvpq2stube59a.apps.googleusercontent.com";
 				TOMO_ICLOUD_CONTAINER = iCloud.com.zenbujapanese.tomo;
 				TOMO_ICLOUD_ENV = Production;
 				TOMO_ZENBU_SERVICE_URL = "";

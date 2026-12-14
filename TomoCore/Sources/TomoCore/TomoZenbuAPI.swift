@@ -30,6 +30,13 @@ public enum TomoZenbuService {
     /// The service this build was made for, from its Info.plist alone (TomoIdentity's self-test checks it).
     public static var built: URL? { resolve(Bundle.main.object(forInfoDictionaryKey: "TomoZenbuServiceURL") as? String) }
 
+    /// This build's Google client ID, for signing in with Google (#312): Info.plist's `TomoGoogleClientID`, from the
+    /// build setting `TOMO_GOOGLE_CLIENT_ID` (both project.yml files), one iOS client per bundle ID, Release's and
+    /// Debug's, each listed in the service's `GOOGLE_CLIENT_IDS`. Nil without one (`swift test`): no Google button.
+    public static var googleClientID: String? {
+        TomoZenbuGoogle.clientID(Bundle.main.object(forInfoDictionaryKey: "TomoGoogleClientID") as? String)
+    }
+
     /// A service address: http or https with a host, and nothing after it (the routes add their own path).
     public static func resolve(_ text: String?) -> URL? {
         guard let text = text?.trimmingCharacters(in: .whitespaces), let url = URL(string: text),
@@ -63,6 +70,19 @@ public struct TomoZenbuAPI: Sendable {
         public let email: String
     }
 
+    /// Who gave the token a social sign-in sends.
+    public enum Provider: String, Codable, Sendable { case apple, google }
+
+    /// The learner's name, which Apple gives only on their first sign-in to the app: it names a new account.
+    public struct Name: Codable, Equatable, Sendable {
+        public var firstName: String?
+        public var lastName: String?
+        public init(firstName: String?, lastName: String?) {
+            self.firstName = firstName
+            self.lastName = lastName
+        }
+    }
+
     public init(baseURL: URL, language: String, session: URLSession? = nil) {
         self.baseURL = baseURL
         self.language = language
@@ -93,13 +113,43 @@ public struct TomoZenbuAPI: Sendable {
 
     /// Signs in with the emailed code: the session token (from `set-auth-token`) and who signed in.
     public func signIn(email: String, code: String) async throws -> (session: String, user: User) {
-        let (data, response) = try await send("POST", "/v1/auth/sign-in/email-otp", body: ["email": email, "otp": code])
-        guard let token = response.value(forHTTPHeaderField: "set-auth-token"), !token.isEmpty else {
+        try Self.signedIn(try await send("POST", "/v1/auth/sign-in/email-otp", body: ["email": email, "otp": code]))
+    }
+
+    /// A nonce for one sign-in with Apple or Google: it goes to the provider (Apple's hashed), then back to Zenbu with
+    /// the provider's token, once, within its few minutes.
+    public func nonce() async throws -> String {
+        let (data, _) = try await send("POST", "/v1/auth/sign-in/nonce", body: [String: String]())
+        struct Answer: Decodable { let nonce: String }
+        guard let answer = try? JSONDecoder().decode(Answer.self, from: data), !answer.nonce.isEmpty else {
+            throw Failure.unreadable
+        }
+        return answer.nonce
+    }
+
+    /// Signs in with the ID token Apple or Google gave this device, and the nonce it was made for (the raw one, Apple's
+    /// too): the session token and who signed in, as with a code. Zenbu makes the account on the first sign-in.
+    public func signIn(provider: Provider, idToken: String, nonce: String,
+                       name: Name? = nil) async throws -> (session: String, user: User) {
+        struct Body: Encodable, Sendable {
+            struct IDToken: Encodable, Sendable { let token: String, nonce: String, user: Person? }
+            struct Person: Encodable, Sendable { let name: Name }
+            let provider: Provider
+            let idToken: IDToken
+        }
+        let body = Body(provider: provider, idToken: .init(token: idToken, nonce: nonce, user: name.map(Body.Person.init)))
+        return try Self.signedIn(try await send("POST", "/v1/auth/sign-in/social", body: body))
+    }
+
+    /// A sign-in's answer: the signed session token in `set-auth-token` (the body's own is bare, and signs nothing in),
+    /// and who signed in.
+    static func signedIn(_ answer: (data: Data, response: HTTPURLResponse)) throws -> (session: String, user: User) {
+        guard let token = answer.response.value(forHTTPHeaderField: "set-auth-token"), !token.isEmpty else {
             throw Failure.unreadable
         }
         struct Answer: Decodable { let user: User }
-        guard let answer = try? JSONDecoder().decode(Answer.self, from: data) else { throw Failure.unreadable }
-        return (token, answer.user)
+        guard let read = try? JSONDecoder().decode(Answer.self, from: answer.data) else { throw Failure.unreadable }
+        return (token, read.user)
     }
 
     /// A 15-minute access token for the session, and when it expires (its `exp`; unreadable: now, so it's used once).
@@ -156,13 +206,17 @@ public struct TomoZenbuAPI: Sendable {
 
     /// A JWT's `exp`, read without checking its signature: only to know when to ask for the next one.
     public static func expiry(ofJWT token: String) -> Date? {
+        guard let exp = claims(ofJWT: token)["exp"] as? Double else { return nil }
+        return Date(timeIntervalSince1970: exp)
+    }
+
+    /// A JWT's claims, read without checking its signature (the service checks it): empty when it isn't one.
+    public static func claims(ofJWT token: String) -> [String: Any] {
         let parts = token.split(separator: ".")
-        guard parts.count == 3 else { return nil }
+        guard parts.count == 3 else { return [:] }
         var base64 = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
         base64 += String(repeating: "=", count: (4 - base64.count % 4) % 4)
-        guard let data = Data(base64Encoded: base64),
-              let claims = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let exp = claims["exp"] as? Double else { return nil }
-        return Date(timeIntervalSince1970: exp)
+        guard let data = Data(base64Encoded: base64) else { return [:] }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
     }
 }

@@ -1,3 +1,4 @@
+import AuthenticationServices
 import XCTest
 @testable import TomoCore
 
@@ -5,7 +6,8 @@ import XCTest
 //
 // Whole sign-ins, sign-outs and sync questions, played against the stand-in service (TomoZenbuStandIn), never the real
 // one: its own answers, or the service's answers recorded per route in the shapes zenbujapanese-monorepo's
-// docs/api/account-api.md gives. Each test reads back what was sent. The rules without a service are the self-test's.
+// docs/api/account-api.md gives. Apple and Google are stood in too (#312): Google's page and token endpoint, and Apple's
+// sheet. Each test reads back what was sent. The rules without a service are the self-test's.
 
 final class TomoZenbuAccountTests: TomoCheckCase {
     typealias Answer = TomoZenbuStandIn.Answer
@@ -14,6 +16,10 @@ final class TomoZenbuAccountTests: TomoCheckCase {
     private let token = "GET /v1/auth/token"
     private let sync = "POST /v1/sync"
     private let signOut = "POST /v1/auth/sign-out"
+    private let nonce = "POST /v1/auth/sign-in/nonce"
+    private let social = "POST /v1/auth/sign-in/social"
+    private let googlePage = "GET accounts.google.com/o/oauth2/v2/auth"
+    private let googleTokens = "POST oauth2.googleapis.com/token"
     private var folder: URL!
 
     func testRules() { expect(TomoZenbuAccount.selfTest) }
@@ -28,7 +34,7 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         for _ in 0..<4 { root.deleteLastPathComponent() }      // TomoCore/Tests/TomoCoreTests/<this file>
         for project in ["ios-demo/Tomodachi/Tomodachi.xcodeproj", "mac-demo/NotchBuddy/NotchBuddy.xcodeproj"] {
             let text = try String(contentsOf: root.appendingPathComponent("\(project)/project.pbxproj"), encoding: .utf8)
-            let services = Self.zenbuServices(in: text)
+            let services = Self.settings("TOMO_ZENBU_SERVICE_URL", in: text)
             XCTAssertEqual(Set(services.keys), ["Debug", "Release"], project)
             for value in services["Release", default: []] {
                 let service = TomoZenbuService.resolve(value)
@@ -39,6 +45,33 @@ final class TomoZenbuAccountTests: TomoCheckCase {
                 XCTAssertEqual(TomoZenbuService.resolve(value)?.host, "api-staging.zenbujapanese.com", project)
             }
         }
+    }
+
+    /// Each build signs in with Google through the iOS client made for its bundle ID (#312): Release's for
+    /// com.zenbujapanese.tomo (TestFlight, the App Store, the Mac's betas), Debug's for com.zenbujapanese.tomo.debug.
+    /// Google sends its answer only to the client's own reversed scheme, so a swap would leave Google's page with
+    /// nowhere to return. Both are in staging's GOOGLE_CLIENT_IDS; production has Release's.
+    func testEachBuildSignsInWithGoogleThroughItsOwnClient() throws {
+        var root = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { root.deleteLastPathComponent() }
+        let clients = ["Release": "881343714137-e3ggiiqdj0j5en40ji1bvpq2stube59a.apps.googleusercontent.com",
+                       "Debug": "881343714137-gmkckq19nej506255caomlkuhvj2r6ki.apps.googleusercontent.com"]
+        for project in ["ios-demo/Tomodachi/Tomodachi.xcodeproj", "mac-demo/NotchBuddy/NotchBuddy.xcodeproj"] {
+            let text = try String(contentsOf: root.appendingPathComponent("\(project)/project.pbxproj"), encoding: .utf8)
+            let found = Self.settings("TOMO_GOOGLE_CLIENT_ID", in: text)
+            XCTAssertEqual(Set(found.keys), ["Debug", "Release"], project)
+            for (config, values) in found {
+                XCTAssertEqual(Set(values), [clients[config]!], "\(project) \(config)")
+                XCTAssertNotNil(values.first.flatMap(TomoZenbuGoogle.clientID), "\(project) \(config)")
+            }
+        }
+        let plists = ["ios-demo/Tomodachi/Resources/Info.plist", "mac-demo/NotchBuddy/Resources/Info.plist"]
+        for plist in plists {
+            let text = try String(contentsOf: root.appendingPathComponent(plist), encoding: .utf8)
+            XCTAssertTrue(text.contains("<key>TomoGoogleClientID</key>\n\t<string>$(TOMO_GOOGLE_CLIENT_ID)</string>"), plist)
+        }
+        let sign = TomoZenbuGoogle(clientID: clients["Debug"]!, session: .shared)
+        XCTAssertEqual(sign.redirect, "com.googleusercontent.apps.881343714137-gmkckq19nej506255caomlkuhvj2r6ki:/oauthredirect")
     }
 
     /// The card shows only while Tomo teaches Japanese, the language Zenbu teaches. The other pack here is Japanese's
@@ -56,12 +89,12 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         XCTAssertNil(TomoZenbuAccount.lines(for: japanese, service: nil), "no service: no card")
     }
 
-    /// Each build configuration's TOMO_ZENBU_SERVICE_URL in a project.pbxproj, by the configuration's name.
-    private static func zenbuServices(in project: String) -> [String: [String]] {
+    /// Each build configuration's value of a build setting in a project.pbxproj, by the configuration's name.
+    private static func settings(_ name: String, in project: String) -> [String: [String]] {
         let block = try! NSRegularExpression(
             pattern: #"isa = XCBuildConfiguration;\s*buildSettings = \{(.*?)\n\t\t\t\};\s*name = (\w+);"#,
             options: [.dotMatchesLineSeparators])
-        let setting = try! NSRegularExpression(pattern: #"\bTOMO_ZENBU_SERVICE_URL = ([^;\n]*);"#)
+        let setting = try! NSRegularExpression(pattern: #"\b"# + name + #" = ([^;\n]*);"#)
         func text(_ range: NSRange, in s: String) -> String { String(s[Range(range, in: s)!]) }
         var found: [String: [String]] = [:]
         for match in block.matches(in: project, range: NSRange(project.startIndex..., in: project)) {
@@ -207,16 +240,320 @@ final class TomoZenbuAccountTests: TomoCheckCase {
     }
 
     /// The service refuses a sign-in that doesn't name its app (`unknown_client`); the stand-in does too, so every
-    /// sign-in here also checks Tomodachi names itself.
+    /// sign-in here also checks Tomodachi names itself. A build the service doesn't know asks for an update.
     func testASignInThatDoesntNameTheAppIsRefused() async throws {
-        var request = URLRequest(url: TomoZenbuStandIn.url.appendingPathComponent("/v1/auth/sign-in/email-otp"))
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = Data(#"{"email":"learner@example.com","otp":"123456"}"#.utf8)
-        let (data, response) = try await TomoZenbuStandIn.session().data(for: request)
-        let failure = TomoZenbuAPI.read(status: (response as? HTTPURLResponse)?.statusCode ?? 0, body: data)
-        XCTAssertEqual(failure, .refused(status: 400, code: "unknown_client"))
-        XCTAssertEqual(failure.map(TomoZenbuAccount.message(for:)), "zenbu.error.other", "a sign-in this app can't make")
+        for (path, body) in [("/v1/auth/sign-in/email-otp", #"{"email":"learner@example.com","otp":"123456"}"#),
+                             ("/v1/auth/sign-in/social", #"{"provider":"google","idToken":{"token":"t","nonce":"n"}}"#)] {
+            var request = URLRequest(url: TomoZenbuStandIn.url.appendingPathComponent(path))
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = Data(body.utf8)
+            let (data, response) = try await TomoZenbuStandIn.session().data(for: request)
+            let failure = TomoZenbuAPI.read(status: (response as? HTTPURLResponse)?.statusCode ?? 0, body: data)
+            XCTAssertEqual(failure, .refused(status: 400, code: "unknown_client"), path)
+            XCTAssertEqual(failure.map { TomoZenbuAccount.message(for: $0) }, "zenbu.error.update", path)
+        }
+    }
+
+    // MARK: Signing in with Google and Apple (#312)
+
+    /// Google: Zenbu's nonce, Google's page with PKCE, the code exchanged with its verifier, and Google's ID token to
+    /// Zenbu with the same nonce. The stand-in's Google checks each against the last, as Google and Zenbu do.
+    func testGoogleSignsInWithZenbusNonceAndPKCE() async throws {
+        let tokens = TomoZenbuMemoryTokens()
+        let account = make(tokens: tokens, google: TomoZenbuStandIn.googleClient)
+        account.connect()
+        await account.signInWithGoogle { page, scheme in
+            XCTAssertEqual(account.flow?.waiting, .google, "the sheet waits for Google")
+            XCTAssertEqual(account.flow?.step, .email)
+            return try await TomoZenbuStandIn.google(page, scheme)
+        }
+
+        XCTAssertNil(account.flow, "the sheet closes once signed in")
+        XCTAssertEqual(account.card, .connected)
+        XCTAssertEqual(account.moment.kind, .linked)
+        XCTAssertEqual(account.saved.account, .init(userID: "stand-in-learner@example.com", email: "learner@example.com",
+                                                     method: .google))
+        XCTAssertEqual(tokens.token, "stand-in-session-1")
+
+        let sent = TomoZenbuStandIn.requests
+        XCTAssertEqual(sent.map(route), [nonce, googlePage, googleTokens, social, token, sync])
+        XCTAssertEqual(sent[0].json as NSDictionary, [:])
+        XCTAssertEqual(sent[0].headers["x-zenbu-client"], "tomodachi")
+        let page = sent[1].query
+        XCTAssertEqual(page["client_id"], TomoZenbuStandIn.googleClient)
+        XCTAssertEqual(page["redirect_uri"], "com.googleusercontent.apps.000000000000-standin:/oauthredirect")
+        XCTAssertEqual(page["nonce"], "stand-in-nonce-1", "Google puts Zenbu's nonce in its token")
+        XCTAssertEqual(page["code_challenge_method"], "S256")
+        XCTAssertEqual(page["scope"], "openid email")
+        let form = sent[2].form
+        XCTAssertEqual(form["code"], "stand-in-google-code-1")
+        XCTAssertEqual(form["grant_type"], "authorization_code")
+        XCTAssertEqual(form["redirect_uri"], page["redirect_uri"])
+        XCTAssertEqual(TomoZenbuGoogle.challenge(for: try XCTUnwrap(form["code_verifier"])), page["code_challenge"])
+        XCTAssertNil(sent[2].headers["x-zenbu-client"], "Google hears nothing of Zenbu's")
+        XCTAssertNil(sent[2].headers["authorization"])
+        let id = try XCTUnwrap(sent[3].json["idToken"] as? [String: Any])
+        XCTAssertEqual(sent[3].json["provider"] as? String, "google")
+        XCTAssertEqual(id["nonce"] as? String, "stand-in-nonce-1")
+        XCTAssertEqual(TomoZenbuStandIn.claims(of: try XCTUnwrap(id["token"] as? String))["nonce"] as? String,
+                       "stand-in-nonce-1", "Google's own ID token goes to Zenbu")
+        XCTAssertNil(id["user"], "Google sends no name")
+        XCTAssertEqual(sent[3].headers["x-zenbu-client"], "tomodachi")
+        XCTAssertEqual(sent[3].headers["content-language"], "en")
+        XCTAssertNil(sent[3].headers["authorization"])
+
+        let file = try String(contentsOf: TomoZenbuAccount.file(in: folder), encoding: .utf8)
+        XCTAssertFalse(file.contains("stand-in-session") || file.contains("stand-in-nonce"), "no token or nonce in the file")
+    }
+
+    /// Apple: Apple gets the nonce's SHA-256, Zenbu the nonce itself, and the learner's name when Apple gives one (its
+    /// first sign-in only).
+    func testAppleGetsTheNoncesHashAndZenbuGetsTheNameOnlyWhenAppleGivesIt() async throws {
+        let account = make(apple: .button)
+        var asked: [String] = []
+        account.connect()
+        await account.signInWithApple { hashed in
+            asked.append(hashed)
+            XCTAssertEqual(account.flow?.waiting, .apple)
+            return try await TomoZenbuStandIn.apple(hashed)
+        }
+        XCTAssertEqual(account.card, .connected)
+        XCTAssertEqual(account.saved.account?.email, TomoZenbuStandIn.relay, "a private relay address, shown as it is")
+        XCTAssertEqual(account.saved.account?.method, .apple)
+        XCTAssertEqual(asked, [TomoZenbuAccount.hashed("stand-in-nonce-1")])
+        var sent = TomoZenbuStandIn.requests
+        XCTAssertEqual(sent.map(route), [nonce, social, token, sync])
+        var id = try XCTUnwrap(sent[1].json["idToken"] as? [String: Any])
+        XCTAssertEqual(sent[1].json["provider"] as? String, "apple")
+        XCTAssertEqual(id["nonce"] as? String, "stand-in-nonce-1", "Zenbu gets the nonce, not its hash")
+        XCTAssertEqual(id["user"] as? NSDictionary, ["name": ["firstName": "Stand-in", "lastName": "Learner"]])
+
+        await account.signOut()
+        TomoZenbuStandIn.reset()
+        account.connect()
+        await account.signInWithApple { hashed in (try await TomoZenbuStandIn.apple(hashed).token, nil) }
+        XCTAssertEqual(account.card, .connected)
+        sent = TomoZenbuStandIn.requests
+        id = try XCTUnwrap(sent.first { route($0) == social }?.json["idToken"] as? [String: Any])
+        XCTAssertNil(id["user"], "no name when Apple gives none")
+    }
+
+    /// Apple gives the name only the first time: when Zenbu refuses that sign-in, or the sheet closes as Apple answers,
+    /// the next try still sends it, and once Zenbu has it, it's sent no more.
+    func testApplesNameOutlivesASignInZenbuRefusedOrASheetClosed() async throws {
+        let name: NSDictionary = ["name": ["firstName": "Stand-in", "lastName": "Learner"]]
+        func users() -> [NSDictionary?] {
+            TomoZenbuStandIn.requests.filter { route($0) == social }.map {
+                ($0.json["idToken"] as? [String: Any])?["user"] as? NSDictionary
+            }
+        }
+        let account = make(apple: .button)
+        let nameless: TomoZenbuAccount.Authorize = { hashed in (try await TomoZenbuStandIn.apple(hashed).token, nil) }
+
+        TomoZenbuStandIn.record(social, TomoZenbuStandIn.refusal(500, "internal"))
+        account.connect()
+        await account.signInWithApple(authorize: TomoZenbuStandIn.apple)
+        XCTAssertEqual(account.flow, .init(error: "zenbu.error.other"))
+        await account.signInWithApple(authorize: nameless)
+        XCTAssertEqual(account.card, .connected)
+        XCTAssertEqual(users(), [name, name], "the try after a refusal still carries the name Apple gave")
+
+        await account.signOut()
+        TomoZenbuStandIn.reset()
+        account.connect()
+        await account.signInWithApple(authorize: nameless)
+        XCTAssertEqual(users(), [nil], "Zenbu has the name: it isn't sent again")
+
+        await account.signOut()
+        TomoZenbuStandIn.reset()
+        account.connect()
+        await account.signInWithApple { hashed in
+            account.cancel()
+            return try await TomoZenbuStandIn.apple(hashed)
+        }
+        XCTAssertNil(account.flow, "an answer for a closed sheet is dropped")
+        account.connect()
+        await account.signInWithApple(authorize: nameless)
+        XCTAssertEqual(account.card, .connected)
+        XCTAssertEqual(users(), [name], "but the name it gave is kept for the next try")
+    }
+
+    /// The name kept from a refused sign-in belongs to the Apple account that gave it: another Apple account signing in
+    /// next on the same device never gets it.
+    func testApplesKeptNameGoesOnlyWithTheAppleAccountThatGaveIt() async throws {
+        TomoZenbuStandIn.record(social, TomoZenbuStandIn.refusal(500, "internal"))
+        let account = make(apple: .button)
+        account.connect()
+        await account.signInWithApple(authorize: TomoZenbuStandIn.apple)
+        XCTAssertEqual(account.flow, .init(error: "zenbu.error.other"))
+        await account.signInWithApple { hashed in
+            (TomoZenbuStandIn.idToken(issuer: "https://appleid.apple.com", audience: "com.zenbujapanese.tomo",
+                                      email: "someone-else@privaterelay.appleid.com", nonce: hashed), nil)
+        }
+        XCTAssertEqual(account.card, .connected)
+        let users = TomoZenbuStandIn.requests.filter { route($0) == social }.map {
+            ($0.json["idToken"] as? [String: Any])?["user"] as? NSDictionary
+        }
+        XCTAssertEqual(users.count, 2)
+        XCTAssertNil(users.last ?? nil, "another Apple account's sign-in carries no one else's name")
+    }
+
+    /// Sign in with Apple's button is the iPhone's, in a build with the product's bundle ID; the Mac's (Developer ID)
+    /// shows its note, and a Debug build its own.
+    func testApplesButtonIsOnlyOnTheIPhonesProductBuild() {
+        #if os(iOS)
+        XCTAssertEqual(TomoZenbuAccount.Apple.release, .button)
+        #else
+        XCTAssertEqual(TomoZenbuAccount.Apple.release, .macNote)
+        #endif
+        XCTAssertEqual(TomoZenbuAccount.Apple.here(bundleID: "com.zenbujapanese.tomo"), .release)
+        XCTAssertEqual(TomoZenbuAccount.Apple.here(bundleID: "com.zenbujapanese.tomo.debug"), .debugNote)
+    }
+
+    /// A token for the raw nonce (Apple's would have its hash) is refused, as Zenbu refuses it.
+    func testAnAppleTokenForTheWrongNonceIsRefused() async {
+        let account = make(apple: .button)
+        account.connect()
+        await account.signInWithApple { _ in
+            (TomoZenbuStandIn.idToken(issuer: "https://appleid.apple.com", audience: "com.zenbujapanese.tomo",
+                                      email: TomoZenbuStandIn.relay, nonce: "stand-in-nonce-1"), nil)
+        }
+        XCTAssertEqual(account.flow, .init(error: "zenbu.error.tryAgain"))
+        XCTAssertNil(account.saved.account)
+    }
+
+    /// Zenbu refusing the token: each says what to do, back on the email step, and the next try asks for a new nonce.
+    func testRefusedSocialSignInsSayWhatToDo() async {
+        TomoZenbuStandIn.record(social, TomoZenbuStandIn.refusal(401, "invalid_nonce"),
+                                TomoZenbuStandIn.refusal(401, "invalid_token"),
+                                TomoZenbuStandIn.refusal(403, "email_not_verified"),
+                                TomoZenbuStandIn.refusal(403, "client_mismatch"),
+                                TomoZenbuStandIn.refusal(401, "oauth_link_error"),
+                                TomoZenbuStandIn.refusal(400, "nonce_required"))
+        let account = make(google: TomoZenbuStandIn.googleClient)
+        account.connect()
+        for expected in ["zenbu.error.tryAgain", "zenbu.error.tryAgain", "zenbu.error.unverified", "zenbu.error.update",
+                         "zenbu.error.otherWay", "zenbu.error.update"] {
+            await account.signInWithGoogle(browser: TomoZenbuStandIn.google)
+            XCTAssertEqual(account.flow, .init(error: expected))
+        }
+        XCTAssertNil(account.saved.account)
+        let nonces = TomoZenbuStandIn.requests.filter { route($0) == social }.compactMap {
+            ($0.json["idToken"] as? [String: Any])?["nonce"] as? String
+        }
+        XCTAssertEqual(nonces, (1...6).map { "stand-in-nonce-\($0)" }, "a nonce is used once")
+        await account.signInWithGoogle(browser: TomoZenbuStandIn.google)
+        XCTAssertEqual(account.card, .connected, "the stand-in's own answer signs in")
+    }
+
+    /// Google's page or its token endpoint refusing asks to try again, and nothing reaches Zenbu's sign-in.
+    func testGoogleRefusingAsksToTryAgain() async throws {
+        TomoZenbuStandIn.record(googleTokens, Answer(400, #"{"error":"invalid_grant"}"#))
+        let account = make(google: TomoZenbuStandIn.googleClient)
+        account.connect()
+        await account.signInWithGoogle(browser: TomoZenbuStandIn.google)
+        XCTAssertEqual(account.flow, .init(error: "zenbu.error.tryAgain"), "the code wasn't exchanged")
+
+        await account.signInWithGoogle { page, scheme in
+            let given = try await TomoZenbuStandIn.google(page, scheme)
+            var back = try XCTUnwrap(URLComponents(url: given, resolvingAgainstBaseURL: false))
+            back.queryItems = back.queryItems?.map { $0.name == "state" ? URLQueryItem(name: "state", value: "other") : $0 }
+            return try XCTUnwrap(back.url)
+        }
+        XCTAssertEqual(account.flow, .init(error: "zenbu.error.tryAgain"), "a return for another attempt")
+
+        await account.signInWithGoogle { _, scheme in
+            try XCTUnwrap(URL(string: scheme + ":/oauthredirect?error=server_error"))
+        }
+        XCTAssertEqual(account.flow, .init(error: "zenbu.error.tryAgain"), "Google's page refused")
+
+        XCTAssertEqual(TomoZenbuStandIn.requests.map(route).filter { $0 == googleTokens }.count, 1,
+                       "only a return for this attempt is exchanged")
+        XCTAssertFalse(TomoZenbuStandIn.requests.map(route).contains(social))
+    }
+
+    /// Backing out of Apple's sheet, Google's web sheet or Google's page goes back to the email step without a word.
+    func testBackingOutOfAppleOrGoogleSaysNothing() async throws {
+        let account = make(google: TomoZenbuStandIn.googleClient, apple: .button)
+        account.connect()
+        await account.signInWithApple { _ in throw ASAuthorizationError(.canceled) }
+        XCTAssertEqual(account.flow, .init())
+        await account.signInWithGoogle { _, _ in throw ASWebAuthenticationSessionError(.canceledLogin) }
+        XCTAssertEqual(account.flow, .init())
+        await account.signInWithGoogle { page, scheme in
+            let state = URLComponents(url: page, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "state" }
+            return try XCTUnwrap(URL(string: scheme + ":/oauthredirect?error=access_denied&state=\(state?.value ?? "")"))
+        }
+        XCTAssertEqual(account.flow, .init(), "Google's own Cancel")
+        await account.signInWithApple { _ in throw ASAuthorizationError(.failed) }
+        XCTAssertEqual(account.flow, .init(error: "zenbu.error.tryAgain"), "Apple failing isn't backing out")
+        XCTAssertFalse(TomoZenbuStandIn.requests.map(route).contains(social))
+    }
+
+    func testNoConnectionStopsAppleAndGoogleBeforeTheirSheets() async {
+        TomoZenbuStandIn.reset(offline: true)
+        let account = make(google: TomoZenbuStandIn.googleClient, apple: .button)
+        account.connect()
+        await account.signInWithGoogle { _, _ in XCTFail("no sheet without Zenbu's nonce"); throw CancellationError() }
+        XCTAssertEqual(account.flow, .init(error: "zenbu.error.offline"))
+        await account.signInWithApple { _ in XCTFail("no sheet without Zenbu's nonce"); throw CancellationError() }
+        XCTAssertEqual(account.flow, .init(error: "zenbu.error.offline"))
+        XCTAssertEqual(TomoZenbuStandIn.requests.map(route), [nonce, nonce])
+    }
+
+    /// The sheet closed (or closed and opened again) while Google's or Apple's was up: their answer is dropped, Google's
+    /// code is never exchanged, and nothing reaches Zenbu's sign-in.
+    func testAnAnswerForAClosedSheetIsDropped() async throws {
+        let account = make(google: TomoZenbuStandIn.googleClient, apple: .button)
+        account.connect()
+        await account.signInWithGoogle { page, scheme in
+            account.cancel()
+            return try await TomoZenbuStandIn.google(page, scheme)
+        }
+        XCTAssertNil(account.flow)
+        account.connect()
+        await account.signInWithGoogle { page, scheme in
+            account.cancel()
+            account.connect()
+            return try await TomoZenbuStandIn.google(page, scheme)
+        }
+        XCTAssertEqual(account.flow, .init(), "the new sheet starts clean")
+        await account.signInWithApple { hashed in
+            account.cancel()
+            return try await TomoZenbuStandIn.apple(hashed)
+        }
+        XCTAssertNil(account.flow)
+        XCTAssertNil(account.saved.account)
+        let routes = TomoZenbuStandIn.requests.map(route)
+        XCTAssertFalse(routes.contains(googleTokens) || routes.contains(social), "\(routes)")
+    }
+
+    /// One sign-in at a time: while Google's sheet is up, the email and Apple start nothing.
+    func testWhileOneProviderIsOutNothingElseStarts() async {
+        let account = make(google: TomoZenbuStandIn.googleClient, apple: .button)
+        account.connect()
+        await account.signInWithGoogle { page, scheme in
+            await account.sendCode(to: "learner@example.com")
+            await account.signInWithApple { _ in XCTFail("Apple started meanwhile"); throw CancellationError() }
+            await account.signInWithGoogle { _, _ in XCTFail("Google started twice"); throw CancellationError() }
+            return try await TomoZenbuStandIn.google(page, scheme)
+        }
+        XCTAssertEqual(account.card, .connected)
+        XCTAssertFalse(TomoZenbuStandIn.requests.map(route).contains(sendCode))
+        XCTAssertEqual(TomoZenbuStandIn.requests.filter { route($0) == nonce }.count, 1)
+    }
+
+    /// No button, no sign-in: Apple's needs its button (a .debug build and the Mac show a note), Google's a client ID.
+    func testAProviderThisBuildDoesntOfferStartsNothing() async {
+        for apple in [TomoZenbuAccount.Apple.debugNote, .macNote] {
+            let account = make(apple: apple)
+            account.connect()
+            await account.signInWithApple { _ in XCTFail("Apple without its button"); throw CancellationError() }
+            await account.signInWithGoogle { _, _ in XCTFail("Google without a client"); throw CancellationError() }
+            XCTAssertEqual(account.flow, .init())
+        }
+        XCTAssertTrue(TomoZenbuStandIn.requests.isEmpty)
     }
 
     // MARK: Sync, tokens, and the session ending
@@ -495,7 +832,7 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    private func route(_ r: TomoZenbuStandIn.Request) -> String { "\(r.method) \(r.path)" }
+    private func route(_ r: TomoZenbuStandIn.Request) -> String { r.route }
 
     /// Waits until a request for the route has reached the stand-in.
     private func waitFor(_ wanted: String) async throws {
@@ -506,11 +843,15 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         }
     }
 
+    /// An account on the stand-in. No Google client and Apple's note unless a test gives them.
     private func make(tokens: TomoZenbuMemoryTokens = .init(), signingOut: TomoZenbuMemoryTokens = .init(),
-                      saved: TomoZenbuAccount.Saved? = nil, now: @escaping () -> Date = Date.init) -> TomoZenbuAccount {
+                      saved: TomoZenbuAccount.Saved? = nil, google: String? = nil,
+                      apple: TomoZenbuAccount.Apple = .debugNote,
+                      now: @escaping () -> Date = Date.init) -> TomoZenbuAccount {
         if let saved { TomoZenbuAccount.write(saved, to: folder) }
         return TomoZenbuAccount(service: TomoZenbuStandIn.url, tokens: tokens, signingOut: signingOut,
-                                directory: folder, session: TomoZenbuStandIn.session(), language: { "en" }, now: now)
+                                directory: folder, session: TomoZenbuStandIn.session(), google: google, apple: apple,
+                                language: { "en" }, now: now)
     }
 
     /// Signed in with an emailed code as learner@example.com, with a session the stand-in knows.

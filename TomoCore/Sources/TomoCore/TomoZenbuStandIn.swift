@@ -10,12 +10,19 @@ import Foundation
 // tokens are made up and live in memory. TomoCore's tests use it too, with the service's recorded answers queued per
 // route (`record`), and read what was sent (`requests`).
 //
+// Apple and Google are stood in too (#312): Google's sign-in page (`google`, in place of the web sign-in sheet) and its
+// token endpoint (oauth2.googleapis.com, answered here like Zenbu's routes), and Sign in with Apple (`apple`). Each
+// checks what the real one does: the client and its scheme, PKCE's verifier against its challenge, and the nonce in
+// the ID token, which Zenbu's social sign-in checks here against the nonces it gave out, once each.
+//
 // TOMO_ZENBU_STAND_IN takes words, comma-separated (docs/debug-flags.md):
-//   1         signed out; the code 123456 signs in (any other is wrong)
+//   1         signed out; the code 123456 signs in (any other is wrong), and Google signs in as learner@example.com
 //   signedIn  starts signed in as learner@example.com, with an email code
 //   nosync    the account doesn't include sync: /v1/sync answers 402 subscription_required
 //   ended     starts signed out by Zenbu ("Signed out of Zenbu")
 //   offline   no connection: every request fails as it does with no network
+//   apple     the sheet as a Release build has it: Apple's button on the iPhone (signing in with a private relay
+//             address), the beta's note on the Mac
 // An address starting "linked" gets 403 account_not_linked: it signs in another way. A sign-in that doesn't name the
 // app in `X-Zenbu-Client: tomodachi` gets 400 unknown_client, as the service's does.
 
@@ -24,8 +31,14 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
     public static let url = URL(string: "https://zenbu-stand-in.invalid")!
     /// The code that signs in.
     public static let code = "123456"
-    /// Who `signedIn` starts as.
+    /// Who `signedIn` starts as, and who Google signs in.
     public static let learner = "learner@example.com"
+    /// Who Apple signs in: a private relay address, as when the learner hides their email from the app.
+    public static let relay = "stand-in@privaterelay.appleid.com"
+    /// A Google client ID for a build without one (`swift test`).
+    public static let googleClient = "000000000000-standin.apps.googleusercontent.com"
+    /// Google's token endpoint, answered here.
+    static let googleTokens = TomoZenbuGoogle.tokens
 
     /// TOMO_ZENBU_STAND_IN's words, or nil when it's off.
     static let words: Set<String>? = {
@@ -38,10 +51,24 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
     /// A request as the stand-in saw it: header names in lower case.
     public struct Request: Sendable {
         public let method: String
+        public let host: String
         public let path: String
         public let headers: [String: String]
         public let body: Data
+        /// The address's query, for Google's page.
+        public var query: [String: String] = [:]
         public var json: [String: Any] { (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:] }
+        /// A form body's fields, for Google's token endpoint.
+        public var form: [String: String] {
+            var fields: [String: String] = [:]
+            for pair in String(decoding: body, as: UTF8.self).split(separator: "&") {
+                let parts = pair.split(separator: "=", maxSplits: 1).map { String($0).removingPercentEncoding ?? "" }
+                fields[parts[0]] = parts.count > 1 ? parts[1] : ""
+            }
+            return fields
+        }
+        /// "POST /v1/sync" for Zenbu; with the host for Apple's and Google's ("POST oauth2.googleapis.com/token").
+        public var route: String { host == TomoZenbuStandIn.url.host ? "\(method) \(path)" : "\(method) \(host)\(path)" }
     }
 
     /// An answer: a status, headers and a body, as the service sends them; or none at all (`noConnection`).
@@ -75,6 +102,14 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
         var refusesSync = false, offline = false
         /// The stand-in's time, for a test that sets it; else the real time.
         var clock: Date?
+        /// The nonces given out and not used yet, and how many were given.
+        var nonces: Set<String> = []
+        var given = 0
+        /// The codes Google's page gave, each good once at the token endpoint, with what its page was asked for.
+        var codes: [String: GoogleCode] = [:]
+    }
+    private struct GoogleCode {
+        let challenge: String, nonce: String, client: String, redirect: String
     }
     /// A held request: its answer, sent on the thread that asked once the test releases it.
     private struct Parked: @unchecked Sendable {
@@ -142,19 +177,76 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
     /// A session token the stand-in accepts, for a learner who starts signed in.
     static let seededSession = "stand-in-session-seeded"
 
+    // MARK: Apple and Google
+
+    /// Google's sign-in page in the web sign-in sheet, stood in: the learner picks their account at once, and the page
+    /// returns a code to the app's scheme, as Google's does, or `error=invalid_request` for a page Google would refuse.
+    /// It's in `requests` as `GET accounts.google.com/o/oauth2/v2/auth`.
+    @MainActor public static func google(_ page: URL, _ scheme: String) async throws -> URL {
+        var query: [String: String] = [:]
+        for item in URLComponents(url: page, resolvingAgainstBaseURL: false)?.queryItems ?? [] {
+            query[item.name] = item.value ?? ""
+        }
+        let seen = Request(method: "GET", host: page.host ?? "", path: page.path, headers: [:], body: Data(), query: query)
+        let client = query["client_id"] ?? "", redirect = scheme + ":/oauthredirect"
+        var back = URLComponents(string: redirect)!
+        back.queryItems = with { s -> [URLQueryItem] in
+            s.log.append(seen)
+            guard page.host == "accounts.google.com", page.path == "/o/oauth2/v2/auth",
+                  TomoZenbuGoogle.clientID(client) != nil,
+                  scheme == client.split(separator: ".").reversed().joined(separator: "."),
+                  query["redirect_uri"] == redirect, query["response_type"] == "code",
+                  query["scope"]?.split(separator: " ").contains("openid") == true,
+                  query["code_challenge_method"] == "S256", let challenge = query["code_challenge"], !challenge.isEmpty,
+                  let nonce = query["nonce"], !nonce.isEmpty, let state = query["state"], !state.isEmpty
+            else { return [URLQueryItem(name: "error", value: "invalid_request")] }
+            let code = "stand-in-google-code-\(s.codes.count + 1)"
+            s.codes[code] = GoogleCode(challenge: challenge, nonce: nonce, client: client, redirect: redirect)
+            return [URLQueryItem(name: "state", value: state), URLQueryItem(name: "code", value: code)]
+        }
+        return back.url!
+    }
+
+    /// Sign in with Apple, stood in: Apple's identity token for the hashed nonce, for a private relay address, and the
+    /// learner's name, as Apple gives on the first sign-in.
+    @MainActor public static func apple(_ hashedNonce: String) async throws -> (token: String, name: TomoZenbuAPI.Name?) {
+        (idToken(issuer: "https://appleid.apple.com", audience: "com.zenbujapanese.tomo", email: relay,
+                 nonce: hashedNonce),
+         TomoZenbuAPI.Name(firstName: "Stand-in", lastName: "Learner"))
+    }
+
+    /// An unsigned ID token, like Apple's and Google's.
+    public static func idToken(issuer: String, audience: String, email: String, nonce: String) -> String {
+        let claims: [String: Any] = ["iss": issuer, "aud": audience, "sub": "stand-in-" + email, "email": email,
+                                     "email_verified": true, "nonce": nonce,
+                                     "exp": Int(Date().addingTimeInterval(3600).timeIntervalSince1970)]
+        let json = (try? JSONSerialization.data(withJSONObject: claims, options: .sortedKeys)) ?? Data()
+        return part(Data(#"{"alg":"none","typ":"JWT"}"#.utf8)) + "." + part(json) + ".stand-in"
+    }
+
+    /// An ID token's claims, read without checking a signature.
+    public static func claims(of token: String) -> [String: Any] {
+        TomoZenbuAPI.claims(ofJWT: token)
+    }
+
+    private static func part(_ data: Data) -> String { TomoZenbuGoogle.base64URL(data) }
+
     // MARK: URLProtocol
 
-    public override class func canInit(with request: URLRequest) -> Bool { request.url?.host == url.host }
+    public override class func canInit(with request: URLRequest) -> Bool {
+        request.url?.host == url.host || request.url?.host == googleTokens.host
+    }
     public override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     public override func stopLoading() {}
 
     public override func startLoading() {
         var headers: [String: String] = [:]
         for (name, value) in request.allHTTPHeaderFields ?? [:] { headers[name.lowercased()] = value }
-        let seen = Request(method: request.httpMethod ?? "GET", path: request.url?.path ?? "", headers: headers,
+        let seen = Request(method: request.httpMethod ?? "GET", host: request.url?.host ?? "",
+                           path: request.url?.path ?? "", headers: headers,
                            body: request.httpBody ?? Self.read(request.httpBodyStream))
         let answer = Self.answer(seen)
-        let route = "\(seen.method) \(seen.path)"
+        let route = seen.route
         let parked = Self.with { s -> Bool in
             guard case .some(nil) = s.held[route] else { return false }
             s.held[route] = Parked(request: self, answer: answer, loop: CFRunLoopGetCurrent())
@@ -196,7 +288,7 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
     private static func answer(_ request: Request) -> Answer {
         with { s in
             s.log.append(request)
-            let route = "\(request.method) \(request.path)"
+            let route = request.route
             if var queue = s.recorded[route], !queue.isEmpty {
                 let next = queue.removeFirst()
                 s.recorded[route] = queue
@@ -211,35 +303,71 @@ public final class TomoZenbuStandIn: URLProtocol, @unchecked Sendable {
         let body = request.json
         let bearer = request.headers["authorization"].map { String($0.dropFirst("Bearer ".count)) }
         let email = (body["email"] as? String ?? "").trimmingCharacters(in: .whitespaces).lowercased()
-        switch (request.method, request.path) {
-        case ("POST", "/v1/auth/email-otp/send-verification-otp"):
+        switch request.route {
+        case "POST /v1/auth/email-otp/send-verification-otp":
             if !TomoZenbuAccount.isEmail(email) { return refusal(400, "invalid_email") }
             return Answer(200, #"{"success":true}"#)
-        case ("POST", "/v1/auth/sign-in/email-otp"):
+        case "POST /v1/auth/sign-in/email-otp":
             if request.headers["x-zenbu-client"] != "tomodachi" { return refusal(400, "unknown_client") }
             if email.hasPrefix("linked") { return refusal(403, "account_not_linked") }
             let code = body["otp"] as? String ?? ""
             guard code == Self.code else { return refusal(400, "invalid_otp") }
-            s.sessions += 1
-            let token = "stand-in-session-\(s.sessions)"
-            let user = #"{"id":"stand-in-\#(email)","name":"","email":"\#(email)","emailVerified":true,"image":null,"#
-                + #""createdAt":"2026-12-14T00:00:00.000Z","updatedAt":"2026-12-14T00:00:00.000Z"}"#
-            return Answer(200, #"{"token":"raw-\#(token)","user":\#(user)}"#,
-                          headers: ["Content-Type": "application/json", "set-auth-token": token])
-        case ("GET", "/v1/auth/token"):
+            return signedIn(email, &s)
+        case "POST /v1/auth/sign-in/nonce":
+            s.given += 1
+            let nonce = "stand-in-nonce-\(s.given)"
+            s.nonces.insert(nonce)
+            return Answer(200, #"{"nonce":"\#(nonce)","expiresIn":600}"#)
+        case "POST /v1/auth/sign-in/social":
+            if request.headers["x-zenbu-client"] != "tomodachi" { return refusal(400, "unknown_client") }
+            let provider = body["provider"] as? String ?? ""
+            guard let issuer = ["apple": "https://appleid.apple.com", "google": "https://accounts.google.com"][provider]
+            else { return refusal(404, "provider_not_found") }
+            guard let id = body["idToken"] as? [String: Any], let token = id["token"] as? String
+            else { return refusal(400, "validation_error") }
+            guard let nonce = id["nonce"] as? String, !nonce.isEmpty else { return refusal(400, "nonce_required") }
+            guard s.nonces.remove(nonce) != nil else { return refusal(401, "invalid_nonce") }
+            // Apple's token carries the nonce's SHA-256, Google's the nonce itself.
+            let claims = claims(of: token), expected = provider == "apple" ? TomoZenbuAccount.hashed(nonce) : nonce
+            guard claims["iss"] as? String == issuer, claims["nonce"] as? String == expected,
+                  let address = (claims["email"] as? String)?.lowercased() else { return refusal(401, "invalid_token") }
+            if address.hasPrefix("linked") { return refusal(401, "oauth_link_error") }
+            return signedIn(address, &s)
+        case "POST oauth2.googleapis.com/token":
+            // Google's token endpoint: a code its page gave, once, with the verifier whose S256 was the challenge.
+            let form = request.form
+            guard let code = form["code"], let given = s.codes.removeValue(forKey: code),
+                  form["grant_type"] == "authorization_code", form["client_id"] == given.client,
+                  form["redirect_uri"] == given.redirect,
+                  TomoZenbuGoogle.challenge(for: form["code_verifier"] ?? "") == given.challenge
+            else { return Answer(400, #"{"error":"invalid_grant","error_description":"Bad Request"}"#) }
+            let token = idToken(issuer: "https://accounts.google.com", audience: given.client, email: learner,
+                                nonce: given.nonce)
+            return Answer(200, #"{"access_token":"stand-in","expires_in":3599,"token_type":"Bearer","id_token":"\#(token)"}"#)
+        case "GET /v1/auth/token":
             guard let bearer, bearer.hasPrefix("stand-in-session") else { return refusal(401, "unauthorized") }
             let token = jwt(expires: (s.clock ?? Date()).addingTimeInterval(15 * 60), id: s.access.count)
             s.access[token] = bearer
             return Answer(200, #"{"token":"\#(token)"}"#)
-        case ("POST", "/v1/auth/sign-out"):
+        case "POST /v1/auth/sign-out":
             return Answer(200, #"{"success":true}"#)
-        case ("POST", "/v1/sync"):
+        case "POST /v1/sync":
             guard let bearer, s.access[bearer] != nil else { return refusal(401, "unauthorized") }
             if s.refusesSync { return refusal(402, "subscription_required") }
             return Answer(200, #"{"results":[],"changes":[],"cursor":"stand-in-cursor","hasMore":false}"#)
         default:
             return refusal(404, "not_found")
         }
+    }
+
+    /// A sign-in's answer: a new session for the address, in `set-auth-token`.
+    private static func signedIn(_ email: String, _ s: inout State) -> Answer {
+        s.sessions += 1
+        let token = "stand-in-session-\(s.sessions)"
+        let user = #"{"id":"stand-in-\#(email)","name":"","email":"\#(email)","emailVerified":true,"image":null,"#
+            + #""createdAt":"2026-12-14T00:00:00.000Z","updatedAt":"2026-12-14T00:00:00.000Z"}"#
+        return Answer(200, #"{"token":"raw-\#(token)","user":\#(user)}"#,
+                      headers: ["Content-Type": "application/json", "set-auth-token": token])
     }
 
     /// The service's refusal: `{ "error": { "code", "message" } }`.

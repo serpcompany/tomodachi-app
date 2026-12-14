@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 
 // MARK: - Tomo's Zenbu card, at the top of Settings (#294, design C: "Tomo introduces it")
@@ -6,8 +7,9 @@ import SwiftUI
 // and reacts as they go: glad once it's connected, fine when the account has no sync, puzzled when Zenbu signed them
 // out, waving when they sign out. Sync isn't mentioned until they've signed in. Once they have, the account's rows sit
 // under the card (who, how, Sync now) with Sign out. The same card on the iPhone (centred, a section of its own) and
-// the Mac (two columns). The sheets sign in with an emailed code; Google and Apple are #312. What the card shows and
-// what it does are TomoZenbuAccount's; this file only draws them.
+// the Mac (two columns). The sheet signs in with Apple (its button, or the note in its place), Google, or an emailed
+// code, in that order (#312). What the card shows and what it does are TomoZenbuAccount's; this file only draws them,
+// and hands the account the system's sheets for Apple and Google.
 
 /// The card and the account's rows, for the top of `TomoSettingsScreen`: nothing unless Zenbu is offered here.
 struct TomoZenbuSettings: View {
@@ -276,16 +278,23 @@ private struct TomoZenbuSheets: ViewModifier {
     }
 }
 
-/// The sign-in sheet: an email address, then the code Zenbu sent to it, then "Signing in…".
+/// The sign-in sheet: Apple, Google, or an email address and then the code Zenbu sent to it; then "Signing in…".
 struct TomoZenbuSignIn: View {
     @ObservedObject var account: TomoZenbuAccount
     @ObservedObject var lang = TomoLanguages.shared
     @State private var email = ""
     @State private var code = ""
     @FocusState private var focused: Bool
+    @Environment(\.webAuthenticationSession) private var web
+    @Environment(\.authorizationController) private var authorization
+    @Environment(\.colorScheme) private var colorScheme
 
     private func ui(_ key: String, _ args: [String: String] = [:]) -> String { lang.learner(key, args) }
     private var flow: TomoZenbuAccount.Flow { account.flow ?? .init() }
+    /// A request or a provider is out: nothing else starts meanwhile.
+    private var working: Bool { flow.busy || flow.waiting != nil }
+    /// Apple's or Google's button shows above the email.
+    private var providers: Bool { account.apple == .button || account.google != nil }
 
     var body: some View {
         #if os(macOS)
@@ -300,7 +309,7 @@ struct TomoZenbuSignIn: View {
             .padding([.horizontal, .top], 20)
             ScrollView { steps.padding(20) }
         }
-        .frame(width: 400, height: 420)
+        .frame(width: 400, height: 500)   // Apple's note, Google and the email, with no scrolling
         .interactiveDismissDisabled(flow.step == .checking)
         #else
         NavigationStack {
@@ -319,7 +328,13 @@ struct TomoZenbuSignIn: View {
         #endif
     }
 
-    private var title: String { ui(flow.step == .email ? "zenbu.signIn.title" : "zenbu.code.title") }
+    private var title: String {
+        switch flow.step {
+        case .email: ui("zenbu.signIn.title")
+        case .code: ui("zenbu.code.title")
+        case .checking: ui(flow.waiting == nil ? "zenbu.code.title" : "zenbu.signIn.title")
+        }
+    }
 
     @ViewBuilder private var steps: some View {
         switch flow.step {
@@ -337,6 +352,13 @@ struct TomoZenbuSignIn: View {
                     TomoZenbuTomo(moment: account.moment, card: .signedOut).frame(width: 110, height: 110)
                 }
             }
+            switch account.apple {
+            case .button: appleButton
+            case .debugNote: note("zenbu.signIn.debugNote")
+            case .macNote: note("zenbu.signIn.macNote")
+            }
+            if account.google != nil { googleButton }
+            if providers { or }
             VStack(alignment: .leading, spacing: 6) {
                 Text(ui("zenbu.email.label")).font(.subheadline.weight(.semibold))
                 TextField(ui("zenbu.email.placeholder"), text: $email)
@@ -352,20 +374,153 @@ struct TomoZenbuSignIn: View {
                     .textFieldStyle(.roundedBorder)
                     .accessibilityIdentifier("zenbu.email")
             }
-            big(ui("zenbu.email.send"), busy: flow.busy, disabled: !TomoZenbuAccount.isEmail(email)) { send() }
-                .accessibilityIdentifier("zenbu.send")
+            big(ui("zenbu.email.send"), busy: flow.busy, disabled: !TomoZenbuAccount.isEmail(email) || flow.waiting != nil) {
+                send()
+            }
+            .accessibilityIdentifier("zenbu.send")
             messages
         }
         .onAppear {
             if email.isEmpty { email = flow.email }
+            // On the iPhone the keyboard would cover Apple's and Google's buttons: it waits for a tap on the field.
+            #if os(macOS)
             focused = true
+            #else
+            focused = !providers
+            #endif
         }
     }
 
     private func send() {
-        guard TomoZenbuAccount.isEmail(email), !flow.busy else { return }
+        guard TomoZenbuAccount.isEmail(email), !working else { return }
         Task { await account.sendCode(to: email) }
     }
+
+    // MARK: Apple and Google
+
+    /// Apple's own button, drawn by Apple in the learner's language; the tap is this button's, which asks Zenbu for a
+    /// nonce first (Apple's button wants its request at once). VoiceOver reads it as this one button.
+    private var appleButton: some View {
+        Button(action: signInWithApple) {
+            TomoAppleButtonFace(dark: colorScheme == .dark)
+                .id(colorScheme)   // Apple's style is fixed when the button is made
+                .frame(maxWidth: .infinity)
+                .frame(height: Self.height)
+                .opacity(flow.waiting == .apple ? 0.6 : 1)
+                .overlay { if flow.waiting == .apple { ProgressView() } }
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(working)
+        // VoiceOver gets this one button: the system control inside would answer it too, whatever it's told.
+        .accessibilityRepresentation {
+            Button(ui("zenbu.signIn.apple"), action: signInWithApple).disabled(working)
+        }
+        .accessibilityIdentifier("zenbu.apple")
+    }
+
+    private func signInWithApple() {
+        guard !working else { return }
+        let authorization = authorization
+        Task {
+            await account.signInWithApple { hashed in
+                let request = ASAuthorizationAppleIDProvider().createRequest()
+                request.requestedScopes = [.email, .fullName]
+                request.nonce = hashed
+                guard case .appleID(let credential) = try await authorization.performRequest(request),
+                      let token = credential.identityToken.flatMap({ String(data: $0, encoding: .utf8) }), !token.isEmpty
+                else { throw ASAuthorizationError(.invalidResponse) }
+                return (token, TomoZenbuAccount.name(credential.fullName))
+            }
+        }
+    }
+
+    /// Sign in with Google: an outlined button in the card's colour, as the mockups draw it (the Mac's standard one).
+    private var googleButton: some View {
+        let waiting = flow.waiting == .google
+        return Button(action: signInWithGoogle) {
+            ZStack {
+                Text(ui("zenbu.signIn.google")).opacity(waiting ? 0 : 1)
+                if waiting { ProgressView().controlSize(.small) }
+            }
+            .frame(maxWidth: .infinity)
+            #if os(iOS)
+            .font(.body.weight(.semibold))
+            .foregroundStyle(.primary)
+            .frame(minHeight: Self.height)
+            .background(.background.secondary, in: .rect(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.separator))
+            .contentShape(.rect)
+            .opacity(working && !waiting ? 0.4 : 1)
+            #endif
+        }
+        #if os(iOS)
+        .buttonStyle(.plain)
+        #else
+        .buttonStyle(.bordered).controlSize(.large)
+        #endif
+        .disabled(working)
+        .accessibilityIdentifier("zenbu.google")
+    }
+
+    private func signInWithGoogle() {
+        guard !working else { return }
+        let web = web
+        Task {
+            await account.signInWithGoogle { page, scheme in
+                try await web.authenticate(using: page, callback: .customScheme(scheme), preferredBrowserSession: nil,
+                                           additionalHeaderFields: [:])
+            }
+        }
+    }
+
+    /// What's in Apple's place where it can't be: a quiet note in the card's colour.
+    private func note(_ key: String) -> some View {
+        #if os(macOS)
+        let radius: CGFloat = 7
+        #else
+        let radius: CGFloat = 12
+        #endif
+        return Text(ui(key))
+            #if os(macOS)
+            .font(.callout)
+            .padding(.horizontal, 10).padding(.vertical, 8)
+            #else
+            .font(.subheadline)
+            .padding(.horizontal, 14).padding(.vertical, 12)
+            #endif
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.background.secondary, in: .rect(cornerRadius: radius))
+            .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(.separator))
+            .accessibilityIdentifier("zenbu.appleNote")
+    }
+
+    /// "or get a code by email", between hairlines.
+    private var or: some View {
+        HStack(spacing: 10) {
+            Rectangle().fill(.separator).frame(height: 0.5)
+            Text(ui("zenbu.signIn.or"))
+                #if os(macOS)
+                .font(.subheadline)
+                #else
+                .font(.footnote)
+                #endif
+                .foregroundStyle(.secondary)
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .layoutPriority(1)
+            Rectangle().fill(.separator).frame(height: 0.5)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The big buttons' height: the mockups' 50 points on the iPhone, a large control's on the Mac.
+    #if os(macOS)
+    fileprivate static let height: CGFloat = 32
+    #else
+    fileprivate static let height: CGFloat = 50
+    #endif
 
     private var codeStep: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -452,3 +607,37 @@ struct TomoZenbuSignIn: View {
         .disabled(disabled || busy)
     }
 }
+
+/// Apple's Sign in with Apple button, only drawn (#312): it takes no touch, so it never starts a request of its own,
+/// which would have no Zenbu nonce; the button around it takes the tap, and gives VoiceOver its one element. SwiftUI's
+/// `SignInWithAppleButton` can't be drawn alone: `allowsHitTesting(false)` doesn't reach the system control inside it.
+#if os(iOS)
+private struct TomoAppleButtonFace: UIViewRepresentable {
+    let dark: Bool
+
+    func makeUIView(context: Context) -> ASAuthorizationAppleIDButton {
+        let face = ASAuthorizationAppleIDButton(authorizationButtonType: .signIn,
+                                                authorizationButtonStyle: dark ? .white : .black)
+        face.cornerRadius = 12   // as Google's button beside it
+        face.isUserInteractionEnabled = false
+        return face
+    }
+
+    func updateUIView(_ face: ASAuthorizationAppleIDButton, context: Context) {}
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: ASAuthorizationAppleIDButton, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? 280, height: proposal.height ?? TomoZenbuSignIn.height)
+    }
+}
+#else
+/// The Mac never shows Apple's button (a note stands in its place until #108), so its face is SwiftUI's own.
+private struct TomoAppleButtonFace: View {
+    let dark: Bool
+    var body: some View {
+        SignInWithAppleButton(.signIn, onRequest: { _ in }, onCompletion: { _ in })
+            .signInWithAppleButtonStyle(dark ? .white : .black)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+#endif

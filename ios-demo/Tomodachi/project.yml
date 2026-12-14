@@ -32,6 +32,9 @@ settings:
     # staging (below), so a test build never touches a real Zenbu account. Release has none until 1.2 (#297 sets
     # production there): no card in Settings and no request to Zenbu, as 1.1 ships with no account (#290).
     TOMO_ZENBU_SERVICE_URL: ""
+    # Signing in with Google (#312, TomoZenbuGoogle): the Google iOS client for this build's bundle ID, read from
+    # Info.plist. Both are in staging's GOOGLE_CLIENT_IDS, and Release's in production's; the Mac uses the same ones.
+    TOMO_GOOGLE_CLIENT_ID: 881343714137-e3ggiiqdj0j5en40ji1bvpq2stube59a.apps.googleusercontent.com
   configs:
     # iCloud sync (TomoSync): Debug builds use CloudKit's Development environment, TestFlight and the App Store
     # Production. Xcode sets the iCloud and push environments in the entitlements when it exports.
@@ -42,6 +45,7 @@ settings:
       TOMO_APP_GROUP: group.com.zenbujapanese.tomo.debug
       TOMO_DISPLAY_NAME: Tomodachi Debug
       TOMO_ZENBU_SERVICE_URL: https://api-staging.zenbujapanese.com
+      TOMO_GOOGLE_CLIENT_ID: 881343714137-gmkckq19nej506255caomlkuhvj2r6ki.apps.googleusercontent.com
     Release:
       TOMO_ICLOUD_ENV: Production
 
@@ -99,6 +103,7 @@ targets:
         TomoCloudContainer: $(TOMO_ICLOUD_CONTAINER)
         TomoAppGroup: $(TOMO_APP_GROUP)
         TomoZenbuServiceURL: $(TOMO_ZENBU_SERVICE_URL)   # Zenbu's account service (TomoZenbuService)
+        TomoGoogleClientID: $(TOMO_GOOGLE_CLIENT_ID)   # Sign in with Google's client (TomoZenbuService.googleClientID)
         ITSAppUsesNonExemptEncryption: false   # only Apple's own encryption (HTTPS): no export paperwork
         # No microphone or speech-recognition text: answers are choices (TomoGame.talkAsChoices), and TomoCore
         # leaves its listener out of iOS builds, so the app never asks (#92).

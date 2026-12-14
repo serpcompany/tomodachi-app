@@ -35,6 +35,8 @@
 	<true/>
 	<key>TomoCloudContainer</key>
 	<string>$(TOMO_ICLOUD_CONTAINER)</string>
+	<key>TomoGoogleClientID</key>
+	<string>$(TOMO_GOOGLE_CLIENT_ID)</string>
 	<key>TomoICloudEnvironment</key>
 	<string>$(TOMO_ICLOUD_ENV)</string>
 	<key>TomoZenbuServiceURL</key>
