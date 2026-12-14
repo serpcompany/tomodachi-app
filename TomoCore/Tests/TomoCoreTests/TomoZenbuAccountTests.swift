@@ -18,6 +18,47 @@ final class TomoZenbuAccountTests: TomoCheckCase {
 
     func testRules() { expect(TomoZenbuAccount.selfTest) }
 
+    // MARK: Which builds have a service
+
+    /// 1.1 ships from main with no account (#290): every Release build, the iPhone's and the Mac's (its beta too), has
+    /// no service, so Settings shows no card and nothing asks Zenbu; Debug builds sign in to staging. Read from the Xcode
+    /// projects the builds use. #297 sets production in Release for 1.2, and changes this test.
+    func testReleaseBuildsOfferNoCardUntilOnePointTwo() throws {
+        var root = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { root.deleteLastPathComponent() }      // TomoCore/Tests/TomoCoreTests/<this file>
+        for project in ["ios-demo/Tomodachi/Tomodachi.xcodeproj", "mac-demo/NotchBuddy/NotchBuddy.xcodeproj"] {
+            let text = try String(contentsOf: root.appendingPathComponent("\(project)/project.pbxproj"), encoding: .utf8)
+            let services = Self.zenbuServices(in: text)
+            XCTAssertEqual(Set(services.keys), ["Debug", "Release"], project)
+            for value in services["Release", default: []] {
+                let service = TomoZenbuService.resolve(value)
+                XCTAssertNil(service, "\(project): a Release build has no Zenbu service until 1.2: \(value)")
+                XCTAssertFalse(TomoZenbuAccount.offered(target: TomoZenbuAccount.language, service: service), project)
+            }
+            for value in services["Debug", default: []] {
+                XCTAssertEqual(TomoZenbuService.resolve(value)?.host, "api-staging.zenbujapanese.com", project)
+            }
+        }
+    }
+
+    /// Each build configuration's TOMO_ZENBU_SERVICE_URL in a project.pbxproj, by the configuration's name.
+    private static func zenbuServices(in project: String) -> [String: [String]] {
+        let block = try! NSRegularExpression(
+            pattern: #"isa = XCBuildConfiguration;\s*buildSettings = \{(.*?)\n\t\t\t\};\s*name = (\w+);"#,
+            options: [.dotMatchesLineSeparators])
+        let setting = try! NSRegularExpression(pattern: #"\bTOMO_ZENBU_SERVICE_URL = ([^;\n]*);"#)
+        func text(_ range: NSRange, in s: String) -> String { String(s[Range(range, in: s)!]) }
+        var found: [String: [String]] = [:]
+        for match in block.matches(in: project, range: NSRange(project.startIndex..., in: project)) {
+            let settings = text(match.range(at: 1), in: project), name = text(match.range(at: 2), in: project)
+            for value in setting.matches(in: settings, range: NSRange(settings.startIndex..., in: settings)) {
+                found[name, default: []].append(text(value.range(at: 1), in: settings)
+                    .trimmingCharacters(in: CharacterSet(charactersIn: "\"")))
+            }
+        }
+        return found
+    }
+
     // MARK: Signing in
 
     func testAnEmailedCodeSignsInAndAsksOnceAboutSync() async throws {

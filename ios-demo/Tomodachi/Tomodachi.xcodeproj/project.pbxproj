@@ -687,7 +687,7 @@
 				TOMO_DISPLAY_NAME = Tomodachi;
 				TOMO_ICLOUD_CONTAINER = iCloud.com.zenbujapanese.tomo;
 				TOMO_ICLOUD_ENV = Production;
-				TOMO_ZENBU_SERVICE_URL = "https://api.zenbujapanese.com";
+				TOMO_ZENBU_SERVICE_URL = "";
 			};
 			name = Release;
 		};

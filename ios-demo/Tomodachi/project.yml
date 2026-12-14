@@ -28,9 +28,10 @@ settings:
     # The app's name on the Home Screen and in the widget gallery. Tomo's own screens draw CFBundleName, the same in
     # every build, so the screens and the store screenshots don't change.
     TOMO_DISPLAY_NAME: Tomodachi
-    # Zenbu's account service (TomoZenbuService, #294): Release signs in to production, Debug to staging (below), so
-    # a test build never touches a real Zenbu account. Read from Info.plist, never hard-coded.
-    TOMO_ZENBU_SERVICE_URL: https://api.zenbujapanese.com
+    # Zenbu's account service (TomoZenbuService, #294), read from Info.plist, never hard-coded: Debug signs in to
+    # staging (below), so a test build never touches a real Zenbu account. Release has none until 1.2 (#297 sets
+    # production there): no card in Settings and no request to Zenbu, as 1.1 ships with no account (#290).
+    TOMO_ZENBU_SERVICE_URL: ""
   configs:
     # iCloud sync (TomoSync): Debug builds use CloudKit's Development environment, TestFlight and the App Store
     # Production. Xcode sets the iCloud and push environments in the entitlements when it exports.

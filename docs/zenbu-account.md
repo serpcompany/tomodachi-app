@@ -39,9 +39,13 @@ with Google or Apple is told so. Google and Apple themselves are
 - **Only while Tomo teaches Japanese** (`TomoZenbuAccount.offered`), the language Zenbu teaches, and
   only in a build with a service. The interface is never the target (#199), so a learner reading
   Tomodachi in Japanese never sees the card.
-- **Debug builds use Zenbu's staging service, Release its own.** The URL is a build setting
-  (`TOMO_ZENBU_SERVICE_URL` in each `project.yml`), written into Info.plist; the self-test checks
-  which one a build has (`TomoIdentity`). A Debug build may point elsewhere with the environment.
+- **Debug builds use Zenbu's staging service; Release builds have none until 1.2.** 1.1 ships with
+  no account ([#290](https://github.com/serpcompany/tomodachi-app/issues/290)), so a Release build
+  (TestFlight, the Mac beta, the App Store) shows no card and never asks Zenbu;
+  [#297](https://github.com/serpcompany/tomodachi-app/issues/297) sets production there. The URL is a
+  build setting (`TOMO_ZENBU_SERVICE_URL` in each `project.yml`), written into Info.plist;
+  `TomoZenbuAccountTests` reads both Xcode projects, and the self-test checks which one a build has
+  (`TomoIdentity`). A Debug build may point elsewhere with the environment.
 - **The session token is a secret.** It's kept in the Keychain under `zenbu-session`, in this
   build's own service, readable after the first unlock and on this device only (on the Mac, in the
   data protection keychain), sent only to `/v1/auth`, and never logged or printed. The 15-minute
