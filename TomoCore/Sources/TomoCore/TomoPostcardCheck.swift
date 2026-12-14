@@ -33,6 +33,7 @@ public enum TomoPostcardCheck {
 
     public static func selfTest(_ check: (Bool, String) -> Void) {
         facts(check)
+        first(check)
         signOff(check)
     }
 
@@ -125,6 +126,57 @@ public enum TomoPostcardCheck {
               + (wrong.isEmpty ? "" : ": " + wrong.prefix(4).joined(separator: ", ")))
     }
 
+    /// A brand-new Tomo's first postcard, in every ui pack, on every card, read from the back as drawn: its one fact
+    /// (when the first real one comes) is set at the layout's size in a cell a column wide, and wraps to 5 lines at most
+    /// there, so its 5-line limit never shrinks or cuts it.
+    static func first(_ check: (Bool, String) -> Void) {
+        let lang = TomoLanguages.shared
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tomo-postcard-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        var count = 0, most = (lines: 0, what: ""), wrong: [String] = []
+        let f = { (x: CGFloat) in String(format: "%.1f", x) }
+        for ui in lang.learners {
+            guard let pack = lang.targets.first(where: { $0.id != ui.id }) else { continue }
+            let card = TomoStats(TomoProgress(pack: pack, learner: ui.id, directory: dir.appendingPathComponent(ui.id)))
+                .firstPostcard(ui)
+            for place in cards {
+                let what = "\(ui.id) on \(place.name)"
+                let layout = TomoPostcardBack.FactsLayout(card: card, size: place.size, portrait: place.portrait)
+                let laid = TomoTextProbe.render(TomoPostcardBack(card: card, portrait: place.portrait), size: place.size)
+                for fact in card.facts {
+                    count += 1
+                    guard let text = laid["fact:\(fact.id)"], let cell = laid["cell:\(fact.id)"] else {
+                        wrong.append("\(what): \"\(fact.text)\" isn't drawn")
+                        continue
+                    }
+                    let one = TomoTextProbe.ideal(fact.text, size: layout.size)
+                    let all = TomoTextProbe.wrapped(fact.text, size: layout.size, width: text.offered)
+                    let lines = Int((all.height / max(one.height, 1)).rounded())
+                    if lines > most.lines { most = (lines, what) }
+                    if abs(text.ideal.width - one.width) > 0.5 {
+                        wrong.append("\(what): \"\(fact.text)\" isn't set at the layout's size (\(f(text.ideal.width)) pt wide, "
+                                     + "\(f(one.width)) at \(f(layout.size)) pt)")
+                    }
+                    if abs(cell.drawn.width - layout.column) > 0.5 || abs(text.offered - layout.column) > 0.5 {
+                        wrong.append("\(what): \"\(fact.text)\" isn't a column wide (its cell \(f(cell.drawn.width)) pt, its text "
+                                     + "given \(f(text.offered)); the column \(f(layout.column)))")
+                    }
+                    if lines > 5 || abs(text.drawn.height - all.height) > 0.5 {
+                        wrong.append("\(what): \"\(fact.text)\" takes \(lines) lines in \(f(text.offered)) pt and is drawn "
+                                     + "\(f(text.drawn.height)) pt tall, not \(f(all.height))")
+                    }
+                    if cell.frame.maxY > place.size.height + 0.5 {
+                        wrong.append("\(what): \"\(fact.text)\" is off the card (\(cell.frame.integral))")
+                    }
+                }
+            }
+        }
+        check(count > 0 && wrong.isEmpty,
+              "postcard: a brand-new Tomo's first postcard sets its fact at the layout's size, a column wide, in 5 lines "
+              + "at most, in every interface on the iPhone and the Mac (\(count)); the most is \(most.lines) "
+              + "(\(most.what))" + (wrong.isEmpty ? "" : ": " + wrong.prefix(4).joined(separator: ", ")))
+    }
+
     /// Tomo's sign-off never wraps inside itself, and the sleepy line ends with it.
     static func signOff(_ check: (Bool, String) -> Void) {
         let lang = TomoLanguages.shared
@@ -192,6 +244,13 @@ final class TomoTextProbe: @unchecked Sendable {
     @MainActor static func ideal(_ text: String, size: CGFloat) -> CGSize {
         render(Text(text).font(.system(size: size)).lineLimit(1).tomoProbe("text").fixedSize(),
                size: CGSize(width: 2_000, height: 200))["text"]?.ideal ?? .zero
+    }
+
+    /// The size of `text` wrapped to `width` in the system font at `size` pt, with no line limit.
+    @MainActor static func wrapped(_ text: String, size: CGFloat, width: CGFloat) -> CGSize {
+        render(Text(text).font(.system(size: size)).fixedSize(horizontal: false, vertical: true).tomoProbe("text")
+                   .frame(width: width),
+               size: CGSize(width: width, height: 2_000))["text"]?.drawn ?? .zero
     }
 }
 
