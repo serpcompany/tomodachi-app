@@ -39,6 +39,7 @@ extension TomoZenbuAccount {
         keeping(check)
         showing(check)
         words(check)
+        TomoZenbuKnown.selfTest(check)
     }
 
     /// The service's answers, read by its rules.

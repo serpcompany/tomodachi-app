@@ -17,6 +17,8 @@ Five files in TomoCore, so both apps get the same account:
   isn't JSON counts as no connection.
 - `TomoZenbuAccount.swift`: the account on this device, what the card shows (`Card`), the sign-in
   flow (`Flow`) and what Tomo just reacted to (`Moment`). Its header lists the rules below.
+- `TomoZenbuKnown.swift`: the words Tomo knows, marked Known in the account (below), and the
+  first-link question. Its header lists the owner's rules.
 - `TomoZenbuGoogle.swift`: Google's OAuth for an iOS client, with PKCE and no SDK: the page's
   address, and its return checked and exchanged for Google's ID token.
 - `TomoZenbuCard.swift`: draws them. The card is the first section of `TomoSettingsScreen`, and
@@ -27,12 +29,11 @@ Five files in TomoCore, so both apps get the same account:
   more, Deleted).
 
 The card has four states: signed out (Tomo asks いっしょに？ and Connect opens the sheet), connected
-(the email and when it last checked with Zenbu, "Checked just now": until
-[#295](https://github.com/serpcompany/tomodachi-app/issues/295) a sync only asks whether the account
-includes it), no sync (the account doesn't include it), and signed out by Zenbu (Sign in again). Tomo's lines are the target pack's `zenbu` block
+(the email and when it last synced with Zenbu, "Synced just now"), no sync (the account doesn't include it), and signed out by Zenbu (Sign in again). Tomo's lines are the target pack's `zenbu` block
 ([languages.md](languages.md)); its reactions (glad, a wink, puzzled, a wave) play on the learner's
 own Tomo, drawn live. Once signed in, the account's rows sit under the card: who, how, Sync now
-(when sync is included), Sign out and Delete Zenbu account.
+(when sync is included), "Mark Tomo's words as Known…" (after Not now, below), Sign out and Delete
+Zenbu account.
 
 The sign-in sheet offers three ways in, in the mockups' order: Apple (or a note in its place),
 Google, then an emailed code. Each ends in "Signing in…" until Zenbu has said whether the account
@@ -85,6 +86,49 @@ Zenbu takes only from a sign-in in the last 10 minutes.
   Any other refusal deletes nothing and goes back to the question (to signing in again for a stale
   sign-in), saying what went wrong.
 
+## Known words
+
+When a word with a Zenbu ID reaches "knows it" (stage 5, [growth.md](growth.md)), Tomodachi marks it
+Known in the learner's Zenbu account ([#295](https://github.com/serpcompany/tomodachi-app/issues/295)):
+`knownWord`'s `mark` through `/v1/sync`, naming the word by its dictionary form and reading on
+Zenbu's card (`zenbuHeadword`, `zenbuReading`, [languages.md](languages.md)), with the moment as
+`stateChangedAt`. A sync reads Zenbu's changes from its cursor first (500 at a time, keeping only
+the words Tomodachi teaches), then sends the marks owed (50 at a time). The owner's rules
+([#295](https://github.com/serpcompany/tomodachi-app/issues/295#issuecomment-7699057044)):
+
+1. **A word already Known in Zenbu is still introduced**, and its first Win (a right answer that
+   counts, as Tomodachi already counts one: after a wrong try or the hint too) takes it to "knows
+   it", so its level can still reach its 90% (`TomoProgress.knownInZenbu`).
+2. **A word learned on a device that isn't linked still gets marked.** The moment it reached "knows
+   it" syncs through iCloud ([store-and-sync.md](store-and-sync.md)), and a linked device marks
+   every moment since it linked, wherever it happened.
+3. **On first link, the learner is asked**, once Zenbu has been read through, about the words Tomo
+   knew before linking that Zenbu doesn't have: Tomo says しってる！ ("I know these!") and the card
+   asks "Tomo knows {n} words already", with Mark as Known and Not now. Only a yes marks them, and
+   words like them that iCloud brings later. After Not now it comes back only from the account's
+   rows. With no word to ask about yet, nothing is kept, so words that arrive later are asked about;
+   an unanswered question is asked again when the card shows after a relaunch. The answer is per
+   device (each device asks for the words it knew before it linked) and per account: each account
+   keeps its own link and answer on the device, through switching accounts.
+4. **A word that's Learning in Zenbu stays Learning.** A mark goes only for a word Zenbu doesn't
+   have, or has as Unknown since before the moment, at the version last read, so a word the learner
+   set in Zenbu meanwhile (on the first-link yes too) comes back as a conflict, and Zenbu's state
+   stays.
+
+One mark per moment: once Zenbu answers it (applied, a conflict or a refusal) it's settled, and the
+word is marked again only when it reaches "knows it" again (after the learner un-marked it in Zenbu
+and it slipped, say). Marks wait in a queue with their mutation IDs, so one sent again after a lost
+answer is the same change. A 410 reads everything again; a 400 or 413 halves the batch, and so does
+a 500 twice running (it's sent once more first, as it may have applied); a mark refused alone is
+held, kept behind the others for the next sync, never dropped; `unknown_entity` waits for the next
+sync; a sync makes 16 requests at most (the monorepo's `docs/agents/account-clients.md`).
+A word Unknown in Zenbu with no time (`stateChangedAt` null) counts as Unknown since always, and
+rounds that share a Zenbu ID know it since the earliest of them now at "knows it" (one there with no
+moment makes it an earlier word: asked about, never marked by itself). Each request goes
+with the session the sync started with: a sync that outlives its account (a 401's retry too) stops.
+It's kept in `zenbu-known.json`: the account synced, with each account's link and answer; words are
+never logged, only a refusal's code.
+
 ## Invariants
 
 - **Only while Tomo teaches Japanese** (`TomoZenbuAccount.offered`), the language Zenbu teaches, and
@@ -133,9 +177,12 @@ Zenbu takes only from a sign-in in the last 10 minutes.
   offline never leaves the session live at Zenbu for its 60 days. A 401 from `/v1/auth/token` means
   Zenbu ended the session: signed out here, with the card asking to sign in again. Nothing of Tomo's
   is lost either way.
-- **Sync is asked, never timed.** One call to `/v1/sync` after signing in, on Sync now, and when
-  Settings shows if the last answer is over 15 minutes old. An answer counts only for the account
-  that asked, and a different account signing in starts its own sync state.
+- **Sync is asked, never timed.** A sync after signing in, on Sync now, when Settings shows if the
+  last answer is over 15 minutes old, and when a mark is owed: at launch, or when a word reaches
+  "knows it" here or arrives from iCloud having reached it. One runs at a time, and one asked
+  meanwhile runs after it. An answer counts only for the account that asked, and a different
+  account signing in starts its own sync state and Known words. Deleting the account drops its
+  Known-words state too: its link, its answer, its queue.
 - **Nothing is sold.** A 402 `subscription_required` means the account doesn't include sync: the
   card says so plainly, with no price and no link, and Tomodachi carries on. Progress stays in
   iCloud.
@@ -147,9 +194,11 @@ the app, so a test never reaches Zenbu: `TOMO_ZENBU_STAND_IN` and `TOMO_ZENBU_OP
 ([debug-flags.md](debug-flags.md)). Its code is 123456. It stands in for Apple and Google too:
 Google's page and token endpoint, and Apple's sheet, each checking what the real one does (the
 client and its scheme, PKCE, the nonce in the token), and for Zenbu's deletion (the yes, a fresh
-sign-in, Apple's code once). TomoCore's `TomoZenbuAccountTests` and `TomoZenbuDeleteTests` replay
-recorded answers through it, and the iPhone's journeys sign in with a code, with Google and with
-Apple, and delete an account. Signing in to the real service (staging included), deleting there,
+sign-in, Apple's code once). It keeps a Known-words journal (`setWord`, `word`), so a sync's marks,
+conflicts and cursor play out as Zenbu's would. TomoCore's `TomoZenbuAccountTests`,
+`TomoZenbuKnownTests` (one test per owner rule, each failing without it) and `TomoZenbuDeleteTests`
+replay recorded answers through it, and the iPhone's journeys sign in with a code, with Google and
+with Apple, and delete an account. Signing in to the real service (staging included), deleting there,
 and Google's and Apple's real sheets need a person: Google, and deleting an email-code account, on a
 Debug build on staging; Apple on a TestFlight test build from `testflight.sh --zenbu-staging`
 ([ios-demo/README.md](../ios-demo/README.md)), which is on staging too. The store builds get production in
@@ -157,6 +206,5 @@ Debug build on staging; Apple on a TestFlight test build from `testflight.sh --z
 
 ## Planned
 
-Known words in the Zenbu app: [#295](https://github.com/serpcompany/tomodachi-app/issues/295). The
-privacy manifest and the App Store's privacy answers for the account:
+The privacy manifest and the App Store's privacy answers for the account:
 [#296](https://github.com/serpcompany/tomodachi-app/issues/296).

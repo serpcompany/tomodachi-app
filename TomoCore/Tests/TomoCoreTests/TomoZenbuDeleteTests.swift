@@ -62,6 +62,30 @@ final class TomoZenbuDeleteTests: TomoCheckCase {
         XCTAssertEqual(TomoZenbuAccount.line(account.card, farewell: account.farewell, in: lines).say, lines.stillHere.say)
     }
 
+    /// Deleted, the account's Known-words state goes too (#295): the first-link question, the marks waiting, Zenbu's
+    /// words and the file; nothing is marked or asked for it again.
+    func testDeletingDropsTheAccountsKnownWords() async throws {
+        let account = signedIn()
+        let earlier = TomoZenbuKnown.Word(zenbuID: "z-earlier", headword: "h", reading: "r", stage: TomoSRS.knows,
+                                          knowsAt: Date(timeIntervalSince1970: 0))
+        let later = TomoZenbuKnown.Word(zenbuID: "z-later", headword: "h", reading: "r", stage: TomoSRS.knows,
+                                        knowsAt: Date().addingTimeInterval(3600))
+        account.known.words = { [earlier, later] }
+        let none = Answer(200, #"{"results":[],"changes":[],"cursor":"stand-in-cursor-0","hasMore":false}"#)
+        TomoZenbuStandIn.record("POST /v1/sync", none, none)     // the mark waits
+        await account.syncNow()
+        XCTAssertEqual(account.known.asking, 1)
+        XCTAssertEqual(account.known.saved?.queue.count, 1)
+        XCTAssertNotNil(TomoZenbuKnown.load(from: folder))
+
+        await signInAgain(account)
+        XCTAssertEqual(account.flow?.step, .deleted)
+        XCTAssertNil(account.known.saved, "nothing of the account's Known words stays")
+        XCTAssertNil(account.known.asking, "nor its question")
+        XCTAssertNil(TomoZenbuKnown.load(from: folder))
+        XCTAssertFalse(account.known.owes(user: "stand-in-\(TomoZenbuStandIn.learner)"))
+    }
+
     func testAnAppStoreSubscriberIsToldAppleKeepsBilling() async {
         TomoZenbuStandIn.reset(appStore: true)
         let account = signedIn()
@@ -384,8 +408,9 @@ final class TomoZenbuDeleteTests: TomoCheckCase {
         XCTAssertEqual(account.card, .ended)
         XCTAssertFalse(TomoZenbuStandIn.requests.contains { $0.route == delete }, "nothing sent to delete")
         XCTAssertEqual(try Data(contentsOf: store), tomo, "Tomo's data untouched")
+        // The account's own files stay as for any session Zenbu ends: its sign-in linked it (zenbu-known.json, #295).
         XCTAssertEqual(Set(try FileManager.default.contentsOfDirectory(atPath: folder.path)),
-                       ["learner.sqlite", "zenbu-account.json"])
+                       ["learner.sqlite", "zenbu-account.json", "zenbu-known.json"])
     }
 
     /// No connection before the deletion was sent: nothing to ask about.

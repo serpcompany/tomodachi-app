@@ -26,12 +26,13 @@ concept (Wordbank's uni_lemma, after the Japanese curation), or from "ja" in en-
 Each Japanese word round carries its Zenbu Language Reference ID (`zenbuId`, #292), read from the pinned word-card
 export (scripts/data/ja-zenbu-cards.json, pinned in scripts/sources/zenbu-word-cards.source.json): a NINJAL word by its
 JMdict entry number, a CDI word by the ID pinned by hand under "zenbu" in ja-curation.json (null: none, written as
-`"zenbuId": null`, so the pack shows every word was settled). A NINJAL word pinned there must name the card of the
-entry it was matched to (to take another entry, set its "seq" under "ninjal"), or the build stops. It writes each NINJAL
-word's entry to scripts/data/ja-ninjal-entries.json, so TomoCore's TomoZenbuSourceTests can work out every zenbuId in
-CI, with no JMdict. A rebuild never reads the monorepo for it. To export again (a new language-data release, or a new
-or re-pinned word), from a separate clone of the monorepo or a worktree under its ignored tmp/agent/, never the
-read-only checkout beside this one, and never committing there:
+`"zenbuId": null`, so the pack shows every word was settled), and beside it the card's headword and reading
+(`zenbuHeadword`, `zenbuReading`): the dictionary form a mark in the learner's Zenbu account names (#295). A NINJAL
+word pinned there must name the card of the entry it was matched to (to take another entry, set its "seq" under
+"ninjal"), or the build stops. It writes each NINJAL word's entry to scripts/data/ja-ninjal-entries.json, so TomoCore's
+TomoZenbuSourceTests can work out every zenbuId in CI, with no JMdict. A rebuild never reads the monorepo for it. To
+export again (a new language-data release, or a new or re-pinned word), from a separate clone of the monorepo or a
+worktree under its ignored tmp/agent/, never the read-only checkout beside this one, and never committing there:
   python3 mac-demo/scripts/build-levels.py ja --zenbu-list <list.tsv>       # the words, one a line
   git worktree add --detach tmp/agent/<name> <release commit>               # in the monorepo; then, in that worktree:
   python3 language-data/pipeline/release_cache.py fill && pnpm install --frozen-lockfile
@@ -517,12 +518,14 @@ def band(it):
 
 # ---------- levels
 
-def rounds_for(lang, items, pictures_by_band, all_pictures=()):
+def rounds_for(lang, items, pictures_by_band, all_pictures=(), zenbu_cards=None):
     out = []
     for it in items:
         if lang == "ja":
             say = it["kana"] + ("？" if it["category"] == "question_words" else "！")
-            r = {"id": it["id"], "zenbuId": it.get("zenbu"), "say": say, "romanization": kana_to_romaji(it["kana"]),
+            card = (zenbu_cards or {}).get(it.get("zenbu")) or {}     # its dictionary form, for a mark in Zenbu (#295)
+            r = {"id": it["id"], "zenbuId": it.get("zenbu"), "zenbuHeadword": card.get("headword"),
+                 "zenbuReading": card.get("reading"), "say": say, "romanization": kana_to_romaji(it["kana"]),
                  "meaning": {"en": it["meaning"]}}
         else:
             word = it.get("say") or it["head"]
@@ -599,7 +602,8 @@ def main():
     for age in sorted({it["band"] for it in items}):
         group = [it for it in items if it["band"] == age]
         pics = [it for it in group if it.get("picture") and not it.get("need")]
-        rounds = rounds_for(lang, group, pics, [it for it in items if it.get("picture") and not it.get("need")])
+        rounds = rounds_for(lang, group, pics, [it for it in items if it.get("picture") and not it.get("need")],
+                            zenbu_cards if lang == "ja" else None)
         if age == 3:
             levels += [dict(l, age=3) for l in talking]
         chunks = [rounds[i:i + LEVEL_SIZE] for i in range(0, len(rounds), LEVEL_SIZE)]
