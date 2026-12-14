@@ -54,9 +54,9 @@ slot: no row sizes itself, and text that can grow is capped (a won round's gloss
 reading and its meaning, `TomoGlossLine`). Nothing of the card draws past the island: Tomo, its halo and its
 particles stay within the card (`TomoGrid.tomoRoom`), and what comes and goes with the island's state is cut
 by its outline as it folds. Its light tells the moment (TomoCore's `TomoMoment`, drawn from Tomo across the
-card and the island by `TomoMomentLight.swift`): never red, still between moments, and without its ripple
-under Reduce Motion. The island's views read the game once each change has landed (`onGameSettled`): one drawn
-as the island opens would miss a change made in the same moment.
+card and the island by `TomoMomentLight.swift`): none for a Miss, whose badge alone is red, so the light itself is never
+red; still between moments, and without its ripple under Reduce Motion. The island's views read the game once each change has landed
+(`onGameSettled`): one drawn as the island opens would miss a change made in the same moment.
 
 Help (a hint, an explanation, a word card) never squeezes into the card: `TomoGame.help` grows the
 island by a panel underneath, and the card keeps its place while it grows (the island's edge cuts
