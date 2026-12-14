@@ -4,6 +4,39 @@ release-please writes this file from the squash commits on `main`, one entry per
 merges. Only `feat:`, `fix:`, `perf:` and `refactor:` titles show here. The Mac app's version is this version;
 the iPhone's is the App Store's, set by hand ([docs/decisions.md](docs/decisions.md)).
 
+## [0.3.0](https://github.com/serpcompany/tomodachi-app/compare/v0.2.1...v0.3.0) (2026-12-14)
+
+
+### Features
+
+* at each birthday Tomo's old shape flows into its new one ([#282](https://github.com/serpcompany/tomodachi-app/issues/282)) ([731a7cf](https://github.com/serpcompany/tomodachi-app/commit/731a7cf8274260158da5aabbc88db4429fc9a59b))
+* connect your Zenbu account from Tomo's card in Settings with an emailed code ([#316](https://github.com/serpcompany/tomodachi-app/issues/316)) ([2aed2fa](https://github.com/serpcompany/tomodachi-app/commit/2aed2faf2f94774de59c30982b8ba0d2f6ef9eb7))
+* delete your Zenbu account from Settings on the iPhone and the Mac ([#330](https://github.com/serpcompany/tomodachi-app/issues/330)) ([2724460](https://github.com/serpcompany/tomodachi-app/commit/27244605cf8c84ee1d9dafac0b7df710c56d6600))
+* **ios:** testflight.sh can upload a test build that connects to Zenbu's staging service ([#323](https://github.com/serpcompany/tomodachi-app/issues/323)) ([80e8036](https://github.com/serpcompany/tomodachi-app/commit/80e803663f858d67b193474592ebaa8115d77878))
+* Release builds sign in to Zenbu's production account service ([#332](https://github.com/serpcompany/tomodachi-app/issues/332)) ([9c61465](https://github.com/serpcompany/tomodachi-app/commit/9c61465000a7da813d3e0ac40bcabde2ca671e0f))
+* sign in to Zenbu with Google on the iPhone and the Mac, and with Apple on the iPhone ([#327](https://github.com/serpcompany/tomodachi-app/issues/327)) ([3946d01](https://github.com/serpcompany/tomodachi-app/commit/3946d01419c49ce54fcd836ab40bcc27923eadcb))
+* Tomo can look droopy or sickly, previewed from the Testing menu ([#285](https://github.com/serpcompany/tomodachi-app/issues/285)) ([2db5d0f](https://github.com/serpcompany/tomodachi-app/commit/2db5d0f14cc162fbbba64736231057e7c1892abf))
+* Tomo can turn mossy, or go back into its egg and hatch again, previewed from the Testing menu ([#286](https://github.com/serpcompany/tomodachi-app/issues/286)) ([9f82066](https://github.com/serpcompany/tomodachi-app/commit/9f82066bd21dc48eb5b1c6dfa434f5ebe42a474b))
+* Tomodachi 1.2 declares what a connected Zenbu account keeps, in its privacy manifests, label and listing ([#329](https://github.com/serpcompany/tomodachi-app/issues/329)) ([f05c60d](https://github.com/serpcompany/tomodachi-app/commit/f05c60d05ca95364c19a4d92e80487b915c3598a))
+* words Tomo knows show as Known in your Zenbu app ([#331](https://github.com/serpcompany/tomodachi-app/issues/331)) ([23faac9](https://github.com/serpcompany/tomodachi-app/commit/23faac9b99624e1d7e01530a44745fcafa45f393))
+
+
+### Fixes
+
+* **ci:** the iPhone UI journeys pick a simulator runtime that has an iPhone 17 ([#284](https://github.com/serpcompany/tomodachi-app/issues/284)) ([a429774](https://github.com/serpcompany/tomodachi-app/commit/a4297744f83972c3187f0ffd333a0a56efb6a1ba))
+* **ios:** an older Tomo fits whole on the Play tab and still grows at every birthday ([#306](https://github.com/serpcompany/tomodachi-app/issues/306)) ([453433a](https://github.com/serpcompany/tomodachi-app/commit/453433a1ebcf18dffc1d9217ef5455298d246df0))
+* **ios:** at the largest text, the word in Words grows with it and the Tomo screen wraps between phrases, never inside one ([#241](https://github.com/serpcompany/tomodachi-app/issues/241)) ([912896a](https://github.com/serpcompany/tomodachi-app/commit/912896a8f61edf572bff9e29cfff18459a8f8037))
+* **ios:** the first run grows with your text size ([#303](https://github.com/serpcompany/tomodachi-app/issues/303)) ([6000e2c](https://github.com/serpcompany/tomodachi-app/commit/6000e2cd2f2abbb5abd7768113d7ae69e3c466f4))
+* **ios:** the Lock Screen's inline widget says "Tomo wants to play" in full ([#302](https://github.com/serpcompany/tomodachi-app/issues/302)) ([caa5b3c](https://github.com/serpcompany/tomodachi-app/commit/caa5b3c3e35439d281f95a5ba6a8c2fed219349c))
+* **ios:** the Lock Screen's line beside the date says when Tomo's back in full ([#309](https://github.com/serpcompany/tomodachi-app/issues/309)) ([097e53f](https://github.com/serpcompany/tomodachi-app/commit/097e53f4047a19616680a7d691d23d8bed0e579a))
+* **ios:** the widgets and Lock Screen card never say "tomorrow" for a time that's already today ([#325](https://github.com/serpcompany/tomodachi-app/issues/325)) ([5cef1fd](https://github.com/serpcompany/tomodachi-app/commit/5cef1fd027d119b1e47b15e4f3d709e8ccda8cfd))
+* **ios:** Tomodachi's widgets show a new Tomo before the app has been opened ([#307](https://github.com/serpcompany/tomodachi-app/issues/307)) ([2ca0996](https://github.com/serpcompany/tomodachi-app/commit/2ca099625995a355281b158f702b9e2523d461d8))
+* **mac:** each Words stage looks different in light mode, stepping from a pale fill to a solid one ([#238](https://github.com/serpcompany/tomodachi-app/issues/238)) ([5d31e4d](https://github.com/serpcompany/tomodachi-app/commit/5d31e4da738b9bd6fedfcb785b18c4d5edcf4e70))
+* **mac:** the window's snapshots show the selected sidebar row's label in light mode ([#243](https://github.com/serpcompany/tomodachi-app/issues/243)) ([e8a0cbe](https://github.com/serpcompany/tomodachi-app/commit/e8a0cbe13a34a36bc5deda41c092883da7058bb0))
+* the first run shows every first word whole and never breaks Tomo's age ([#326](https://github.com/serpcompany/tomodachi-app/issues/326)) ([0878ab2](https://github.com/serpcompany/tomodachi-app/commit/0878ab242d972d80e474c2220b7c8f39004b7056))
+* the postcard's facts share one size and its quiet-week "See ya!" stays whole ([#304](https://github.com/serpcompany/tomodachi-app/issues/304)) ([4513617](https://github.com/serpcompany/tomodachi-app/commit/4513617136e779f56e814affffca0b06493eb366))
+* Tomodachi stays in English while you learn Japanese, and a Japanese setup from before keeps its Tomo ([#240](https://github.com/serpcompany/tomodachi-app/issues/240)) ([6b60c32](https://github.com/serpcompany/tomodachi-app/commit/6b60c320dfa368efe635c88b96df318ac1dbe465))
+
 ## [0.2.1](https://github.com/serpcompany/tomodachi-app/compare/v0.2.0...v0.2.1) (2026-10-11)
 
 
