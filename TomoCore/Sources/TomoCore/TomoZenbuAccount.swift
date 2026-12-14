@@ -17,7 +17,10 @@ import os
 //   follows TOMO_DATA_DIR) says who's signed in and the account's sync state; Tomo's store and its iCloud sync
 //   (TomoSync's `tomo` and `item` tables) never see it.
 // - **The two agree at launch.** A token with no account beside it (the iPhone keeps the Keychain through a reinstall)
-//   is deleted; an account with no token (a backup restored on a new phone) is signed out by Zenbu, as below.
+//   is signed out, as below; an account with no token (a backup restored on a new phone) is signed out by Zenbu.
+// - **Signing out reaches Zenbu, sooner or later.** It signs out here at once, and the token moves to a Keychain item
+//   of its own ("signing out") until Zenbu answers the sign-out with a 2xx or a 401, so a session never stays live
+//   there for its 60 days because the learner was offline. It's sent again at the next launch and Settings visit.
 // - **Zenbu can end the session.** A 401 from `/v1/auth/token` signs the learner out on this device ("Signed out of
 //   Zenbu", sign in again); nothing of Tomo's is lost.
 // - **Sync belongs to its account.** Its state is kept through signing out, so the same account signing in again
@@ -101,6 +104,10 @@ public final class TomoZenbuAccount: ObservableObject {
     public let service: URL?
     private let session: URLSession
     private let tokens: TomoZenbuTokenStore
+    /// Sessions signed out here that Zenbu hasn't heard about yet, one per line.
+    private let signingOut: TomoZenbuTokenStore
+    /// A run of `finishSigningOut` is under way: it picks up a sign-out added meanwhile.
+    private var finishing = false
     private let directory: URL
     private let now: () -> Date
     private let learnerLanguage: () -> String
@@ -110,12 +117,14 @@ public final class TomoZenbuAccount: ObservableObject {
     private var access: (session: String, token: String, expires: Date)?
     private static let log = Logger(subsystem: "com.zenbujapanese.tomo", category: "zenbu")
 
-    public init(service: URL?, tokens: TomoZenbuTokenStore, directory: URL, session: URLSession? = nil,
+    public init(service: URL?, tokens: TomoZenbuTokenStore, signingOut: TomoZenbuTokenStore, directory: URL,
+                session: URLSession? = nil,
                 language: @escaping () -> String = { TomoLanguages.shared.learner.id },
                 now: @escaping () -> Date = Date.init) {
         self.service = service
         self.session = session ?? TomoZenbuAPI.session()
         self.tokens = tokens
+        self.signingOut = signingOut
         self.directory = directory
         self.now = now
         self.learnerLanguage = language
@@ -124,7 +133,10 @@ public final class TomoZenbuAccount: ObservableObject {
         let launch = Self.atLaunch(file, hasToken: token != nil)
         saved = launch.saved
         sessionToken = launch.dropToken ? nil : token
-        if launch.dropToken { tokens.delete() }
+        if launch.dropToken, let token {
+            waitingToSignOut.append(token)
+            tokens.delete()
+        }
         if launch.saved != file { save() }
     }
 
@@ -134,7 +146,7 @@ public final class TomoZenbuAccount: ObservableObject {
         #if DEBUG
         if let words = TomoZenbuStandIn.words {
             TomoZenbuStandIn.startFromEnvironment()
-            let tokens = TomoZenbuMemoryTokens()
+            let tokens = TomoZenbuMemoryTokens(), signingOut = TomoZenbuMemoryTokens()
             var seed = Saved()
             if words.contains("signedin") {
                 let id = "stand-in-" + TomoZenbuStandIn.learner, refused = words.contains("nosync")
@@ -144,14 +156,27 @@ public final class TomoZenbuAccount: ObservableObject {
             }
             seed.ended = words.contains("ended")
             Self.write(seed, to: TomoStore.directory)
-            let account = TomoZenbuAccount(service: TomoZenbuStandIn.url, tokens: tokens, directory: TomoStore.directory)
+            let account = TomoZenbuAccount(service: TomoZenbuStandIn.url, tokens: tokens, signingOut: signingOut,
+                                           directory: TomoStore.directory)
             account.openFromEnvironment()
             return account
         }
         #endif
-        return TomoZenbuAccount(service: TomoZenbuService.url,
-                                tokens: TomoZenbuKeychainTokens(key: TomoZenbuKeychainTokens.key(for: TomoStore.directory)),
+        let key = TomoZenbuKeychainTokens.key(for: TomoStore.directory)
+        return TomoZenbuAccount(service: TomoZenbuService.url, tokens: TomoZenbuKeychainTokens(key: key),
+                                signingOut: TomoZenbuKeychainTokens(key: key + "-signing-out"),
                                 directory: TomoStore.directory)
+    }
+
+    /// The app launched: a sign-out Zenbu hasn't heard about is sent again. Nothing at all in a build without a service.
+    public static func launched() {
+        #if DEBUG
+        let standIn = TomoZenbuStandIn.words != nil
+        #else
+        let standIn = false
+        #endif
+        guard TomoZenbuService.url != nil || standIn else { return }
+        Task { await shared.finishSigningOut() }
     }
 
     #if DEBUG
@@ -339,8 +364,8 @@ public final class TomoZenbuAccount: ObservableObject {
         return s
     }
 
-    /// The saved state and the Keychain, made to agree at launch: a token with no account is dropped, an account with
-    /// no token was signed out by Zenbu.
+    /// The saved state and the Keychain, made to agree at launch: a token with no account is signed out, an account
+    /// with no token was signed out by Zenbu.
     public static func atLaunch(_ saved: Saved, hasToken: Bool) -> (saved: Saved, dropToken: Bool) {
         var s = saved
         if s.account != nil, !hasToken {
@@ -356,14 +381,39 @@ public final class TomoZenbuAccount: ObservableObject {
     public func signOut() async {
         confirmingSignOut = false
         guard saved.account != nil else { return }
-        let token = sessionToken
+        if let sessionToken { waitingToSignOut.append(sessionToken) }
         forget()
         saved.account = nil
         saved.ended = false
         save()
         farewell = true
         react(.farewell)
-        if let token, let api { try? await api.signOut(session: token) }
+        await finishSigningOut()
+    }
+
+    /// Tells Zenbu about each sign-out it hasn't heard yet. A token is let go after a 2xx or a 401 (the session is over
+    /// either way); no connection, or any other answer, keeps it for the next launch or Settings visit.
+    public func finishSigningOut() async {
+        guard let api, !finishing else { return }
+        finishing = true
+        defer { finishing = false }
+        var sent: Set<String> = []
+        while let token = waitingToSignOut.first(where: { !sent.contains($0) }) {
+            sent.insert(token)
+            do { try await api.signOut(session: token) }
+            catch TomoZenbuAPI.Failure.refused(401, _) {}
+            catch { continue }
+            waitingToSignOut.removeAll { $0 == token }
+        }
+    }
+
+    /// The sessions waiting to be signed out at Zenbu, read from and written to their own token item each time.
+    private var waitingToSignOut: [String] {
+        get { signingOut.load()?.split(separator: "\n").map(String.init) ?? [] }
+        set {
+            if newValue.isEmpty { signingOut.delete() }
+            else if !signingOut.save(newValue.joined(separator: "\n")) { Self.log.error("A sign-out couldn't be kept") }
+        }
     }
 
     /// Zenbu said the session is over: signed out here, with the card asking to sign in again.
@@ -383,8 +433,10 @@ public final class TomoZenbuAccount: ObservableObject {
 
     // MARK: Sync
 
-    /// Settings showed: asks about sync if the last answer is old.
+    /// Settings showed: a sign-out Zenbu hasn't heard about is sent again, and sync is asked about if the last answer
+    /// is old.
     public func settingsAppeared() async {
+        await finishSigningOut()
         guard Self.needsCheck(saved, now: now()) else { return }
         await check()
     }

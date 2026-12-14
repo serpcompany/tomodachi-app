@@ -365,10 +365,71 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         XCTAssertEqual(TomoZenbuAccount.load(from: folder).ended, true)
 
         try? FileManager.default.removeItem(at: folder)
-        let tokens = TomoZenbuMemoryTokens("left-from-before")
-        let reinstalled = make(tokens: tokens)
+        let tokens = TomoZenbuMemoryTokens("left-from-before"), signingOut = TomoZenbuMemoryTokens()
+        let reinstalled = make(tokens: tokens, signingOut: signingOut)
         XCTAssertEqual(reinstalled.card, .signedOut)
-        XCTAssertNil(tokens.token, "a token with no account (a reinstall) is dropped")
+        XCTAssertNil(tokens.token, "a token with no account (a reinstall) isn't used")
+        XCTAssertEqual(signingOut.token, "left-from-before", "it's signed out at Zenbu instead of just dropped")
+        XCTAssertTrue(TomoZenbuStandIn.requests.isEmpty, "nothing is sent before launch asks")
+    }
+
+    /// Two sign-outs Zenbu didn't hear: the second doesn't push out the first.
+    func testEverySignOutZenbuDidntHearIsKept() async throws {
+        // Offline for both sign-outs: the second also tries the first again (three tries).
+        TomoZenbuStandIn.record(signOut, Answer.noConnection, Answer.noConnection, Answer.noConnection)
+        let signingOut = TomoZenbuMemoryTokens()
+        let account = signedIn(signingOut: signingOut)
+        await account.signOut()
+        account.connect()
+        await account.sendCode(to: "other@example.com")
+        await account.submit(code: TomoZenbuStandIn.code)
+        XCTAssertEqual(account.card, .connected)
+        await account.signOut()
+        let waiting = try XCTUnwrap(signingOut.token).split(separator: "\n").map(String.init)
+        XCTAssertEqual(waiting.count, 2, "both sessions wait to be signed out")
+        XCTAssertEqual(waiting.first, TomoZenbuStandIn.seededSession)
+
+        await account.finishSigningOut()
+        XCTAssertNil(signingOut.token, "online: both let go")
+        let bearers = TomoZenbuStandIn.requests.filter { route($0) == signOut }.map { $0.headers["authorization"] }
+        XCTAssertEqual(bearers.count, 5)
+        XCTAssertEqual(Set(bearers.suffix(2)), Set(waiting.map { "Bearer \($0)" }))
+    }
+
+    /// A token left from before (a reinstall), and one Zenbu already ended (401): both are let go once Zenbu answers.
+    func testALeftoverTokenIsSignedOutAtZenbuAtLaunch() async {
+        TomoZenbuStandIn.record(signOut, Answer.noConnection, TomoZenbuStandIn.refusal(401, "unauthorized"))
+        let tokens = TomoZenbuMemoryTokens("left-from-before"), signingOut = TomoZenbuMemoryTokens()
+        await make(tokens: tokens, signingOut: signingOut).finishSigningOut()
+        XCTAssertEqual(signingOut.token, "left-from-before", "offline at launch: kept")
+        await make(tokens: tokens, signingOut: signingOut).finishSigningOut()
+        XCTAssertNil(signingOut.token, "a 401 means the session is over at Zenbu: let go")
+        XCTAssertEqual(TomoZenbuStandIn.requests.map(route), [signOut, signOut])
+        XCTAssertEqual(Set(TomoZenbuStandIn.requests.map { $0.headers["authorization"] }), ["Bearer left-from-before"])
+    }
+
+    /// Signing out with no connection signs out here at once, and Zenbu hears it later: at a Settings visit or the next
+    /// launch, until it answers. Nothing more is sent after that.
+    func testASignOutZenbuDidntHearIsSentAgainUntilItIs() async {
+        TomoZenbuStandIn.record(signOut, Answer.noConnection, TomoZenbuStandIn.refusal(500, "internal"))
+        let tokens = TomoZenbuMemoryTokens(), signingOut = TomoZenbuMemoryTokens()
+        let account = signedIn(tokens: tokens, signingOut: signingOut)
+        await account.signOut()
+        XCTAssertEqual(account.card, .signedOut, "signed out here at once")
+        XCTAssertNil(tokens.token)
+        XCTAssertEqual(signingOut.token, TomoZenbuStandIn.seededSession, "offline: kept to tell Zenbu later")
+
+        await account.settingsAppeared()
+        XCTAssertEqual(signingOut.token, TomoZenbuStandIn.seededSession, "Zenbu failed (500): still kept")
+
+        let next = make(tokens: tokens, signingOut: signingOut)    // the next launch, online
+        XCTAssertEqual(next.card, .signedOut)
+        await next.finishSigningOut()
+        XCTAssertNil(signingOut.token, "Zenbu heard it: let go")
+        await next.settingsAppeared()
+        let sent = TomoZenbuStandIn.requests
+        XCTAssertEqual(sent.map(route), [signOut, signOut, signOut], "three tries, then nothing more")
+        XCTAssertEqual(Set(sent.map { $0.headers["authorization"] }), ["Bearer \(TomoZenbuStandIn.seededSession)"])
     }
 
     /// A run on another data folder (TOMO_DATA_DIR, as every agent's run has) never drops the app's own session: each
@@ -390,12 +451,15 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         let owners = item(TomoZenbuKeychainTokens.key(for: appFolder, appFolder: appFolder))
         owners.save("the-owners-session")
 
-        let run = TomoZenbuAccount(service: TomoZenbuStandIn.url,
-                                   tokens: item(TomoZenbuKeychainTokens.key(for: runFolder, appFolder: appFolder)),
+        let runKey = TomoZenbuKeychainTokens.key(for: runFolder, appFolder: appFolder)
+        let run = TomoZenbuAccount(service: TomoZenbuStandIn.url, tokens: item(runKey),
+                                   signingOut: item(runKey + "-signing-out"),
                                    directory: runFolder, session: TomoZenbuStandIn.session(), language: { "en" })
         XCTAssertEqual(run.card, .signedOut, "the run's own folder has nobody signed in")
         XCTAssertEqual(owners.token, "the-owners-session", "and the app's session is still there")
-        let back = TomoZenbuAccount(service: TomoZenbuStandIn.url, tokens: owners, directory: appFolder,
+        XCTAssertNil(item("zenbu-session-signing-out").token, "and isn't on its way to being signed out")
+        let back = TomoZenbuAccount(service: TomoZenbuStandIn.url, tokens: owners,
+                                    signingOut: item("zenbu-session-signing-out"), directory: appFolder,
                                     session: TomoZenbuStandIn.session(), language: { "en" })
         XCTAssertEqual(back.card, .connected)
     }
@@ -442,19 +506,20 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         }
     }
 
-    private func make(tokens: TomoZenbuMemoryTokens = .init(), saved: TomoZenbuAccount.Saved? = nil,
-                      now: @escaping () -> Date = Date.init) -> TomoZenbuAccount {
+    private func make(tokens: TomoZenbuMemoryTokens = .init(), signingOut: TomoZenbuMemoryTokens = .init(),
+                      saved: TomoZenbuAccount.Saved? = nil, now: @escaping () -> Date = Date.init) -> TomoZenbuAccount {
         if let saved { TomoZenbuAccount.write(saved, to: folder) }
-        return TomoZenbuAccount(service: TomoZenbuStandIn.url, tokens: tokens, directory: folder,
-                                session: TomoZenbuStandIn.session(), language: { "en" }, now: now)
+        return TomoZenbuAccount(service: TomoZenbuStandIn.url, tokens: tokens, signingOut: signingOut,
+                                directory: folder, session: TomoZenbuStandIn.session(), language: { "en" }, now: now)
     }
 
     /// Signed in with an emailed code as learner@example.com, with a session the stand-in knows.
-    private func signedIn(tokens: TomoZenbuMemoryTokens = .init(), included: Bool? = true, checked: Date? = Date(),
+    private func signedIn(tokens: TomoZenbuMemoryTokens = .init(), signingOut: TomoZenbuMemoryTokens = .init(),
+                          included: Bool? = true, checked: Date? = Date(),
                           now: @escaping () -> Date = Date.init) -> TomoZenbuAccount {
         let id = "stand-in-learner@example.com"
         tokens.save(TomoZenbuStandIn.seededSession)
-        return make(tokens: tokens, saved: .init(account: .init(userID: id, email: "learner@example.com", method: .email),
+        return make(tokens: tokens, signingOut: signingOut, saved: .init(account: .init(userID: id, email: "learner@example.com", method: .email),
                                                  sync: .init(userID: id, included: included, checked: checked)),
                     now: now)
     }

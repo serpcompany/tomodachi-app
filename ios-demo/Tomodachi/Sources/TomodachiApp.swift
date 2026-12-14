@@ -23,6 +23,7 @@ struct TomodachiApp: App {
         TomoOnboarding.checkAtLaunch()       // before anything opens the store: a new learner gets the first run (#88)
         TomoReminderCenter.shared.install()  // a tap on a reminder can be why we launched
         TomoLiveVisit.shared.install()      // before anything else: a tap on the card can be why we launched
+        TomoZenbuAccount.launched()         // a Zenbu sign-out the service hasn't heard is sent again (#294)
         // Every live Tomo follows Reduce Motion (TomoMotion); TOMO_REDUCE_MOTION=1 turns it on for screenshots.
         TomoMotion.shared.follow(.default, UIAccessibility.reduceMotionStatusDidChangeNotification) {
             UIAccessibility.isReduceMotionEnabled
