@@ -72,10 +72,11 @@ struct TomoPhoneView: View {
 
                 Spacer(minLength: 4)
                 // Its frame's top is Tomo's ceiling, so an older, taller Tomo stands inside it, and a moment reaches into
-                // the room above it (the what's-left line and the bar) for a moment (TomoBlobView.headroom, #287).
+                // the room above it (the what's-left line and the bar) for a moment (TomoBlobView.Stage.playTab, which
+                // TomoBlob.phoneSelfTest checks, #287).
                 TomoBlobView(state: shell.botState, growth: growth, material: .own, hello: true, feeling: game.feeling,
                              inEgg: game.inEgg, hatchWord: lang.target.lines.hello?.say, onHatch: { game.hatchSounds() },
-                             frameCeiling: true)
+                             stage: .playTab)
                     .frame(width: tomoSize, height: tomoSize)
                     .contentShape(Rectangle())
                     .onTapGesture { NotificationCenter.default.post(name: .triggerSlap, object: nil) }

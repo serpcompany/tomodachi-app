@@ -12,7 +12,7 @@ be rendered offline. It's driven by notifications (`.botGrow`, `.botLevelUp`, `.
 `TomoBlobView` on the iPhone, `TomoLiveAvatar` on the screens, `TomoCharacterView` in the island. TomoBlobView and the
 island draw on a canvas wider than their frame, so ears and toppers that reach past Tomo's sides (a droopy Tomo's flop
 out) are never cut off; `TomoBlob.feelingSelfTest` renders every age to check they fit (`TomoBlobView.sideRoom`). On the
-iPhone's Play screen the canvas is taller than the frame too, so a moment's leap isn't cut flat (`TomoBlobView.headroom`).
+iPhone's Play screen the canvas is taller than the frame too, so a moment's leap isn't cut flat (`TomoBlobView.Stage`).
 
 ## Its look
 
@@ -63,8 +63,8 @@ for any change of shape. The morph is Tomo's, not the script's: a newer script d
   an answer (`.thinking`), a tiny Zz while it dozes or sleeps; none while a script plays or Tomo is away. Wearing them,
   its z's don't drift. Elsewhere (the card, the peek, the iPhone) its face and drifting z's say it.
 - A ceiling (`ceiling`): the island without a notch sets its top edge, a point inside, and the iPhone's Play screen
-  its frame's top (`TomoBlobView`'s `frameCeiling`), whose canvas keeps room above the frame for a moment's leap and
-  particles (`TomoBlobView.headroom`). A form too tall to stand under it, with its topper, its idle stretch and a hop,
+  its frame's top (`TomoBlobView.Stage.playTab`, the one place the Play tab and its check both stand Tomo), whose canvas
+  keeps room above the frame for a moment's leap and particles. A form too tall to stand under it, with its topper, its idle stretch and a hop,
   is drawn smaller, standing and moving as it does.
 - The season's weather (`weather`, from the target language's calendar, `TomoCalendar.weatherToday`): the island
   passes it only to Tomo's card (`TomoCharacterView.weather`), and the Mac's Tomo screen to its Tomo. A few flakes or
