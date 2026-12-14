@@ -148,19 +148,22 @@ Set these in the app's environment (run the binary in `Tomodachi.app/Contents/Ma
   (`tomo-moss-egg.png`; under Reduce Motion, `tomo-moss-egg-calm.png`) and a 30-second scene (`frames/`, 10 fps:
   mossy from 1 s, the brush-off at 9 s, sickly from 13 s, into its egg at 15 s, a poke at 19 s, the hatch at 23 s,
   well at 27 s), then quit. The scene draws `TOMO_SEED`'s Tomo, or one with ears.
-- `TOMO_ZENBU_STAND_IN=<words>` (Debug builds): the Zenbu account talks to a stand-in for Zenbu's service inside
-  the app, never the real one, with its token in memory ([zenbu-account.md](zenbu-account.md)). Words,
-  comma-separated: `1` starts signed out, and the code 123456 signs in (any other is wrong); `signedIn` starts
-  signed in as learner@example.com; `nosync`, the account doesn't include sync; `ended`, signed out by Zenbu;
-  `offline`, no connection; `apple`, the sheet a Release build shows (Apple's button on the iPhone, the Mac's note);
-  `withApple`, signed in with Apple; `appStore`, deleting says the App Store subscription carries on.
-  Google and Apple are stood in too, never their real sheets: Google signs in as learner@example.com, Apple as a
-  private relay address. An address starting `linked` signs in another way. `TOMO_ZENBU_OPEN=<sheet>` opens the sign-in
-  sheet at a step (`signIn`, `code`, `codeError` with a wrong code, `checking`, `checkingGoogle`, `googleError` with
-  Zenbu refusing Google's account), asks to sign out (`signOut`) or asks about the words Tomo knows (`known`); signed
-  in, deleting's (`delete`, `deleteSignIn`, `deleteOther`, `deleteApple`, `deleting`, `deleted`, `deletedAppStore`), with
-  `TOMO_OPEN_WINDOW=settings` and `TOMO_SNAPSHOT_DIR` for screenshots. `TOMO_ZENBU_SERVICE_URL=<url>` points a Debug
-  build at another service; signing in to a real one needs a person, never a test run.
+- `TOMO_ZENBU_STAND_IN=<words>` (Debug builds): the Zenbu account talks to a stand-in for Zenbu's
+  service inside the app, never the real one, with its token in memory
+  ([zenbu-account.md](zenbu-account.md)). Words, comma-separated: `1` starts signed out, and the
+  code 123456 signs in (any other is wrong); `signedIn` starts signed in as learner@example.com;
+  `nosync`, the account doesn't include sync; `ended`, signed out by Zenbu; `offline`, no
+  connection; `apple`, the sheet a Release build shows (Apple's button on the iPhone, the Mac's
+  note); `withApple`, signed in with Apple; `appStore`, deleting says the App Store subscription
+  carries on. Google and Apple are stood in too, never their real sheets: Google signs in as
+  learner@example.com, Apple as a private relay address. An address starting `linked` signs in
+  another way. `TOMO_ZENBU_OPEN=<sheet>` opens the sign-in sheet at a step (`signIn`, `code`,
+  `codeError` with a wrong code, `checking`, `checkingGoogle`, `googleError` with Zenbu refusing
+  Google's account), or signed in, asks to sign out (`signOut`), about Tomo's words (`known`) or
+  deleting's (`delete`, `deleteSignIn`, `deleteOther`, `deleteApple`, `deleting`, `deleted`,
+  `deletedAppStore`). `TOMO_OPEN_WINDOW=settings` and `TOMO_SNAPSHOT_DIR` take screenshots.
+  `TOMO_ZENBU_SERVICE_URL=<url>` points a Debug build at another service; signing in to a real one
+  needs a person, never a test run.
 
 ## Starting from a known state
 
