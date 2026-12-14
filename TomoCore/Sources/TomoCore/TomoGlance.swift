@@ -267,6 +267,9 @@ public struct TomoGlance: Codable, Sendable, Hashable {
     /// gives the time, tomorrow's gives none, further off says Tomo's resting. Measured with SwiftUI's own text layout, on
     /// the glance `set` makes, as the app makes it.
     @MainActor private static func fitsBesideTheDate(_ check: (Bool, String) -> Void) {
+        // Which day a line says is the device's (`isDateInToday`), not Tomo's clock, so `TomoClock` can't hold it still:
+        // a run that crossed midnight set some lines on the day after, and measures once more, all on one day.
+        let day = Calendar.current.startOfDay(for: Date())
         let lang = TomoLanguages.shared, room = inlineRoom
         // Each line once, by what it is ("en wants"), at its widest as drawn: with every allowed target's call set, so
         // a call drawn before the line would be measured.
@@ -319,6 +322,7 @@ public struct TomoGlance: Codable, Sendable, Hashable {
         let all = measured.sorted { $0.key < $1.key }
         wrong += all.filter { $0.value.line.isEmpty || !$0.value.w.isFinite || $0.value.w > inlineMost }.map(said)
         let widest = all.max { $0.value.w < $1.value.w }
+        if Calendar.current.startOfDay(for: Date()) != day { return fitsBesideTheDate(check) }
         // A render that gives no image measures as infinitely wide (`TomoLargeTextCheck.width`): fail, never pass.
         check(!all.isEmpty && wrong.isEmpty && room.isFinite
               && widest.map { $0.value.w.isFinite && $0.value.w > 0 } == true,
