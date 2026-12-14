@@ -174,6 +174,22 @@ public struct TomoZenbuAPI: Sendable {
         _ = try await send("POST", "/v1/sync", body: ["limit": 1], bearer: token)
     }
 
+    /// Deletes the account, with the learner's confirmation, and for an account that signs in with Apple the
+    /// authorization code of a fresh Sign in with Apple (#313). True when Zenbu says the account's App Store
+    /// subscription carries on: Apple bills until the learner cancels it there.
+    public func deleteAccount(access token: String, appleCode: String?) async throws -> Bool {
+        struct Body: Encodable, Sendable {
+            let confirm = true
+            let appleAuthorizationCode: String?
+        }
+        let (data, _) = try await send("DELETE", "/v1/me", body: Body(appleAuthorizationCode: appleCode), bearer: token)
+        struct Answer: Decodable { let status: String, appStoreSubscriptionContinues: Bool? }
+        guard let answer = try? JSONDecoder().decode(Answer.self, from: data), answer.status == "deleted" else {
+            throw Failure.unreadable
+        }
+        return answer.appStoreSubscriptionContinues == true
+    }
+
     // MARK: Sending, and reading the answer
 
     func send(_ method: String, _ path: String, body: (any Encodable & Sendable)? = nil,

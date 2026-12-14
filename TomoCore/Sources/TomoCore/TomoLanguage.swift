@@ -59,14 +59,16 @@ public struct TargetPack: Codable, Sendable {
         public var glanceInvite: String { invite ?? practice }
     }
     /// Tomo's words on the Zenbu card at the top of Settings (TomoZenbuCard, #294): asking to connect, glad once it's
-    /// connected, fine when the account has no sync, puzzled when Zenbu signed the learner out, and waving after they
-    /// sign out. Only the pack of the language Zenbu teaches has them (`TomoZenbuAccount.language`).
+    /// connected, fine when the account has no sync, puzzled when Zenbu signed the learner out, waving after they
+    /// sign out, and still here after they delete the account (#313). Only the pack of the language Zenbu teaches has
+    /// them (`TomoZenbuAccount.language`).
     public struct ZenbuLines: Codable, Sendable {
         public let invite: SpokenLine
         public let linked: SpokenLine
         public let noSync: SpokenLine
         public let huh: SpokenLine
         public let seeYou: SpokenLine
+        public let stillHere: SpokenLine
     }
     /// Tomo's words on its weekly postcard (TomoPostcard.swift): a level-up, signing off, and a week Tomo slept through
     /// (which it never says was quiet).

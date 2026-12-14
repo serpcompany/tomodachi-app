@@ -97,6 +97,13 @@
       "translation": {
         "en": "See you!"
       }
+    },
+    "stillHere": {
+      "say": "ここに いるよ！",
+      "romanization": "koko ni iru yo!",
+      "translation": {
+        "en": "I'm right here!"
+      }
     }
   },
   "postcard": {
