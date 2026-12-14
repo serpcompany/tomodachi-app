@@ -328,11 +328,13 @@ struct TomoPostcardBack: View {
     let portrait: Bool
     @ObservedObject private var lang = TomoLanguages.shared
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.legibilityWeight) private var legibility
 
     /// How the facts sit on a back `size` big: how many columns, how wide each is, and the one size every fact is set
     /// in. That size is the back's own for facts unless one of them doesn't fit its column there: then all of them
     /// shrink together, as far as that one needs (to `minScale` at most), so the grid never mixes two sizes (#248).
     /// The sizes are shares of the card, so the text size setting doesn't change it, and an SE gets the same as a Pro.
+    /// With Bold Text on (`bold`), the facts are drawn heavier and wider, so they're measured that way.
     struct FactsLayout {
         var columns: Int
         var column: CGFloat
@@ -348,7 +350,7 @@ struct TomoPostcardBack: View {
         /// minimumScaleFactor), which no fact in any ui pack needs.
         static let minScale: CGFloat = 0.6
 
-        init(card: TomoPostcard, size: CGSize, portrait: Bool) {
+        init(card: TomoPostcard, size: CGSize, portrait: Bool, bold: Bool = false) {
             let w = size.width, unit = Self.unit(size, portrait: portrait)
             let inside = w * (1 - 2 * Self.padding(portrait))
             let columns = portrait && !card.isFirst ? 2 : 1
@@ -360,7 +362,7 @@ struct TomoPostcardBack: View {
             // How far the facts in `pt` are from all fitting: under 1, the widest one's share of its room.
             func fit(_ pt: CGFloat) -> CGFloat {
                 card.facts.map { fact in
-                    (column - (fact.dot == nil ? 0 : dot)) / max(TomoPostcardBack.width(fact.text, size: pt), 1)
+                    (column - (fact.dot == nil ? 0 : dot)) / max(TomoPostcardBack.width(fact.text, size: pt, bold: bold), 1)
                 }.min() ?? 1
             }
             // Text isn't quite proportional to its size (the smaller, the looser its letters), so measure again at
@@ -388,13 +390,14 @@ struct TomoPostcardBack: View {
         static let gap: CGFloat = 0.05
     }
 
-    /// How wide `text` is on one line in the system font at `size` pt (regular, as the facts are), as CoreText lays it
-    /// out (which SwiftUI's Text uses): fast and safe to call while drawing, unlike rendering it.
-    nonisolated static func width(_ text: String, size: CGFloat) -> CGFloat {
+    /// How wide `text` is on one line in the system font at `size` pt, as CoreText lays it out (which SwiftUI's Text
+    /// uses): fast and safe to call while drawing, unlike rendering it. Regular, as the facts are; semibold with Bold
+    /// Text on (`bold`), as SwiftUI then draws regular text.
+    nonisolated static func width(_ text: String, size: CGFloat, bold: Bool = false) -> CGFloat {
         #if canImport(UIKit)
-        let font = UIFont.systemFont(ofSize: size, weight: .regular)
+        let font = UIFont.systemFont(ofSize: size, weight: bold ? .semibold : .regular)
         #else
-        let font = NSFont.systemFont(ofSize: size, weight: .regular)
+        let font = NSFont.systemFont(ofSize: size, weight: bold ? .semibold : .regular)
         #endif
         let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
         return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
@@ -404,7 +407,7 @@ struct TomoPostcardBack: View {
         GeometryReader { g in
             let w = g.size.width, h = g.size.height, c = TomoPostcardColors(dark: scheme == .dark)
             let unit = FactsLayout.unit(g.size, portrait: portrait)
-            let facts = FactsLayout(card: card, size: g.size, portrait: portrait)
+            let facts = FactsLayout(card: card, size: g.size, portrait: portrait, bold: legibility == .bold)
             let layout = portrait ? AnyLayout(VStackLayout(alignment: .leading, spacing: unit * 0.07))
                                   : AnyLayout(HStackLayout(alignment: .top, spacing: w * FactsLayout.spacing))
             layout {

@@ -80,11 +80,13 @@ public enum TomoPostcardCheck {
             guard let pack = lang.targets.first(where: { $0.id != ui.id }) else { continue }
             for card in weeks(ui, pack: pack, directory: dir.appendingPathComponent(ui.id)) {
                 for place in cards {
-                    let what = "\(ui.id) on \(place.name)"
-                    let layout = TomoPostcardBack.FactsLayout(card: card, size: place.size, portrait: place.portrait)
+                for bold in [false, true] {
+                    let what = "\(ui.id) on \(place.name)" + (bold ? " in Bold Text" : "")
+                    let layout = TomoPostcardBack.FactsLayout(card: card, size: place.size, portrait: place.portrait, bold: bold)
                     let scale = layout.size / layout.full
                     if scale < worst.scale { worst = (scale, what) }
-                    let laid = TomoTextProbe.render(TomoPostcardBack(card: card, portrait: place.portrait), size: place.size)
+                    let laid = TomoTextProbe.render(TomoPostcardBack(card: card, portrait: place.portrait), size: place.size,
+                                                    bold: bold)
                     let edge = place.size.width * TomoPostcardBack.FactsLayout.padding(place.portrait)
                     var columns = Set<Int>()
                     for fact in card.facts {
@@ -94,7 +96,7 @@ public enum TomoPostcardCheck {
                             continue
                         }
                         let room = layout.column - (fact.dot == nil ? 0 : layout.dot)
-                        let set = TomoTextProbe.ideal(fact.text, size: layout.size).width
+                        let set = TomoTextProbe.ideal(fact.text, size: layout.size, bold: bold).width
                         let f = { (x: CGFloat) in String(format: "%.1f", x) }
                         if abs(text.ideal.width - set) > 0.5 {
                             wrong.append("\(what): \"\(fact.text)\" isn't set at the facts' size (\(f(text.ideal.width)) pt "
@@ -117,11 +119,12 @@ public enum TomoPostcardCheck {
                         wrong.append("\(what): the facts sit in \(columns.count) columns, not \(layout.columns)")
                     }
                 }
+                }
             }
         }
         check(count > 0 && wrong.isEmpty && worst.scale > TomoPostcardBack.FactsLayout.minScale,
               "postcard: the back as drawn sets every fact in one size, a column wide, and none shrinks alone, in every "
-              + "interface on the iPhone and the Mac (\(count)); the smallest is " + String(format: "%.2f", worst.scale)
+              + "interface on the iPhone and the Mac, with Bold Text on and off (\(count)); the smallest is " + String(format: "%.2f", worst.scale)
               + " of full" + (worst.what.isEmpty ? "" : " (\(worst.what))")
               + (wrong.isEmpty ? "" : ": " + wrong.prefix(4).joined(separator: ", ")))
     }
@@ -140,17 +143,19 @@ public enum TomoPostcardCheck {
             let card = TomoStats(TomoProgress(pack: pack, learner: ui.id, directory: dir.appendingPathComponent(ui.id)))
                 .firstPostcard(ui)
             for place in cards {
-                let what = "\(ui.id) on \(place.name)"
-                let layout = TomoPostcardBack.FactsLayout(card: card, size: place.size, portrait: place.portrait)
-                let laid = TomoTextProbe.render(TomoPostcardBack(card: card, portrait: place.portrait), size: place.size)
+            for bold in [false, true] {
+                let what = "\(ui.id) on \(place.name)" + (bold ? " in Bold Text" : "")
+                let layout = TomoPostcardBack.FactsLayout(card: card, size: place.size, portrait: place.portrait, bold: bold)
+                let laid = TomoTextProbe.render(TomoPostcardBack(card: card, portrait: place.portrait), size: place.size,
+                                                bold: bold)
                 for fact in card.facts {
                     count += 1
                     guard let text = laid["fact:\(fact.id)"], let cell = laid["cell:\(fact.id)"] else {
                         wrong.append("\(what): \"\(fact.text)\" isn't drawn")
                         continue
                     }
-                    let one = TomoTextProbe.ideal(fact.text, size: layout.size)
-                    let all = TomoTextProbe.wrapped(fact.text, size: layout.size, width: text.offered)
+                    let one = TomoTextProbe.ideal(fact.text, size: layout.size, bold: bold)
+                    let all = TomoTextProbe.wrapped(fact.text, size: layout.size, width: text.offered, bold: bold)
                     let lines = Int((all.height / max(one.height, 1)).rounded())
                     if lines > most.lines { most = (lines, what) }
                     if abs(text.ideal.width - one.width) > 0.5 {
@@ -170,10 +175,11 @@ public enum TomoPostcardCheck {
                     }
                 }
             }
+            }
         }
         check(count > 0 && wrong.isEmpty,
               "postcard: a brand-new Tomo's first postcard sets its fact at the layout's size, a column wide, in 5 lines "
-              + "at most, in every interface on the iPhone and the Mac (\(count)); the most is \(most.lines) "
+              + "at most, in every interface on the iPhone and the Mac, with Bold Text on and off (\(count)); the most is \(most.lines) "
               + "(\(most.what))" + (wrong.isEmpty ? "" : ": " + wrong.prefix(4).joined(separator: ", ")))
     }
 
@@ -211,13 +217,14 @@ public enum TomoPostcardCheck {
             let fronts = weeks(ui, pack: pack, directory: dir.appendingPathComponent(pack.id)).dropFirst()
             for card in fronts {
                 for place in cards {
+                for bold in [false, true] {
                     let label = TomoPostcardFront.label(place.size, portrait: place.portrait)
                     let laid = TomoTextProbe.render(TomoPostcardFront(card: card, look: .mascot, material: .own,
                                                                       portrait: place.portrait, live: false),
-                                                    size: place.size)
+                                                    size: place.size, bold: bold)
                     for (i, word) in TomoWordFlow.words(card.word).enumerated() {
                         count += 1
-                        let what = "\(pack.id) on \(place.name)"
+                        let what = "\(pack.id) on \(place.name)" + (bold ? " in Bold Text" : "")
                         guard let piece = laid["word:\(i)"] else {
                             wrong.append("\(what): \"\(word)\" isn't drawn")
                             continue
@@ -234,12 +241,13 @@ public enum TomoPostcardCheck {
                         }
                     }
                 }
+                }
             }
         }
         check(count > 0 && wrong.isEmpty,
               "postcard: Tomo's sign-off is one piece in every pack and translation and ends the sleepy line, which "
               + "breaks only before it; on the front as drawn, each piece of the label fits it on one line at "
-              + String(format: "%.1f", readable) + " of its size or more (\(count)); the smallest is "
+              + String(format: "%.1f", readable) + " of its size or more, with Bold Text on and off (\(count)); the smallest is "
               + String(format: "%.2f", worst.scale) + (worst.what.isEmpty ? "" : " (\(worst.what))")
               + (off.what.isEmpty ? "" : "; not on the iPhone, so only reported: " + String(format: "%.2f", off.scale)
                  + " (\(off.what))")
@@ -263,12 +271,14 @@ final class TomoTextProbe: @unchecked Sendable {
     fileprivate(set) var laid: [String: Laid] = [:]
     static let space = "tomo.probe"
 
-    /// What `view`, drawn `size` big as the screens draw it (2×, light), reports, by key: the last of SwiftUI's passes.
-    @MainActor static func render(_ view: some View, size: CGSize) -> [String: Laid] {
+    /// What `view`, drawn `size` big as the screens draw it (2×, light; `bold`: with Bold Text on), reports, by key:
+    /// the last of SwiftUI's passes.
+    @MainActor static func render(_ view: some View, size: CGSize, bold: Bool = false) -> [String: Laid] {
         let probe = TomoTextProbe()
         let r = ImageRenderer(content: view.frame(width: size.width, height: size.height)
             .coordinateSpace(.named(space))
             .environment(\.tomoTextProbe, probe)
+            .environment(\.legibilityWeight, bold ? .bold : .regular)
             .environment(\.colorScheme, .light))
         r.scale = 2
         _ = r.cgImage
@@ -277,16 +287,16 @@ final class TomoTextProbe: @unchecked Sendable {
 
     /// The size of `text` on one line in the system font at `size` pt, as the probe reads a fact: to compare a fact's
     /// own with.
-    @MainActor static func ideal(_ text: String, size: CGFloat) -> CGSize {
+    @MainActor static func ideal(_ text: String, size: CGFloat, bold: Bool = false) -> CGSize {
         render(Text(text).font(.system(size: size)).lineLimit(1).tomoProbe("text").fixedSize(),
-               size: CGSize(width: 2_000, height: 200))["text"]?.ideal ?? .zero
+               size: CGSize(width: 2_000, height: 200), bold: bold)["text"]?.ideal ?? .zero
     }
 
     /// The size of `text` wrapped to `width` in the system font at `size` pt, with no line limit.
-    @MainActor static func wrapped(_ text: String, size: CGFloat, width: CGFloat) -> CGSize {
+    @MainActor static func wrapped(_ text: String, size: CGFloat, width: CGFloat, bold: Bool = false) -> CGSize {
         render(Text(text).font(.system(size: size)).fixedSize(horizontal: false, vertical: true).tomoProbe("text")
                    .frame(width: width),
-               size: CGSize(width: width, height: 2_000))["text"]?.drawn ?? .zero
+               size: CGSize(width: width, height: 2_000), bold: bold)["text"]?.drawn ?? .zero
     }
 }
 
