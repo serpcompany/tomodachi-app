@@ -167,10 +167,12 @@ public final class TomoOnboarding: ObservableObject {
               && TomoLineBreaks.spoken("Tomo \(a)\(i) \(u)") == "Tomo \(a)\(i)\(u)",
               "a heading wraps only at its spaces: one between two Japanese phrases isn't drawn, one beside a single "
               + "Japanese character never breaks, and English is unchanged")
-        // Each phrase fits an iPhone SE's line (375 pt less `TomoOnboardingView.phonePadding` each side: 327, so 11 kana at 28 pt, 13 at 25; a Latin
-        // letter is about 0.6 of one), so a heading never needs to break inside one. The headings are found in the
-        // packs, never listed here: every `onboarding.<step>.title`, the result's 「…が分かりました！」 included,
-        // at the size it's drawn (`TomoOnboardingView.headingSize`), with `{language}` as each target's name.
+        // Each phrase fits an iPhone SE's line (375 pt less `TomoOnboardingView.phonePadding` each side: 327, so 10 kana
+        // at the largest 28 pt heading, 11 at the result's; a Latin letter is about 0.6 of one), so a heading never
+        // needs to break inside one. The headings are found in the packs, never listed here: every
+        // `onboarding.<step>.title`, the result's 「…が分かりました！」 included, at the largest size it's drawn
+        // (`TomoOnboardingView.headingSize`, grown with the learner's text by `headingGrowth`, #246), with
+        // `{language}` as each target's name.
         let langs = TomoLanguages.shared
         func isHeading(_ key: String) -> Bool {
             key.hasPrefix("onboarding.") && key.hasSuffix(".title") && key.split(separator: ".").count == 3
@@ -179,7 +181,7 @@ public final class TomoOnboarding: ObservableObject {
         let found = langs.learners.map { Set($0.strings.keys.filter(isHeading)) }
         let tooLong = langs.learners.flatMap { pack in
             pack.strings.keys.filter(isHeading).sorted().flatMap { key in
-                let size = TomoOnboardingView.headingSize(key)
+                let size = TomoOnboardingView.headingSize(key) * TomoOnboardingView.headingGrowth
                 return langs.targets.flatMap { TomoLineBreaks.phrases(pack(key, ["language": $0.name(pack.id)])) }
                     .filter { ems($0) > ((375 - 2 * TomoOnboardingView.phonePadding) / size).rounded(.down) }.map { "\($0) (\(Int(size)) pt)" }
             }
@@ -188,6 +190,14 @@ public final class TomoOnboarding: ObservableObject {
               "every first-run heading in every ui pack (\(found.first?.count ?? 0) each, the same keys) wraps between "
               + "phrases that fit an iPhone SE's line at its size: \(tooLong.count) too long"
               + (tooLong.isEmpty ? "" : ": " + Set(tooLong).sorted().joined(separator: ", ")))
+
+        // On the iPhone a step's page sits in a scroll view, which cuts off what's outside it, so it reaches into the
+        // side padding as far as a wrong answer's tile swings as it shakes: the far tile's red outline stays whole.
+        let reach = OnboardingChoice.shakeReach, inset = TomoOnboardingView.pageInset
+        check(max(reach.left, reach.right) <= inset && inset <= TomoOnboardingView.phonePadding,
+              "a wrong answer's tile shakes " + String(format: "%.1f pt out and %.1f pt back", reach.right, reach.left)
+              + ", inside the \(Int(inset)) pt a step's scroll view reaches past the page (of its "
+              + "\(Int(TomoOnboardingView.phonePadding)) pt side padding), so it's never cut off")
     }
 
     // MARK: The flow

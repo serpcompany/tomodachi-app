@@ -1,13 +1,15 @@
 import CoreText
 import SwiftUI
 
-// MARK: - The iPhone's Tomo and Words screens at the largest text (#213, #233)
+// MARK: - The iPhone's Tomo and Words screens, and its first run, at the largest text (#213, #233, #246)
 //
 // What a snapshot can't show for every pack: at the largest Dynamic Type size (accessibility XXXL) on the narrowest
 // iPhone (an SE, 375 pt), each word in every target pack fits its row, and each phrase the Tomo screen and the Today
-// line can say fits its line, so nothing breaks inside a word; and "Play with Tomo" wraps only between its phrases at
-// every accessibility size. Measured with SwiftUI's and CoreText's own text layout, at the sizes iOS gives these text
-// styles there (body 53 pt, callout 51 pt). Run by `swift test` and TOMO_SELFTEST.
+// line can say fits its line, so nothing breaks inside a word; "Play with Tomo" wraps only between its phrases at
+// every accessibility size; and the first run's one-line labels (its buttons, the widget's tabs, the quiet hours'
+// times) fit theirs at the largest size its text grows to, which is where its system controls stop growing too.
+// Measured with SwiftUI's and CoreText's own text layout, at the sizes iOS gives these text styles there (body 53 pt,
+// callout 51 pt). Run by `swift test` and TOMO_SELFTEST.
 
 @MainActor
 public enum TomoLargeTextCheck {
@@ -31,6 +33,7 @@ public enum TomoLargeTextCheck {
         words(check)
         phrases(check)
         play(check)
+        firstRun(check)
     }
 
     /// The two phrase marks (#233): a space between two Japanese characters, and a zero-width space beside a number.
@@ -185,6 +188,66 @@ public enum TomoLargeTextCheck {
               + "between its phrases: " + (wrong.isEmpty ? "none breaks inside one" : wrong.prefix(6).joined(separator: ", ")))
     }
 
+    /// The body text style's size at each Dynamic Type size on the iPhone (Apple's Human Interface Guidelines).
+    static let bodySize: [DynamicTypeSize: CGFloat] = [
+        .xSmall: 14, .small: 15, .medium: 16, .large: 17, .xLarge: 19, .xxLarge: 21, .xxxLarge: 23,
+        .accessibility1: 28, .accessibility2: 33, .accessibility3: 40, .accessibility4: 47, .accessibility5: 53,
+    ]
+
+    /// The iPhone's first run at its largest text (#246), on an SE in every ui pack: the text stops growing at the size
+    /// its system controls (the quiet hours' times and switch) stop at, so a time never outgrows its label; and each
+    /// label that stays on one line (a button's title, the widget's tabs, the quiet hours' FROM and UNTIL) fits its
+    /// line there, shrunk no further than its view lets it. Its headings are checked at their largest by
+    /// `TomoOnboarding.selfTest`.
+    static func firstRun(_ check: (Bool, String) -> Void) {
+        let view = TomoOnboardingView.self, scale = view.textGrowth.upperBound
+        let stop = bodySize[view.largestType] ?? 0
+        check(abs(stop / 17 - scale) < 0.001,
+              "first run: its text grows to \(String(format: "%.2f", scale))x the default, as far as body text grows "
+              + "at the largest size its controls follow (\(Int(stop)) pt for 17)")
+        // Every title a step's buttons can show (`buttonKeys`), the widget's tabs (found in the packs), and the quiet
+        // hours' times, each with the font, floor and width its view draws it with: the column on an SE, a primary
+        // button's title inset in it, a secondary's not; the tabs share it inside their capsule, the times their card.
+        var primary = Set<String>(), quiet = Set<String>()
+        for step in TomoOnboarding.Step.allCases {
+            for hatched in [false, true] {
+                for more in [false, true] {
+                    let keys = view.buttonKeys(step, hatched: hatched, more: more)
+                    primary.insert(keys.primary)
+                    if let q = keys.quiet { quiet.insert(q) }
+                }
+            }
+        }
+        let tabs = Set(TomoLanguages.shared.learners.flatMap { $0.strings.keys.filter { $0.hasPrefix("onboarding.widget.tab.") } })
+        let column = phone - 2 * view.phonePadding
+        let tab = (column - 2 * view.tabsPadding - view.tabsSpacing) / 2 - 2 * view.tabInset
+        let time = (column - 2 * view.quietCardPadding - view.timesSpacing) / 2
+        let labels: [(keys: [String], label: OneLineLabel, width: CGFloat)] = [
+            (primary.sorted(), PrimaryButton.label, column - 2 * PrimaryButton.inset),
+            (quiet.sorted(), SecondaryButton.label, column),
+            (tabs.sorted(), view.tabLabel, tab),
+            ([view.timeKeys.from, view.timeKeys.until], view.timeLabel, time),
+        ]
+        var wrong = labels.filter { $0.keys.isEmpty }.map { "no keys for its \(Int($0.label.size)) pt labels" }, count = 0
+        for ui in TomoLanguages.shared.learners {
+            for (keys, label, line) in labels {
+                for key in keys {
+                    count += 1
+                    guard ui.strings[key] != nil else { wrong.append("\(ui.id) has no \(key)"); continue }
+                    let text = label.text(ui(key))
+                    let w = width(text, size: label.size * scale, weight: label.weight, design: label.design)
+                        + label.kerning * CGFloat(text.count)
+                    if w * label.minScale > line {
+                        wrong.append("\(ui.id) \"\(text)\" (" + String(format: "%.0f pt in %.0f", w, line) + ")")
+                    }
+                }
+            }
+        }
+        check(count > 0 && wrong.isEmpty,
+              "first run: its \(count) one-line labels in every ui pack fit their line on an SE at its largest text: "
+              + (wrong.isEmpty ? "all do" : wrong.prefix(6).joined(separator: ", ")))
+    }
+
     /// A Form row's text on a phone `phone` pt wide (`formRow` on an SE).
     static func row(_ phone: CGFloat) -> CGFloat { formRow + phone - Self.phone }
 
@@ -211,12 +274,12 @@ public enum TomoLargeTextCheck {
     static func ems(_ s: String) -> Double { s.reduce(0) { $0 + (TomoLineBreaks.isWide($1) ? 1 : 0.6) } }
 
     /// How wide `s` is on one line at `size` pt, measured by SwiftUI's own text layout.
-    static func width(_ s: String, size: CGFloat, weight: Font.Weight) -> CGFloat {
-        TomoCheck.textWidth(s, size: size, weight: weight, scale: 1)
+    static func width(_ s: String, size: CGFloat, weight: Font.Weight, design: Font.Design = .default) -> CGFloat {
+        TomoCheck.textWidth(s, size: size, weight: weight, design: design, scale: 1)
     }
 
     /// How wide `text` draws on one line at `size` pt: a view's own Text, measured as the view draws it.
-    static func width(_ text: Text, size: CGFloat, weight: Font.Weight) -> CGFloat {
-        TomoCheck.textWidth(text, size: size, weight: weight, scale: 1)
+    static func width(_ text: Text, size: CGFloat, weight: Font.Weight, design: Font.Design = .default) -> CGFloat {
+        TomoCheck.textWidth(text, size: size, weight: weight, design: design, scale: 1)
     }
 }
