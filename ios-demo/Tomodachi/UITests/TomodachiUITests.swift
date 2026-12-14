@@ -458,12 +458,18 @@ final class TomodachiUITests: XCTestCase {
         code.typeText("123456")
         app.buttons["zenbu.submit"].tap()
 
+        // The sheet shows "Signing in…" until Zenbu has answered, then closes: wait for all of it to go.
+        for (part, what) in [(code, "code field"), (app.buttons["zenbu.submit"], "Sign in button"),
+                             (app.staticTexts[ui("zenbu.signingIn")], "Signing in…")] {
+            XCTAssertTrue(part.waitForNonExistence(timeout: 15), "the sheet closed: its \(what) is gone")
+        }
         let connected = app.staticTexts[ui("zenbu.card.connected.title")]
         XCTAssertTrue(connected.waitForExistence(timeout: 15), "the card says it's connected")
-        XCTAssertFalse(code.exists, "the sheet closed")
         let you = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "learner@example.com"))
         XCTAssertGreaterThan(you.count, 0, "who's signed in shows")
         XCTAssertTrue(app.buttons["zenbu.syncNow"].exists, "this account syncs")
+        XCTAssertTrue(app.staticTexts[ui("zenbu.promise")].waitForExistence(timeout: 5),
+                      "an account with sync gets the promise about Known words")
         record("connected", screenshot: app.screenshot())
 
         let signOut = app.buttons["zenbu.signOut"]
