@@ -14,6 +14,7 @@ set -euo pipefail
 export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 staging_url="https://api-staging.zenbujapanese.com"
 zenbu_url=""
+(( $# <= 1 )) || { echo "usage: testflight.sh [--zenbu-staging]" >&2; exit 2; }
 case "${1:-}" in
   "") ;;
   --zenbu-staging) zenbu_url="$staging_url" ;;
