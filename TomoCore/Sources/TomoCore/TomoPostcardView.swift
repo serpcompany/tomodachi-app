@@ -462,12 +462,14 @@ struct TomoPostcardBack: View {
                 Text(fact.text).font(.system(size: facts.size))
                     .foregroundStyle(c.ink).lineLimit(card.isFirst ? 5 : 1).minimumScaleFactor(FactsLayout.minScale)
                     .fixedSize(horizontal: false, vertical: card.isFirst)
+                    .tomoProbe("fact:\(fact.id)")
             }
             if !card.isFirst {
                 Line().stroke(c.ink.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(height: 1)
             }
         }
         .frame(width: facts.column, alignment: .leading)
+        .tomoProbe("cell:\(fact.id)")
     }
 
     private struct Line: Shape {
