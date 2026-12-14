@@ -3595,12 +3595,14 @@ extension TomoBlob {
               + (wide.isEmpty ? "" : ": \(wide.prefix(3).joined(separator: "; "))")
               + (over.isEmpty ? "" : ": \(over.prefix(3).joined(separator: "; "))"))
 
-        // Going in and hatching, in every frame of both scripts, the egg's halves stay in Tomo's room on each host: on
-        // the iPhone's canvas (120 pt, no room above it), under the header on the card (its bottom is 48 pt down Tomo's
-        // canvas), and under the ceiling for small Tomo on a Mac without a notch. Drawn in a canvas with room above it,
-        // so what reaches past the top is seen.
+        // Going in and hatching, in every frame of both scripts, the egg's halves stay in Tomo's room on each host: under
+        // the iPhone's frame (its top is the ceiling, with the canvas's room above it, `TomoBlobView.headroom`), under
+        // the header on the card (its bottom is 48 pt down Tomo's canvas), and under the ceiling for small Tomo on a Mac
+        // without a notch. Drawn in a canvas with room above it, so what reaches past the top is seen.
         struct Host { var name: String; var size: CGSize; var overhang: CGFloat; var ceiling: CGFloat?; var top: CGFloat }
-        let hosts = [Host(name: "iPhone", size: CGSize(width: 120, height: 120), overhang: 0, ceiling: nil, top: 0),
+        let phone = TomoBlobView.headroom(width: 120)
+        let hosts = [Host(name: "iPhone", size: CGSize(width: 120, height: 120 + phone.above), overhang: phone.above,
+                          ceiling: phone.ceiling, top: phone.above),
                      Host(name: "card", size: CGSize(width: 120, height: 192), overhang: 72, ceiling: nil, top: 48),
                      Host(name: "small Tomo", size: room, overhang: overhang, ceiling: roomTop + 1, top: roomTop)]
         var out: [String] = [], highest: [String: CGFloat] = [:], drawn = 0, faded = 0, fadedHigh: [String] = []
@@ -3643,8 +3645,9 @@ extension TomoBlob {
             }
         }
         check(out.isEmpty && drawn > 1000,
-              "going into its egg and hatching, the egg's halves stay in Tomo's room in every frame: on the iPhone's canvas "
-              + "(highest \(highest["iPhone"].map { String(format: "%.0f", $0) } ?? "-") pt), under the card's header "
+              "going into its egg and hatching, the egg's halves stay in Tomo's room in every frame: under the iPhone's "
+              + "frame (\(highest["iPhone"].map { String(format: "%.0f", $0) } ?? "-") pt, below \(Int(phone.above))), "
+              + "under the card's header "
               + "(\(highest["card"].map { String(format: "%.0f", $0) } ?? "-") pt, below 48) and under small Tomo's ceiling"
               + (out.isEmpty ? "" : ": \(out.count) over, \(out.prefix(3).joined(separator: "; "))"))
         // As it hatches, the shell's halves stay solid until their last 0.1 s, and are low by then (in the egg's lower
@@ -3672,6 +3675,47 @@ extension TomoBlob {
     /// The box everything drawn in a canvas of `size` fits in (points, y down), from a render at `scale`; nil when
     /// nothing is drawn.
     static func drawnBox(size: CGSize, scale: CGFloat = 2, _ draw: @escaping (GraphicsContext, CGSize) -> Void) -> CGRect? {
+        guard let rows = drawnRows(size: size, scale: scale, draw), let top = rows.firstIndex(where: { $0 != nil }),
+              let bottom = rows.lastIndex(where: { $0 != nil }) else { return nil }
+        let spans = rows.compactMap { $0 }
+        let left = spans.map(\.lowerBound).min() ?? 0, right = spans.map(\.upperBound).max() ?? 0
+        return CGRect(x: CGFloat(left) / scale, y: CGFloat(top) / scale,
+                      width: CGFloat(right + 1 - left) / scale, height: CGFloat(bottom + 1 - top) / scale)
+    }
+
+    /// For `count` frames, the highest point drawn in the top `depth` points of a canvas of `size` (y down), or nil
+    /// where nothing is drawn that high; `draw(i, context, size)` readies frame i and draws it, once each, in order.
+    /// A render holds many frames, a strip each (images up to 8000 pixels tall): a render apiece made the iPhone's
+    /// checks too slow (`phoneSelfTest`).
+    static func drawnTops(count: Int, size: CGSize, depth: CGFloat, scale: CGFloat = 1,
+                          _ draw: @escaping (Int, GraphicsContext, CGSize) -> Void) -> [CGFloat?] {
+        let each = Int((depth * scale).rounded(.up)), strip = CGFloat(each) / scale    // whole pixels, so no row is shared
+        let batch = max(1, 8000 / each)
+        return stride(from: 0, to: count, by: batch).flatMap { first in
+            let frames = first..<min(first + batch, count)
+            var passes = 0
+            let tall = CGSize(width: size.width, height: strip * CGFloat(frames.count))
+            let rows = drawnRows(size: tall, scale: scale) { ctx, _ in
+                passes += 1
+                guard passes == 1 else { return }      // the frames move on as they're drawn, so only once
+                for (k, i) in frames.enumerated() {
+                    var c = ctx
+                    c.clip(to: Path(CGRect(x: 0, y: strip * CGFloat(k), width: size.width, height: strip)))
+                    c.translateBy(x: 0, y: strip * CGFloat(k))
+                    draw(i, c, size)
+                }
+            }
+            return (0..<frames.count).map { k -> CGFloat? in
+                guard let rows, let row = (k * each..<(k + 1) * each).first(where: { rows[$0] != nil }) else { return nil }
+                return CGFloat(row - k * each) / scale
+            }
+        }
+    }
+
+    /// For each pixel row of a canvas of `size` rendered at `scale`, its first drawn pixel to its last (nil when none is
+    /// drawn); nil when it can't be rendered.
+    private static func drawnRows(size: CGSize, scale: CGFloat,
+                                  _ draw: @escaping (GraphicsContext, CGSize) -> Void) -> [ClosedRange<Int>?]? {
         let renderer = ImageRenderer(content: Canvas { ctx, s in draw(ctx, s) }.frame(width: size.width, height: size.height))
         renderer.scale = scale
         guard let image = renderer.cgImage else { return nil }
@@ -3685,15 +3729,19 @@ extension TomoBlob {
             return true
         }
         guard drawn else { return nil }
-        var left = w, right = -1, top = h, bottom = -1
-        for row in 0..<h {
-            for col in 0..<w where px[(row * w + col) * 4 + 3] > 24 {
-                left = min(left, col); right = max(right, col); top = min(top, row); bottom = max(bottom, row)
+        // Each row from both ends to its first drawn pixel, through a buffer pointer: the checks render thousands of
+        // frames, and a debug build's array subscript made the scan most of their time.
+        return px.withUnsafeBufferPointer { p in
+            (0..<h).map { row -> ClosedRange<Int>? in
+                let alpha = row * w * 4 + 3
+                var first = 0
+                while first < w, p[alpha + first * 4] <= 24 { first += 1 }
+                guard first < w else { return nil }
+                var last = w - 1
+                while p[alpha + last * 4] <= 24 { last -= 1 }
+                return first...last
             }
         }
-        guard right >= 0 else { return nil }
-        return CGRect(x: CGFloat(left) / scale, y: CGFloat(top) / scale,
-                      width: CGFloat(right + 1 - left) / scale, height: CGFloat(bottom + 1 - top) / scale)
     }
 
     /// How far past its frame's sides Tomo draws at rest, in units of the frame's width, for each look at every age,
@@ -3823,6 +3871,143 @@ extension TomoBlob {
               String(format: "only a form too tall for the room is drawn smaller (%d of %d at their size, the smallest at %.0f%%); no ceiling, no change",
                      same, fits.count, least * 100))
     }
+
+    /// On the iPhone's Play screen (#287) Tomo's frame (120 pt here; every reach scales with it) is its ceiling, with
+    /// room above it in the canvas (`TomoBlobView.headroom`). Every variety at every age, well or in any feeling, draws
+    /// nothing above the frame at rest, stretched or hopping, so it never sits over the row above or is cut off, while
+    /// without the ceiling the oldest forms do; and through every moment the iPhone plays, until its last particle is
+    /// gone, nothing reaches the canvas's top, where it would be cut flat. Rendered, macOS only, the canvas's top in a
+    /// strip each frame (`drawnTops`).
+    static func phoneSelfTest(_ check: (Bool, String) -> Void) {
+        #if os(macOS)
+        let width: CGFloat = 120, room = TomoBlobView.headroom(width: width), side = width * TomoBlobView.sideRoom
+        let size = CGSize(width: width, height: width + room.above)        // the canvas, less its side room
+        let canvas = CGSize(width: width + 2 * side, height: size.height), depth = room.above + 4
+        let looks = [TomoLook.mascot] + TomoFormMorph.seeds.map { TomoLook(seed: $0) }
+        let word = TomoLanguages.shared.targets.compactMap { $0.lines.hello?.say }.max { $0.count < $1.count }
+        // A blob standing as the Play screen has it, on its own clock, and a way to move it on (60 frames a second).
+        func blob(_ look: TomoLook, age: Int, feeling: TomoFeeling? = nil, inEgg: Bool = false,
+                  ceiling: Bool = true) -> (b: TomoBlob, go: (Double) -> Void) {
+            var now = 100.0
+            let b = TomoBlob(look: look, material: .own)
+            b.clock = { now }
+            b.dice = TomoDice(seed: 287)
+            b.particleOverhang = room.above
+            b.ceiling = ceiling ? room.ceiling : nil
+            b.feeling = feeling
+            b.inEgg = inEgg
+            b.hatchWord = word
+            b.setGrowth(CGFloat(age))
+            b.step()
+            return (b, { seconds in for _ in 0..<Int((seconds * 60).rounded()) { now += 1.0 / 60; b.step() } })
+        }
+        func draw(_ b: TomoBlob, _ ctx: GraphicsContext) {
+            var c = ctx
+            c.translateBy(x: side, y: 0)
+            b.draw(c, size: size)
+        }
+
+        // At rest, at the top of its idle stretch and of a hop, settled into each feeling.
+        var standing: [(b: TomoBlob, go: (Double) -> Void, at: String)] = []
+        for look in looks {
+            for age in 0..<TomoLook.ages {
+                for feeling in [nil] + TomoFeeling.allCases.map(Optional.some) {
+                    let run = blob(look, age: age, feeling: feeling)
+                    run.go(4)
+                    standing.append((run.b, run.go, "\(look.seed) age \(age + 1) \(feeling?.rawValue ?? "well")"))
+                }
+            }
+        }
+        let poses = ["at rest", "stretched", "hopping"]
+        let rest = drawnTops(count: standing.count * poses.count, size: canvas, depth: depth + width * 0.2) { i, ctx, _ in
+            let run = standing[i / poses.count]
+            switch i % poses.count {
+            case 1: run.b.add(.stretch, 0.9); run.go(0.45)
+            case 2: run.go(1); run.b.add(.hop(TomoBlob.idleLift), 0.4); run.go(0.2)
+            default: break
+            }
+            draw(run.b, ctx)
+        }
+        let over = rest.enumerated().compactMap { i, y in
+            y.flatMap { $0 < room.above - 0.5 ? String(format: "%@ %@: %.0f pt over", standing[i / poses.count].at,
+                                                         poses[i % poses.count], room.above - $0) : nil }
+        }
+        let bare = looks.flatMap { look in (0..<TomoLook.ages).map { blob(look, age: $0, ceiling: false).b } }
+        let without = drawnTops(count: bare.count, size: canvas, depth: depth) { i, ctx, _ in draw(bare[i], ctx) }
+            .filter { ($0 ?? .infinity) < room.above - 0.5 }.count
+        let closest = rest.compactMap { $0 }.min().map { $0 - room.above }
+        check(over.isEmpty && without > 0 && closest != nil,
+              "on the iPhone every variety at every age, well, droopy, sickly or mossy, draws nothing above its frame at "
+              + "rest, stretched or hopping"
+              + (over.isEmpty ? String(format: " (the closest %.0f pt under it; %d of %d would reach above it at rest "
+                                       + "without the frame's ceiling)", closest ?? -1, without, bare.count)
+                 : ": \(over.count) over, \(over.prefix(3).joined(separator: "; "))"))
+
+        // Through each moment, a frame every 0.1 s until it's over: its script, moves and particles all done (6 s at
+        // most). The hello's drop falls from the canvas's top edge, as it's meant to, until about 0.46 s.
+        typealias Start = (TomoBlob, Int, TomoLook) -> Void
+        let moments: [(name: String, feeling: TomoFeeling?, inEgg: Bool, older: Bool, from: Double, start: Start)] = [
+            ("a level up", nil, false, false, 0, { b, _, _ in b.levelUp() }),
+            ("a birthday", nil, false, true, 0, { b, age, _ in b.grow(to: CGFloat(age)) }),
+            ("a new Tomo", nil, false, false, 0, { b, age, other in b.play(Self.newTomoCue, swap: (age, other)) }),
+            ("the hello", nil, false, false, 0.5, { b, _, _ in b.hello() }),
+            ("going into its egg", nil, false, false, 0, { b, _, _ in b.inEgg = true }),
+            ("hatching", nil, true, false, 0, { b, _, _ in b.inEgg = false }),
+            ("brushing its moss off", .mossy, false, false, 0, { b, _, _ in b.feeling = nil }),
+            ("a right answer", nil, false, false, 0, { b, _, _ in b.setState(.finished) }),
+            ("a wrong one", nil, false, false, 0, { b, _, _ in b.setState(.error) }),
+            ("approval", nil, false, false, 0, { b, _, _ in b.setState(.approval) }),
+            ("dizzy", nil, false, false, 0, { b, _, _ in b.setState(.dizzy) }),
+            ("a greeting", nil, false, false, 0, { b, _, _ in b.greet() }),
+            ("a nudge", nil, false, false, 0, { b, _, _ in b.nudge() }),
+            ("a poke", nil, false, false, 0, { b, _, _ in b.poke() }),
+            ("love", nil, false, false, 0, { b, _, _ in b.emote(.love) }),
+            ("surprise", nil, false, false, 0, { b, _, _ in b.emote(.surprised) }),
+            ("pride", nil, false, false, 0, { b, _, _ in b.emote(.proud) }),
+        ]
+        var cut: [String] = [], still: Set<String> = [], frames = 0, most: (reach: CGFloat, at: String) = (0, "")
+        for (index, look) in looks.enumerated() {
+            for age in 0..<TomoLook.ages {
+                for m in moments where age > 0 || !m.older {
+                    func started() -> (b: TomoBlob, go: (Double) -> Void) {
+                        let run = blob(look, age: m.older ? age - 1 : age, feeling: m.feeling, inEgg: m.inEgg)
+                        if m.feeling != nil || m.inEgg { run.go(4) }                // settled into it first
+                        m.start(run.b, age, looks[(index + 1) % looks.count])
+                        return run
+                    }
+                    let ahead = started()
+                    var count = 0, busy = false, played = false
+                    repeat {                                    // a frame first: a feeling or the egg changes in it
+                        ahead.go(0.1)
+                        count += 1
+                        busy = ahead.b.cue != nil || !ahead.b.moves.isEmpty || !ahead.b.bits.isEmpty
+                        played = played || busy
+                    } while busy && count < 60
+                    if !played { still.insert(m.name) }
+                    let run = started()
+                    let tops = drawnTops(count: count, size: canvas, depth: depth) { _, ctx, _ in
+                        run.go(0.1)
+                        draw(run.b, ctx)
+                    }
+                    for (i, y) in tops.enumerated() where Double(i + 1) * 0.1 >= m.from - 0.01 {
+                        frames += 1
+                        guard let y else { continue }
+                        let at = "\(m.name) for \(look.seed) at age \(age + 1)"
+                        if room.above - y > most.reach { most = (room.above - y, at) }
+                        if y < 1 { cut.append(String(format: "%@, at %.1f s", at, Double(i + 1) * 0.1)) }
+                    }
+                }
+            }
+        }
+        check(cut.isEmpty && still.isEmpty && frames > 5000,
+              "on the iPhone, through every moment it plays until its last particle is gone, nothing Tomo draws reaches "
+              + "its canvas's top"
+              + String(format: " (%d frames; the most above its frame is %.0f of %.0f pt, %@)", frames, most.reach,
+                       room.above, most.at)
+              + (cut.isEmpty ? "" : ": \(cut.count) cut flat, \(cut.prefix(3).joined(separator: "; "))")
+              + (still.isEmpty ? "" : "; never played: \(still.sorted().joined(separator: ", "))"))
+        #endif
+    }
 }
 
 // MARK: - Views
@@ -3831,14 +4016,27 @@ extension TomoBlob {
 /// `look`: nil for the learner's own Tomo; `material`: what it's made of (`TomoMaterial.own` for the learner's own).
 /// `hello`: it says hello when it first appears (the iPhone's play screen, as the app starts). `feeling`: how it feels
 /// (`TomoBlob.feeling`); `inEgg`: back in its egg, `hatchWord` what it says as it hatches (`TomoBlob.inEgg`), and
-/// `onHatch` what the host does as the hatch starts (its sounds, `TomoGame.hatchSounds`). It follows Reduce Motion
-/// (`TomoMotion`).
+/// `onHatch` what the host does as the hatch starts (its sounds, `TomoGame.hatchSounds`). `frameCeiling`: the frame's
+/// top is Tomo's ceiling (`headroom`). It follows Reduce Motion (`TomoMotion`).
 public struct TomoBlobView: View {
     /// The room its canvas has beyond its frame on each side, as a share of the frame's width, so a droopy Tomo's flopped
     /// ears aren't cut off by the canvas's edge (as the Mac island's `canvasRoom`). Tomo is still drawn at the frame's
     /// size and place; `TomoBlob.feelingSelfTest` checks nothing reaches further at rest. Taps land on the frame alone,
     /// whatever the host does.
     public static let sideRoom: CGFloat = 0.2
+    /// With `frameCeiling`, the room its canvas has above its frame, as a share of the frame's width: the most a moment
+    /// reaches above the frame is about 0.4 of it (a level up's leap and sparkles at 6さい), every reach scaling with it.
+    public static let topRoom: CGFloat = 0.45
+
+    /// With `frameCeiling`, for a frame `width` wide: the room its canvas has above the frame (points), and Tomo's
+    /// ceiling in the canvas, a point inside the frame's top (the iPhone's Play screen, #287). At rest and in its idle
+    /// moves an older Tomo stands inside its frame, a form too tall drawn smaller (`TomoBlob.ceiling`), so it never sits
+    /// over the row above it or is cut off by the frame's top; a moment's leap and the particles it throws reach into
+    /// the room above for a moment. `TomoBlob.phoneSelfTest` checks both at every age.
+    public static func headroom(width: CGFloat) -> (above: CGFloat, ceiling: CGFloat) {
+        let above = width * topRoom
+        return (above, above + 1)
+    }
 
     @StateObject private var blob: TomoBlob
     @State private var greeted = false
@@ -3850,10 +4048,11 @@ public struct TomoBlobView: View {
     public var hatchWord: String?
     public var onHatch: (@MainActor () -> Void)?
     public var gaze: (() -> CGPoint)?
+    public var frameCeiling: Bool
 
     public init(state: BotState = .idle, growth: CGFloat, look: TomoLook? = nil, material: TomoMaterial,
                 hello: Bool = false, feeling: TomoFeeling? = nil, inEgg: Bool = false, hatchWord: String? = nil,
-                onHatch: (@MainActor () -> Void)? = nil, gaze: (() -> CGPoint)? = nil) {
+                onHatch: (@MainActor () -> Void)? = nil, gaze: (() -> CGPoint)? = nil, frameCeiling: Bool = false) {
         _blob = StateObject(wrappedValue: TomoBlob(look: look, material: material, motion: .shared))
         self.state = state
         self.growth = growth
@@ -3863,6 +4062,7 @@ public struct TomoBlobView: View {
         self.hatchWord = hatchWord
         self.onHatch = onHatch
         self.gaze = gaze
+        self.frameCeiling = frameCeiling
     }
 
     public var body: some View {
@@ -3871,20 +4071,25 @@ public struct TomoBlobView: View {
                 // The frame's size from the canvas's own, not the reader's, so Tomo stays in its middle while a host
                 // animates its frame (the reader reports the final size at once).
                 Canvas { context, size in
-                    let frame = CGSize(width: size.width / (1 + 2 * Self.sideRoom), height: size.height)
+                    // Tomo is drawn at its frame's width, standing where it does in the frame, with the room above it as
+                    // the canvas's room for particles (`particleOverhang`).
+                    let width = size.width / (1 + 2 * Self.sideRoom)
+                    let room = frameCeiling ? Self.headroom(width: width) : nil
                     var context = context
-                    context.translateBy(x: frame.width * Self.sideRoom, y: 0)
+                    context.translateBy(x: width * Self.sideRoom, y: 0)
                     blob.frameDate = timeline.date
                     blob.feeling = feeling
                     blob.inEgg = inEgg
                     blob.hatchWord = hatchWord
+                    blob.particleOverhang = room?.above ?? 0
+                    blob.ceiling = room?.ceiling
                     if let g = gaze?() { blob.lookX = g.x; blob.lookY = g.y }
                     blob.step()
-                    blob.draw(context, size: frame)
+                    blob.draw(context, size: CGSize(width: width, height: size.height))
                 }
-                .frame(width: geo.size.width * (1 + 2 * Self.sideRoom), height: geo.size.height)
-                .offset(x: -geo.size.width * Self.sideRoom)
-                .allowsHitTesting(false)                    // its side room takes no taps: only the frame does
+                .frame(width: geo.size.width * (1 + 2 * Self.sideRoom), height: geo.size.height + above(geo.size.width))
+                .offset(x: -geo.size.width * Self.sideRoom, y: -above(geo.size.width))
+                .allowsHitTesting(false)                    // its room takes no taps: only the frame does
             }
         }
         .contentShape(Rectangle())
@@ -3898,6 +4103,9 @@ public struct TomoBlobView: View {
         }
         .tomoReactions(blob)
     }
+
+    /// The room the canvas has above a frame `width` wide: `headroom`'s with `frameCeiling`, else none.
+    private func above(_ width: CGFloat) -> CGFloat { frameCeiling ? Self.headroom(width: width).above : 0 }
 
     /// `run`, after the frame that calls it is drawn rather than in it (`TomoBlob.onHatch` is called from `step`).
     private func afterTheFrame(_ run: (@MainActor () -> Void)?) -> (@MainActor () -> Void)? {

@@ -11,7 +11,8 @@ be rendered offline. It's driven by notifications (`.botGrow`, `.botLevelUp`, `.
 `TomoSignals.swift`) and Tomo's state (`TomoGame.onBotState`), never called directly, so any screen can host it:
 `TomoBlobView` on the iPhone, `TomoLiveAvatar` on the screens, `TomoCharacterView` in the island. TomoBlobView and the
 island draw on a canvas wider than their frame, so ears and toppers that reach past Tomo's sides (a droopy Tomo's flop
-out) are never cut off; `TomoBlob.feelingSelfTest` renders every age to check they fit (`TomoBlobView.sideRoom`).
+out) are never cut off; `TomoBlob.feelingSelfTest` renders every age to check they fit (`TomoBlobView.sideRoom`). On the
+iPhone's Play screen the canvas is taller than the frame too, so a moment's leap isn't cut flat (`TomoBlobView.headroom`).
 
 ## Its look
 
@@ -61,8 +62,10 @@ for any change of shape. The morph is Tomo's, not the script's: a newer script d
   (`badgeRoom`, `TomoBlob.badgeFrame`). The badge is what Tomo is doing (`badge`): a "…" thought bubble while it checks
   an answer (`.thinking`), a tiny Zz while it dozes or sleeps; none while a script plays or Tomo is away. Wearing them,
   its z's don't drift. Elsewhere (the card, the peek, the iPhone) its face and drifting z's say it.
-- A ceiling (`ceiling`): the island without a notch sets its top edge, a point inside. A form too tall to stand under
-  it, with its topper, its idle stretch and a hop, is drawn smaller, standing and moving as it does.
+- A ceiling (`ceiling`): the island without a notch sets its top edge, a point inside, and the iPhone's Play screen
+  its frame's top (`TomoBlobView`'s `frameCeiling`), whose canvas keeps room above the frame for a moment's leap and
+  particles (`TomoBlobView.headroom`). A form too tall to stand under it, with its topper, its idle stretch and a hop,
+  is drawn smaller, standing and moving as it does.
 - The season's weather (`weather`, from the target language's calendar, `TomoCalendar.weatherToday`): the island
   passes it only to Tomo's card (`TomoCharacterView.weather`), and the Mac's Tomo screen to its Tomo. A few flakes or
   petals fall behind Tomo, worked out from the clock, so nothing is emitted; under Reduce Motion, a third, slower.
@@ -119,7 +122,8 @@ for any change of shape. The morph is Tomo's, not the script's: a newer script d
 - No material moves Tomo under Reduce Motion (`TomoBlob.motionSelfTest` runs every material).
 - A badge says what Tomo is doing, never how many of anything (`TomoBlob.Badge`).
 - Under a ceiling, nothing it draws at rest or in its idle moves reaches past it (`TomoBlob.ceilingSelfTest`, rendered on
-  macOS, where the island is).
+  macOS, where the island is). On the iPhone's Play screen that holds for every variety at every age, in every
+  feeling, and nothing any moment draws reaches past its canvas (`TomoBlob.phoneSelfTest`).
 - Nothing emits at rest: particles come only with moments, and the weather never reaches the resting island
   (`TomoBlob.particleSelfTest`).
 - A feeling never changes who Tomo is: its seed, age and form stay, it emits nothing (its sweat drop, moss and Zz are
