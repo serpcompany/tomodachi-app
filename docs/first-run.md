@@ -22,5 +22,8 @@ in the data folder, never UserDefaults (it follows `TOMO_DATA_DIR`, which defaul
 saved Tomo never sees a hatch; a preview never writes `onboarding.json`, the saved Tomo, or a
 setting that wasn't changed in it; a device that joins the iCloud Tomo during the flow (an older
 `metAt` arrives) gets "welcome back", followed by the device's own setup; the Lock Screen card
-starts only after the learner says yes (`TomoReminderSettings.lockScreen`). Planned: the reference's
+starts only after the learner says yes (`TomoReminderSettings.lockScreen`); on the iPhone its text follows
+Dynamic Type up to a cap (`TomoOnboardingView.textGrowth`, the size of accessibility 1, which also caps the system's
+controls in it; headings grow less, so each phrase fits an SE's line), its buttons stay pinned under a step's text,
+which scrolls when it doesn't fit, and the Mac's fixed window never scales (#246). Planned: the reference's
 trial and plan screens go before `ready` once pricing is decided.

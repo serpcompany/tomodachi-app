@@ -96,7 +96,9 @@ English is for learners who speak Japanese, so every English word needs a Japane
   (`TomoGame.whatsLeft`, `timeText`, checked by `restLinesSelfTest`). The Tomo screen's days line has a marked key of
   its own (`growth.days`), since the diary and the postcards draw `words.days` as it is. The self-test
   (`TomoLargeTextCheck`) checks that every phrase fits an iPhone SE at the largest text, that Play with Tomo breaks only
-  between its phrases at every accessibility size, and that every word Tomo says fits its Words row.
+  between its phrases at every accessibility size, that every word Tomo says fits its Words row, and that the first
+  run's one-line labels (its buttons, the widget's tabs, the quiet hours' times) fit their line on an SE at the first
+  run's largest text, in every ui pack.
 - **Times of day are in the learner language, on the device's 12- or 24-hour clock** (`tomoClockLocale`):
   a language alone would bring its own clock (English 12-hour, Japanese 24-hour), whatever the learner set.
   Every one goes through it (`tomoTime` for a line).
