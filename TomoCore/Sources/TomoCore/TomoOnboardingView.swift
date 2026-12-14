@@ -621,7 +621,6 @@ private struct ScrollingPage<Page: View>: View {
         ScrollView(.vertical) {
             page.padding(.horizontal, TomoOnboardingView.pageInset)
         }
-        .padding(.horizontal, -TomoOnboardingView.pageInset)
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicatorsFlash(onAppear: true)
         .onScrollGeometryChange(for: Bool.self) { g in
@@ -629,6 +628,8 @@ private struct ScrollingPage<Page: View>: View {
         } action: { _, more in
             withAnimation(.easeInOut(duration: 0.2)) { moreBelow = more }
         }
+        // The fade masks the scroll view at its full width. After the negative padding it would be sized to the
+        // page and cut the tile off at the page's edge again.
         .mask {
             VStack(spacing: 0) {
                 Rectangle()
@@ -636,6 +637,7 @@ private struct ScrollingPage<Page: View>: View {
                     .frame(height: 32)
             }
         }
+        .padding(.horizontal, -TomoOnboardingView.pageInset)
     }
 }
 
