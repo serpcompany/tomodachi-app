@@ -297,12 +297,15 @@ final class TomoZenbuAccountTests: TomoCheckCase {
 
     // MARK: Signing out, and launch
 
-    func testSigningOutForgetsTheSessionHereEvenWithNoConnection() async {
+    func testSigningOutForgetsTheSessionHereEvenWithNoConnection() async throws {
         TomoZenbuStandIn.record(signOut, Answer(502, "Bad gateway", headers: ["Content-Type": "text/plain"]))
         let tokens = TomoZenbuMemoryTokens()
         let account = signedIn(tokens: tokens)
+        let sync = try XCTUnwrap(account.saved.sync)
         account.confirmingSignOut = true
         await account.signOut()
+        XCTAssertEqual(account.saved.sync, sync, "the account's sync state is kept for when it signs in again")
+        XCTAssertEqual(TomoZenbuAccount.load(from: folder).sync, sync, "in the file too")
         XCTAssertFalse(account.confirmingSignOut)
         XCTAssertEqual(account.card, .signedOut)
         XCTAssertTrue(account.farewell, "Tomo says see you")
