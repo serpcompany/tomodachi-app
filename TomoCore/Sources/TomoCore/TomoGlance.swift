@@ -171,10 +171,11 @@ public struct TomoGlance: Codable, Sendable, Hashable {
                 lines += 1
                 let line = glance.line, w = TomoLargeTextCheck.width(glance.inline, size: inlineSize, weight: .semibold)
                 if w > widest.w { widest = (w, line) }
-                if line.isEmpty || w > room { wrong.append("\(ui.id) \"\(line)\" (" + String(format: "%.0f pt", w) + ")") }
+                if line.isEmpty || !w.isFinite || w > room { wrong.append("\(ui.id) \"\(line)\" (" + String(format: "%.0f pt", w) + ")") }
             }
         }
-        check(lines > 0 && wrong.isEmpty,
+        // A render that gives no image measures as infinitely wide (`TomoLargeTextCheck.width`): fail, never pass.
+        check(lines > 0 && wrong.isEmpty && room.isFinite && room > 0 && widest.w.isFinite && widest.w > 0,
               "the Lock Screen's inline widget says one thing, Tomo's line with no call before it, and each of its "
               + "\(lines) lines fits beside the date on an SE (" + String(format: "%.0f pt", room) + "): "
               + (wrong.isEmpty ? String(format: "the widest, \"\(widest.line)\", is %.0f pt", widest.w)
