@@ -491,8 +491,8 @@ struct TomoWordFlow: View {
 
     var body: some View {
         TomoFlowLayout(spacing: spacing, lineSpacing: lineSpacing) {
-            ForEach(Array(Self.words(text).enumerated()), id: \.offset) { _, word in
-                Text(word).lineLimit(1).minimumScaleFactor(Self.minScale)
+            ForEach(Array(Self.words(text).enumerated()), id: \.offset) { i, word in
+                Text(word).lineLimit(1).minimumScaleFactor(Self.minScale).tomoProbe("word:\(i)")
             }
         }
     }

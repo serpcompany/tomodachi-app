@@ -177,10 +177,21 @@ public enum TomoPostcardCheck {
               + "(\(most.what))" + (wrong.isEmpty ? "" : ": " + wrong.prefix(4).joined(separator: ", ")))
     }
 
-    /// Tomo's sign-off never wraps inside itself, and the sleepy line ends with it.
+    /// The least a piece of the front's label may shrink to fit it: below this it stops reading as the label's size.
+    static let readable: CGFloat = 0.8
+    /// The target packs the iPhone app leaves out of its bundle (`ios-demo/scripts/strip-packs.sh`, the same list): on
+    /// an iPhone's card, the check reports how far their label shrinks instead of holding it to `readable`.
+    static let notOnThePhone: Set<String> = ["es"]
+
+    /// Tomo's sign-off never wraps inside itself, and the sleepy line ends with it; on the front as drawn, each piece
+    /// of the label (a quiet week's "Zz…" and the sign-off, an awake week's word) fits it on one line, at `readable` of
+    /// its size or more.
     static func signOff(_ check: (Bool, String) -> Void) {
         let lang = TomoLanguages.shared
-        var count = 0, wrong: [String] = []
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tomo-postcard-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        var count = 0, worst: (scale: CGFloat, what: String) = (1, ""), wrong: [String] = []
+        var off: (scale: CGFloat, what: String) = (1, "")
         for pack in lang.targets {
             guard let lines = pack.postcard else { continue }
             // Its words (the front and the message on the back) and what they mean in each interface (the gloss under
@@ -195,26 +206,51 @@ public enum TomoPostcardCheck {
                     wrong.append("\(pack.id): \"\(asleep)\" wraps as " + words.joined(separator: " / "))
                 }
             }
-            // The front shows the target pack's own words: as one piece, the sign-off fits the narrowest label with
-            // no more shrinking than the flow allows a word, so it's never cut.
-            for place in cards {
-                let label = TomoPostcardFront.label(place.size, portrait: place.portrait)
-                let width = TomoCheck.textWidth(lines.bye.say, size: label.size, weight: .semibold, design: .rounded, scale: 2)
-                if width * TomoWordFlow.minScale > label.width {
-                    wrong.append("\(pack.id) on \(place.name): \"\(lines.bye.say)\" " + String(format: "%.0f in %.0f pt", width, label.width))
+            // The front shows the target pack's own words, on an awake week's card and a quiet one's.
+            guard let ui = lang.learners.first(where: { $0.id != pack.id }) ?? lang.learners.first else { continue }
+            let fronts = weeks(ui, pack: pack, directory: dir.appendingPathComponent(pack.id)).dropFirst()
+            for card in fronts {
+                for place in cards {
+                    let label = TomoPostcardFront.label(place.size, portrait: place.portrait)
+                    let laid = TomoTextProbe.render(TomoPostcardFront(card: card, look: .mascot, material: .own,
+                                                                      portrait: place.portrait, live: false),
+                                                    size: place.size)
+                    for (i, word) in TomoWordFlow.words(card.word).enumerated() {
+                        count += 1
+                        let what = "\(pack.id) on \(place.name)"
+                        guard let piece = laid["word:\(i)"] else {
+                            wrong.append("\(what): \"\(word)\" isn't drawn")
+                            continue
+                        }
+                        let scale = min(1, piece.drawn.width / max(piece.ideal.width, 1))
+                        if place.portrait && notOnThePhone.contains(pack.id) {
+                            if scale < off.scale { off = (scale, "\"\(word)\", \(what)") }
+                            continue
+                        }
+                        if scale < worst.scale { worst = (scale, "\"\(word)\", \(what)") }
+                        if scale < readable || piece.drawn.width > label.width + 0.5 {
+                            wrong.append("\(what): \"\(word)\" " + String(format: "%.0f pt in %.0f, at %.2f of its size",
+                                                                         piece.ideal.width, label.width, scale))
+                        }
+                    }
                 }
             }
         }
         check(count > 0 && wrong.isEmpty,
-              "postcard: Tomo's sign-off is one piece in every pack and translation, fits the front's label, and ends the "
-              + "sleepy line, which breaks only before it (\(count))"
+              "postcard: Tomo's sign-off is one piece in every pack and translation and ends the sleepy line, which "
+              + "breaks only before it; on the front as drawn, each piece of the label fits it on one line at "
+              + String(format: "%.1f", readable) + " of its size or more (\(count)); the smallest is "
+              + String(format: "%.2f", worst.scale) + (worst.what.isEmpty ? "" : " (\(worst.what))")
+              + (off.what.isEmpty ? "" : "; not on the iPhone, so only reported: " + String(format: "%.2f", off.scale)
+                 + " (\(off.what))")
               + (wrong.isEmpty ? "" : ": " + wrong.prefix(4).joined(separator: ", ")))
     }
 }
 
 // MARK: - Reading the postcard as drawn
 
-/// Test runs only: with one in the environment, the views marked `tomoProbe(_:)` (the back's facts, their cells) report
+/// Test runs only: with one in the environment, the views marked `tomoProbe(_:)` (the back's facts and their cells, the
+/// word flow's words) report
 /// how they were laid out, so a check reads the card as SwiftUI draws it, not the numbers that went into it.
 final class TomoTextProbe: @unchecked Sendable {
     struct Laid {
