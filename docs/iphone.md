@@ -41,7 +41,8 @@ it is. Within 24 hours, the time alone ("Back at 04:58", "Back 04:58" beside the
 off, the short weekday with the time ("Back Wed 04:58" / 「水 4:58にもどってきます」), and beside the
 date the day alone ("Back Wed"); from seven days on, the date alone everywhere ("Back 12/21" /
 「12/21にもどってきます」). Every line naming a day fits an SE's small widget whole
-(`fitsTheSmallWidget`). So a line is right whenever it's read, and nothing changes at midnight. The app's
+(`fitsTheSmallWidget`), and the medium widget, which wraps the line, breaks Japanese only before the verb, never
+inside 「もどってきます」 (word joiners, `wrapsWholeOnTheMedium`). So a line is right whenever it's read, and nothing changes at midnight. The app's
 own resting card is drawn as it's read, so it keeps "Back tomorrow, 04:58" (`backText`).
 The app writes the glance again on a new time zone (`NSSystemTimeZoneDidChange`, after
 `NSTimeZone.resetSystemTimeZone()`), but only once it runs: until then, a time alone is in the old

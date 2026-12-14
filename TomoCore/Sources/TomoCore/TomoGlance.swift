@@ -126,10 +126,20 @@ public struct TomoGlance: Codable, Sendable, Hashable {
         return Self.line(ui.strings[later] == nil ? key : later, time: f.string(from: day), ui)
     }
 
-    /// `key`'s line in `ui` with `time` in it, one line without the pack's phrase marks; the time as the formatter
-    /// wrote it, so 「水 午前4:58」 keeps its space.
+    /// `key`'s line in `ui` with `time` in it, without the pack's phrase marks; the time as the formatter wrote it, so
+    /// 「水 午前4:58」 keeps its space. Where Japanese follows the time, the medium widget, which wraps the line, may
+    /// break it only before the verb, never inside it (「もどってき / ます」 was, #320's fix check): the time's first
+    /// phrase stays with it (「4:58に」) and the rest is one piece (「もどってきます」), through word joiners, as #326
+    /// keeps an age whole. They're never drawn or read out. Spaced text (English) wraps at its spaces, as before.
     @MainActor private static func line(_ key: String, time: String, _ ui: LearnerPack) -> String {
-        TomoLineBreaks.spoken(ui(key)).replacingOccurrences(of: "{time}", with: time)
+        let words = ui(key)
+        guard let at = words.range(of: "{time}"), words[at.upperBound...].contains(where: TomoLineBreaks.isWide) else {
+            return TomoLineBreaks.spoken(words).replacingOccurrences(of: "{time}", with: time)
+        }
+        let after = TomoLineBreaks.phrases(String(words[at.upperBound...])), join = String(TomoLineBreaks.join)
+        func whole(_ s: String) -> String { s.map(String.init).joined(separator: join) }
+        return TomoLineBreaks.spoken(String(words[..<at.lowerBound])) + time + join + whole(after.first ?? "")
+            + whole(after.dropFirst().joined())
     }
 
     /// When Tomo's back, for the inline widget beside the date (#301): `backLine` in its own short words, so it fits
@@ -281,6 +291,7 @@ public struct TomoGlance: Codable, Sendable, Hashable {
         followsTheClock(check)
         fitsBesideTheDate(check)
         fitsTheSmallWidget(check)
+        wrapsWholeOnTheMedium(check)
         turnsWhenDue(check)
         neverSaysTomorrow(check)
         TomoGame.restLinesSelfTest(check)
@@ -314,7 +325,7 @@ public struct TomoGlance: Codable, Sendable, Hashable {
     /// The time an inline line gives, as `decidedBeside` puts it in `ui`'s words ("Back 10:58 PM" → "10:58 PM"), with
     /// ICU's narrow no-break space before AM or PM as a plain one. Nil if the line isn't one that gives a time.
     private static func timeBeside(_ line: String?, _ ui: String) -> String? {
-        guard let line, let words = decidedBeside[ui], line.hasPrefix(words.before), line.hasSuffix(words.after),
+        guard let line = line.map({ String($0.filter { $0 != TomoLineBreaks.join }) }), let words = decidedBeside[ui], line.hasPrefix(words.before), line.hasSuffix(words.after),
               line.count > words.before.count + words.after.count else { return nil }
         return String(line.dropFirst(words.before.count).dropLast(words.after.count))
             .replacingOccurrences(of: "\u{202F}", with: " ")
@@ -440,6 +451,59 @@ public struct TomoGlance: Codable, Sendable, Hashable {
                              : "cut: " + cut.joined(separator: ", ")))
     }
 
+    /// The medium widget's text beside Tomo: the widget less its 16 pt margins, Tomo (120 pt) and the 14 pt between,
+    /// on an SE (321 pt) up to a Pro Max (364 pt).
+    static let mediumRooms: ClosedRange<CGFloat> = (321 - 166)...(364 - 166)
+    /// The words each ui pack's lines keep whole, written out here: the verb Tomo comes back with.
+    static let keptWhole = ["ja": ["もどってきます", "もどる"]]   // text-ok: the decided verbs, the check's expectation
+
+    /// The medium Home Screen widget, the one that wraps Tomo's line (two lines at 14 pt), never breaks a word (#320's
+    /// fix check): written Monday at 22:00 and back from that evening to nine days on, on a 24- and a 12-hour clock, in
+    /// every ui pack, at every width the medium widget's text has, each break falls between words, and never inside
+    /// a verb in `keptWhole` (「もどってき / ます」 was broken there on a 12-hour clock). Wrapped by CoreText's line
+    /// breaker, which SwiftUI's Text uses (`TomoLargeTextCheck.lines`).
+    @MainActor private static func wrapsWholeOnTheMedium(_ check: (Bool, String) -> Void) {
+        let written = checkMoment(hour: 22, minute: 0)
+        var broken: [String] = [], count = 0, wrapped = 0
+        for ui in TomoLanguages.shared.learners {
+            for hourCycle: Locale.HourCycle in [.zeroToTwentyThree, .oneToTwelve] {
+                for days in 0...9 {
+                    for hour in [4, 10, 12, 22] where days > 0 || hour == 22 {
+                        var g = placeholder
+                        g.set(counts: false, until: checkMoment(days: days, hour: hour, minute: 58), ui,
+                              hourCycle: hourCycle, written: written)
+                        let shown = String(g.line.filter { $0 != TomoLineBreaks.join })
+                        let kept = (keptWhole[ui.id] ?? []).flatMap { word in
+                            shown.ranges(of: word).map { shown.distance(from: shown.startIndex, to: $0.lowerBound)
+                                ..< shown.distance(from: shown.startIndex, to: $0.upperBound) }
+                        }
+                        count += 1
+                        for width in stride(from: mediumRooms.lowerBound, through: mediumRooms.upperBound, by: 1) {
+                            let lines = TomoLargeTextCheck.lines(g.line, size: 14, weight: 0.3, width: width)
+                                .map { String($0.filter { $0 != TomoLineBreaks.join }) }
+                            guard lines.count > 1 else { continue }
+                            wrapped += 1
+                            var at = 0
+                            for (line, next) in zip(lines, lines.dropFirst()) {
+                                at += line.count
+                                let mid = kept.contains { $0.lowerBound < at && at < $0.upperBound }
+                                    || (line.last.map { !$0.isWhitespace && !TomoLineBreaks.isWide($0) } ?? false
+                                        && next.first.map { !$0.isWhitespace && !TomoLineBreaks.isWide($0) } ?? false)
+                                if mid {
+                                    broken.append("\(ui.id) at \(Int(width)) pt: " + lines.map { "\"\($0)\"" }.joined(separator: " / "))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        check(count > 0 && wrapped > 0 && broken.isEmpty,
+              "the medium Home Screen widget wraps Tomo's \(count) lines only between words, at every width from an SE "
+              + "to a Pro Max (\(wrapped) wrapped), never inside 「もどってきます」 or 「もどる」: "   // text-ok: names the kept verbs
+              + (broken.isEmpty ? "none broken" : "broken: " + Array(Set(broken)).sorted().prefix(8).joined(separator: ", ")))
+    }
+
     /// A widget's timeline (`timeline(from:)`) has Tomo want to play when its words come due, and changes nothing
     /// before then: no entry at midnight, since no line says "tomorrow" (#320). One asked for later starts with the
     /// glance as it stands then, which is what `at` gives; a glance with no time has one entry. At set moments, so
@@ -522,7 +586,9 @@ public struct TomoGlance: Codable, Sendable, Hashable {
                 "ja": [.zeroToTwentyThree: ("12/21にもどってきます", "12/21にもどる"),   // text-ok: the decided lines
                        .oneToTwelve: ("12/21にもどってきます", "12/21にもどる")]]),   // text-ok: the decided lines
         ]
-        func plain(_ line: String) -> String { line.replacingOccurrences(of: "\u{202F}", with: " ") }
+        func plain(_ line: String) -> String {
+            String(line.filter { $0 != TomoLineBreaks.join }).replacingOccurrences(of: "\u{202F}", with: " ")
+        }
         let written = checkMoment(hour: 22, minute: 0)
         // The reads, on the device's clock: 23:00 that evening, 00:01 the next day, 00:01 the day after.
         let reads = [("23:00", checkMoment(hour: 23, minute: 0)), ("00:01", checkMoment(days: 1, hour: 0, minute: 1)),
