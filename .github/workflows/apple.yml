@@ -1,6 +1,6 @@
 name: Apple
 
-# The Apple side of the full check (#55; docs/automated-tests.md): TomoCore's tests, the Mac and iPhone apps built
+# The Apple side of the full check (#55; docs/verification.md): TomoCore's tests, the Mac and iPhone apps built
 # unsigned with their privacy manifests checked, and the iPhone's UI journeys on a simulator. GitHub's macOS runners are free for this public repository;
 # still, draft PRs skip these jobs (SERP's CI standard), and they run once the PR is ready for review, on every push
 # after that, and on main. No secrets: nothing here signs, uploads, or talks to iCloud. The builds are unsigned
