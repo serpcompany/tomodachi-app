@@ -15,10 +15,12 @@ import SwiftUI
 public enum TomoPostcardCheck {
     /// The cards the checks lay out. Standing up, the iPhone's, inside Together's side padding: on an SE with Display
     /// Zoom (320 pt, the narrowest iPhone), an SE and a Pro Max (440 pt). Lying down, the Mac's window at its widest, the
-    /// picture to share, and a narrow card (300 pt), below anything the Mac shows.
-    static var cards: [(name: String, size: CGSize, portrait: Bool)] {
-        func card(_ name: String, _ width: CGFloat, portrait: Bool) -> (name: String, size: CGSize, portrait: Bool) {
-            (name, CGSize(width: width, height: width / TomoPostcardView.ratio(portrait: portrait)), portrait)
+    /// picture to share, and a narrow card (300 pt), below anything the Mac shows. On the Mac's window and the picture to
+    /// share, every fact fits at full size (`atFull`), so the Mac's card looks as it did before the shared size.
+    static var cards: [(name: String, size: CGSize, portrait: Bool, atFull: Bool)] {
+        func card(_ name: String, _ width: CGFloat, portrait: Bool, atFull: Bool = false)
+            -> (name: String, size: CGSize, portrait: Bool, atFull: Bool) {
+            (name, CGSize(width: width, height: width / TomoPostcardView.ratio(portrait: portrait)), portrait, atFull)
         }
         let inside = { (phone: CGFloat) in phone - 2 * TomoTogetherScreen.phonePadding }
         return [
@@ -26,8 +28,9 @@ public enum TomoPostcardCheck {
             card("an SE", inside(TomoLargeTextCheck.phone), portrait: true),
             card("a Pro Max", inside(440), portrait: true),
             card("a narrow card", 300, portrait: false),
-            card("the Mac", TomoTogetherScreen.macPostcardWidth, portrait: false),
-            card("the picture to share", TomoPostcardImage.width - 2 * TomoPostcardImage.margin, portrait: false),
+            card("the Mac", TomoTogetherScreen.macPostcardWidth, portrait: false, atFull: true),
+            card("the picture to share", TomoPostcardImage.width - 2 * TomoPostcardImage.margin, portrait: false,
+                 atFull: true),
         ]
     }
 
@@ -86,6 +89,9 @@ public enum TomoPostcardCheck {
                     let layout = TomoPostcardBack.FactsLayout(card: card, size: place.size, portrait: place.portrait, bold: bold)
                     let scale = layout.size / layout.full
                     if scale < worst.scale { worst = (scale, what) }
+                    if place.atFull && layout.size < layout.full {
+                        wrong.append("\(what): the facts are at " + String(format: "%.2f", scale) + " of full, not full size")
+                    }
                     let laid = TomoTextProbe.render(TomoPostcardBack(card: card, portrait: place.portrait), size: place.size,
                                                     bold: bold)
                     let edge = place.size.width * TomoPostcardBack.FactsLayout.padding(place.portrait)
@@ -126,7 +132,8 @@ public enum TomoPostcardCheck {
         }
         check(count > 0 && wrong.isEmpty && worst.scale > TomoPostcardBack.FactsLayout.minScale,
               "postcard: the back as drawn sets every fact in one size, a column wide, and none shrinks alone, in every "
-              + "interface on the iPhone and the Mac, with Bold Text on and off (\(count)); the smallest is " + String(format: "%.2f", worst.scale)
+              + "interface on the iPhone and the Mac (at full size on the Mac and the picture to share), with Bold Text on and off "
+              + "(\(count)); the smallest is " + String(format: "%.2f", worst.scale)
               + " of full" + (worst.what.isEmpty ? "" : " (\(worst.what))") + ", and the tightest fact has "
               + String(format: "%.1f", spare) + " pt to spare"
               + (wrong.isEmpty ? "" : ": " + wrong.prefix(4).joined(separator: ", ")))

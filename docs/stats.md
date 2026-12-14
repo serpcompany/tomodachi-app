@@ -146,6 +146,6 @@ check each pillar's birthdays up to 3さい, and the diary's birthday lines (`To
 `TomoPostcardCheck.swift` draws the postcard (a big week, a level-up and a quiet week, and a brand-new Tomo's first)
 in every interface, on an SE with and without Display Zoom, a Pro Max, a narrow card, the Mac's window and the
 picture to share, with Bold Text on and off, and reads each piece of text as SwiftUI laid it out: every fact is set
-at the size they share, a column wide, unshrunk and on the card; the first postcard's fact wraps in 5 lines at most;
+at the size they share (full size on the Mac's window and the picture to share), a column wide, unshrunk and on the card; the first postcard's fact wraps in 5 lines at most;
 each piece of the front's label fits on one line at 0.8 of its size or more. Snapshots: `TOMO_OPEN_WINDOW=together` with a `seed-progress.py --history`
 folder ([debug-flags.md](debug-flags.md)).
