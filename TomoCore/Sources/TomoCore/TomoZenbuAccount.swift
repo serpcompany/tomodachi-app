@@ -1,12 +1,20 @@
+import AuthenticationServices
 import CryptoKit
 import Foundation
 import os
 
 // MARK: - The learner's Zenbu account on this device (#294)
 //
-// Signing in to Zenbu (an emailed code today; Google and Apple are #312), signing out, and whether the account
-// includes sync, for the card at the top of Settings (TomoZenbuCard). The rules, which the self-test checks:
+// Signing in to Zenbu (with Apple, Google, or an emailed code), signing out, and whether the account includes sync,
+// for the card at the top of Settings (TomoZenbuCard). The rules, which the self-test checks:
 //
+// - **Apple and Google sign in with Zenbu's nonce** (#312), fetched when the learner taps, used once: Google's page
+//   gets it as it is (with PKCE, TomoZenbuGoogle), Apple gets its SHA-256, and Zenbu gets the raw nonce back with the
+//   provider's ID token. Apple's button shows only on the iPhone in a build with the product's bundle ID (Apple's
+//   capability is the App ID's, and the Mac's Developer ID build can't have it until #108); elsewhere a note says so.
+//   One way in runs at a time, and an answer for a sheet that was closed is dropped (`attempt`): Google's code isn't
+//   exchanged, and nothing reaches Zenbu. A learner who backs out of Apple's or Google's sheet is back where they
+//   were, with no message.
 // - **The session token is a secret.** It's kept in the Keychain (`Keychain.Access.afterFirstUnlock`: this device
 //   only, readable after the first unlock, in the data protection keychain on the Mac too), in an item for its data
 //   folder (`TomoZenbuKeychainTokens.key`), so a TOMO_DATA_DIR run never drops the app's session, sent only to `/v1/auth`,
@@ -41,8 +49,36 @@ public final class TomoZenbuAccount: ObservableObject {
     /// Wrong codes in a row before the code sheet asks for a new one (the service stops at 5 too).
     public nonisolated static let maxTries = 5
 
-    /// How the account signed in: an emailed code today (Google and Apple come with #312, with their words).
-    public enum Method: String, Codable, Sendable { case email }
+    /// How the account signed in (the account's rows say it: `zenbu.with.<method>`).
+    public enum Method: String, Codable, Sendable { case email, apple, google }
+
+    /// What the sign-in sheet has where Sign in with Apple goes: its button on the iPhone, in a build with the product's
+    /// bundle ID; a note in a Debug build (`.debug`, an App ID without the capability) and in the Mac's beta (Developer
+    /// ID, which Apple doesn't let sign in with Apple; #108).
+    public enum Apple: Sendable, Equatable {
+        case button, debugNote, macNote
+
+        /// This build's: by its bundle ID, on this device.
+        public static func here(bundleID: String = Bundle.main.bundleIdentifier ?? "") -> Apple {
+            bundleID.hasSuffix(".debug") ? .debugNote : release
+        }
+
+        /// A Release build's, with the product's bundle ID: the button on the iPhone, the beta's note on the Mac.
+        public static var release: Apple {
+            #if os(iOS)
+            .button
+            #else
+            .macNote
+            #endif
+        }
+    }
+
+    /// Opens a provider's sign-in page in the system's web sign-in sheet, and gives back the address it returned to,
+    /// whose scheme is `scheme` (WebAuthenticationSession in the app).
+    public typealias Browser = @MainActor (_ page: URL, _ scheme: String) async throws -> URL
+    /// Asks Apple to sign the learner in, for the nonce's SHA-256: Apple's identity token, and the learner's name the
+    /// first time they sign in to the app (AuthorizationController in the app).
+    public typealias Authorize = @MainActor (_ hashedNonce: String) async throws -> (token: String, name: TomoZenbuAPI.Name?)
 
     /// What this device keeps: `zenbu-account.json` in the data folder.
     public struct Saved: Codable, Equatable, Sendable {
@@ -82,6 +118,8 @@ public final class TomoZenbuAccount: ObservableObject {
         public var tries = 0
         /// A request is out: its button waits.
         public var busy = false
+        /// Apple or Google is signing the learner in: its button waits, and the others with it.
+        public var waiting: Method?
         public var locked: Bool { tries >= TomoZenbuAccount.maxTries }
     }
 
@@ -102,6 +140,10 @@ public final class TomoZenbuAccount: ObservableObject {
 
     /// The service, or nil in a build without one.
     public let service: URL?
+    /// The Google client ID to sign in with, or nil: no Google button.
+    public let google: String?
+    /// Sign in with Apple's button, or the note in its place.
+    public let apple: Apple
     private let session: URLSession
     private let tokens: TomoZenbuTokenStore
     /// Sessions signed out here that Zenbu hasn't heard about yet, one per line.
@@ -118,10 +160,12 @@ public final class TomoZenbuAccount: ObservableObject {
     private static let log = Logger(subsystem: "com.zenbujapanese.tomo", category: "zenbu")
 
     public init(service: URL?, tokens: TomoZenbuTokenStore, signingOut: TomoZenbuTokenStore, directory: URL,
-                session: URLSession? = nil,
+                session: URLSession? = nil, google: String? = TomoZenbuService.googleClientID, apple: Apple = .here(),
                 language: @escaping () -> String = { TomoLanguages.shared.learner.id },
                 now: @escaping () -> Date = Date.init) {
         self.service = service
+        self.google = google
+        self.apple = apple
         self.session = session ?? TomoZenbuAPI.session()
         self.tokens = tokens
         self.signingOut = signingOut
@@ -141,7 +185,8 @@ public final class TomoZenbuAccount: ObservableObject {
     }
 
     /// The app's account: this build's service, the Keychain, the data folder. In a Debug build with
-    /// TOMO_ZENBU_STAND_IN, the stand-in, a token in memory, and the state its words ask for (TomoZenbuStandIn).
+    /// TOMO_ZENBU_STAND_IN, the stand-in (Apple and Google too), a token in memory, and the state its words ask for
+    /// (TomoZenbuStandIn).
     private static func forThisApp() -> TomoZenbuAccount {
         #if DEBUG
         if let words = TomoZenbuStandIn.words {
@@ -157,7 +202,10 @@ public final class TomoZenbuAccount: ObservableObject {
             seed.ended = words.contains("ended")
             Self.write(seed, to: TomoStore.directory)
             let account = TomoZenbuAccount(service: TomoZenbuStandIn.url, tokens: tokens, signingOut: signingOut,
-                                           directory: TomoStore.directory)
+                                           directory: TomoStore.directory,
+                                           google: TomoZenbuService.googleClientID ?? TomoZenbuStandIn.googleClient,
+                                           apple: words.contains("apple") ? .release : .here())
+            account.standInProviders = true
             account.openFromEnvironment()
             return account
         }
@@ -180,14 +228,21 @@ public final class TomoZenbuAccount: ObservableObject {
     }
 
     #if DEBUG
-    /// TOMO_ZENBU_OPEN opens a sheet for screenshots: `signIn`, `code`, `codeError` (a wrong code), `checking`, or
-    /// `signOut` (docs/debug-flags.md).
+    /// Apple and Google are the stand-in's (TomoZenbuStandIn), whatever the sheet passes: the app run with
+    /// TOMO_ZENBU_STAND_IN never opens their real pages.
+    private var standInProviders = false
+
+    /// TOMO_ZENBU_OPEN opens a sheet for screenshots: `signIn`, `code`, `codeError` (a wrong code), `checking`,
+    /// `checkingGoogle` (back from Google), `googleError` (Zenbu refused Google's account), or `signOut`
+    /// (docs/debug-flags.md).
     private func openFromEnvironment() {
         switch ProcessInfo.processInfo.environment["TOMO_ZENBU_OPEN"] {
         case "signIn": flow = Flow()
         case "code": flow = Flow(step: .code, email: TomoZenbuStandIn.learner)
         case "codeError": flow = Flow(step: .code, email: TomoZenbuStandIn.learner, error: "zenbu.error.wrongCode", tries: 1)
         case "checking": flow = Flow(step: .checking, email: TomoZenbuStandIn.learner)
+        case "checkingGoogle": flow = Flow(step: .checking, waiting: .google)
+        case "googleError": flow = Flow(error: "zenbu.error.unverified")
         case "signOut": confirmingSignOut = saved.account != nil
         default: break
         }
@@ -240,12 +295,14 @@ public final class TomoZenbuAccount: ObservableObject {
     /// Opens the sign-in sheet.
     public func connect() {
         farewell = false
+        attempt += 1
         flow = Flow()
     }
 
-    /// Closes the sheet. Not while the code is being checked: that sheet has no Cancel.
+    /// Closes the sheet. Not while the sign-in is being checked: that sheet has no Cancel.
     public func cancel() {
         guard flow?.step != .checking else { return }
+        attempt += 1
         flow = nil
     }
 
@@ -257,7 +314,7 @@ public final class TomoZenbuAccount: ObservableObject {
     /// Asks Zenbu to email a code, then shows the code step.
     public func sendCode(to text: String) async {
         let email = text.trimmingCharacters(in: .whitespaces)
-        guard let api, var f = flow, f.step == .email, !f.busy, Self.isEmail(email) else { return }
+        guard let api, var f = flow, f.step == .email, !f.busy, f.waiting == nil, Self.isEmail(email) else { return }
         f.busy = true
         f.error = nil
         flow = f
@@ -297,8 +354,7 @@ public final class TomoZenbuAccount: ObservableObject {
         flow = Flow(email: f.email)
     }
 
-    /// Signs in with the code; then asks once whether the account includes sync, still on "Signing in…", so the card
-    /// and Tomo's reaction are right the first time.
+    /// Signs in with the code (`finish`).
     public func submit(code text: String) async {
         let code = text.filter(\.isNumber)
         guard let api, var f = flow, f.step == .code, !f.busy, !f.locked, code.count == 6 else { return }
@@ -307,11 +363,7 @@ public final class TomoZenbuAccount: ObservableObject {
         f.info = nil
         flow = f
         do {
-            let answer = try await api.signIn(email: f.email, code: code)
-            signedIn(session: answer.session, user: answer.user, method: .email)
-            await check()
-            flow = nil
-            react(card == .noSync ? .noSync : .linked)
+            await finish(try await api.signIn(email: f.email, code: code), method: .email)
         } catch {
             var back = f
             back.step = .code
@@ -324,9 +376,104 @@ public final class TomoZenbuAccount: ObservableObject {
         }
     }
 
-    /// What the learner reads when a request fails: a ui key, by the service's `error.code`.
-    public static func message(for error: Error) -> String {
-        guard let failure = error as? TomoZenbuAPI.Failure else { return "zenbu.error.other" }
+    // MARK: Signing in with Apple or Google
+
+    /// Signs in with Google: Zenbu's nonce, Google's page in `browser` (the stand-in's, with TOMO_ZENBU_STAND_IN), the
+    /// code it returns exchanged for Google's ID token, and that token to Zenbu.
+    public func signInWithGoogle(browser: @escaping Browser) async {
+        guard let google else { return }
+        var browser = browser
+        #if DEBUG
+        if standInProviders { browser = TomoZenbuStandIn.google }
+        #endif
+        let sign = TomoZenbuGoogle(clientID: google, session: session)
+        await signIn(with: .google) { nonce, checking in
+            let attempt = sign.attempt(nonce: nonce)
+            let back = try await browser(attempt.url, sign.scheme)
+            try checking()
+            return (try await sign.idToken(from: back, for: attempt), nil)
+        }
+    }
+
+    /// Signs in with Apple: Zenbu's nonce, its SHA-256 to Apple through `authorize` (the stand-in's, with
+    /// TOMO_ZENBU_STAND_IN), and Apple's identity token to Zenbu with the raw nonce, and the learner's name the first
+    /// time.
+    public func signInWithApple(authorize: @escaping Authorize) async {
+        guard apple == .button else { return }
+        var authorize = authorize
+        #if DEBUG
+        if standInProviders { authorize = TomoZenbuStandIn.apple }
+        #endif
+        await signIn(with: .apple) { nonce, _ in try await authorize(Self.hashed(nonce)) }
+    }
+
+    /// Apple's nonce: the SHA-256 of Zenbu's, in lower-case hex, which Apple puts in its token for Zenbu to check.
+    public nonisolated static func hashed(_ nonce: String) -> String {
+        SHA256.hash(data: Data(nonce.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// The name Apple gave, or nil when it gave none (every sign-in after the first).
+    public nonisolated static func name(_ parts: PersonNameComponents?) -> TomoZenbuAPI.Name? {
+        let first = parts?.givenName?.trimmingCharacters(in: .whitespaces)
+        let last = parts?.familyName?.trimmingCharacters(in: .whitespaces)
+        let name = TomoZenbuAPI.Name(firstName: first?.isEmpty == false ? first : nil,
+                                     lastName: last?.isEmpty == false ? last : nil)
+        return name.firstName == nil && name.lastName == nil ? nil : name
+    }
+
+    /// One sheet's sign-in, counted so an answer for a sheet that was closed (or closed and opened again) is dropped.
+    private var attempt = 0
+
+    /// A sign-in with a provider, from the email step: the nonce, the provider's token (`token` calls `checking` once
+    /// its own sheet is done: the step is "Signing in…" from then on, or it throws if this sheet was closed meanwhile),
+    /// then Zenbu. Backing out of Apple's or Google's sheet goes back to the email step without a word; anything else
+    /// says what went wrong there.
+    private func signIn(with method: Method,
+                        token: @MainActor (_ nonce: String, _ checking: @escaping @MainActor () throws -> Void)
+                            async throws -> (token: String, name: TomoZenbuAPI.Name?)) async {
+        guard let api, var f = flow, f.step == .email, !f.busy, f.waiting == nil,
+              let provider = TomoZenbuAPI.Provider(rawValue: method.rawValue) else { return }
+        attempt += 1
+        let mine = attempt
+        f.waiting = method
+        f.error = nil
+        f.info = nil
+        flow = f
+        func current() -> Bool { attempt == mine && flow != nil }
+        let checking: @MainActor () throws -> Void = { [weak self] in
+            guard let self, self.attempt == mine, self.flow != nil else { throw CancellationError() }
+            self.flow?.step = .checking
+        }
+        do {
+            let nonce = try await api.nonce()
+            guard current() else { return }
+            let given = try await token(nonce, checking)
+            try checking()
+            await finish(try await api.signIn(provider: provider, idToken: given.token, nonce: nonce, name: given.name),
+                         method: method)
+        } catch {
+            guard current() else { return }
+            var back = Flow(email: f.email)
+            if !Self.isCancel(error) { back.error = Self.message(for: error, method: method) }
+            flow = back
+        }
+    }
+
+    /// The learner backed out: of Apple's sheet, Google's web sheet, or Google's own page.
+    public nonisolated static func isCancel(_ error: Error) -> Bool {
+        if error is CancellationError { return true }
+        if (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin { return true }
+        return (error as? ASAuthorizationError)?.code == .canceled
+    }
+
+    // MARK: Signed in
+
+    /// What the learner reads when signing in fails: a ui key, by the service's `error.code`. Apple and Google failing
+    /// on their side ask to try again.
+    public static func message(for error: Error, method: Method = .email) -> String {
+        guard let failure = error as? TomoZenbuAPI.Failure else {
+            return method == .email ? "zenbu.error.other" : "zenbu.error.tryAgain"
+        }
         switch failure {
         case .unreachable: return "zenbu.error.offline"
         case .refused(let status, let code):
@@ -336,11 +483,24 @@ public final class TomoZenbuAccount: ObservableObject {
             case "too_many_attempts": return "zenbu.error.tooManyTries"
             case "email_unavailable": return "zenbu.error.noEmail"
             case "account_not_linked", "oauth_link_error": return "zenbu.error.otherWay"
-            case "invalid_email", "validation_error": return "zenbu.error.badEmail"
+            case "invalid_email": return "zenbu.error.badEmail"
+            case "validation_error": return method == .email ? "zenbu.error.badEmail" : "zenbu.error.update"
+            case "invalid_nonce", "invalid_token": return "zenbu.error.tryAgain"
+            case "email_not_verified": return "zenbu.error.unverified"
+            case "unknown_client", "client_mismatch", "nonce_required": return "zenbu.error.update"
             default: return status == 429 ? "zenbu.error.wait" : "zenbu.error.other"
             }
         case .unreadable: return "zenbu.error.other"
         }
+    }
+
+    /// Signed in: kept, then asked once whether the account includes sync, still on "Signing in…", so the card and
+    /// Tomo's reaction are right the first time.
+    private func finish(_ answer: (session: String, user: TomoZenbuAPI.User), method: Method) async {
+        signedIn(session: answer.session, user: answer.user, method: method)
+        await check()
+        flow = nil
+        react(card == .noSync ? .noSync : .linked)
     }
 
     private func signedIn(session token: String, user: TomoZenbuAPI.User, method: Method) {

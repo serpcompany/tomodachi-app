@@ -496,6 +496,67 @@ final class TomodachiUITests: XCTestCase {
         record("signed out again", screenshot: app.screenshot())
     }
 
+    /// Signing in with Google, then with Apple (#312), from the sheet in the mockups' order: Apple's button, Google's,
+    /// then the email. Both are the stand-in's (TOMO_ZENBU_STAND_IN), never Google's page or Apple's sheet; `apple`
+    /// gives this Debug build the Release sheet, with Apple's button. Apple's account is a private relay address.
+    func testConnectZenbuWithGoogleThenApple() {
+        launch(tab: "settings", env: ["TOMO_ZENBU_STAND_IN": "1,apple"])
+        let connect = app.buttons["zenbu.connect"]
+        XCTAssertTrue(connect.waitForExistence(timeout: 20), "Tomo's card asks to connect")
+        connect.tap()
+        let apple = app.buttons["zenbu.apple"], google = app.buttons["zenbu.google"], email = app.textFields["zenbu.email"]
+        XCTAssertTrue(google.waitForExistence(timeout: 10), "the sheet offers Google")
+        XCTAssertTrue(apple.exists, "and Apple's button, in a Release sheet")
+        XCTAssertFalse(app.staticTexts["zenbu.appleNote"].exists, "with no note in its place")
+        XCTAssertEqual(google.label, ui("zenbu.signIn.google"))
+        XCTAssertEqual(apple.label, ui("zenbu.signIn.apple"), "Apple's button reads as one button, its own system one hidden")
+        let apples = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", ui("zenbu.signIn.apple")))
+        XCTAssertEqual(apples.count, 1, "VoiceOver can't reach Apple's own button, which would sign in without Zenbu's "
+                       + "nonce: \(apples.debugDescription)")
+        XCTAssertTrue(apple.frame.maxY <= google.frame.minY && google.frame.maxY <= email.frame.minY,
+                      "Apple, then Google, then the email: \(apple.frame), \(google.frame), \(email.frame)")
+        record("the sign-in sheet, with Apple", screenshot: app.screenshot())
+        google.tap()
+
+        let connected = app.staticTexts[ui("zenbu.card.connected.title")]
+        XCTAssertTrue(connected.waitForExistence(timeout: 15), "Google signed in: the card says it's connected")
+        XCTAssertTrue(google.waitForNonExistence(timeout: 10), "and the sheet closed")
+        func shows(_ address: String) -> Bool {
+            app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", address)).count > 0
+        }
+        XCTAssertTrue(shows("learner@example.com"), "Google's account shows")
+        record("connected with Google", screenshot: app.screenshot())
+
+        let signOut = app.buttons["zenbu.signOut"]
+        for _ in 0..<4 where !(signOut.exists && signOut.isHittable) { app.swipeUp() }
+        signOut.tap()
+        let sure = app.alerts.buttons[ui("zenbu.signOut")]
+        XCTAssertTrue(sure.waitForExistence(timeout: 10), "signing out asks first")
+        sure.tap()
+        for _ in 0..<4 where !connect.exists { app.swipeDown() }
+        XCTAssertTrue(connect.waitForExistence(timeout: 10), "signed out: the card asks to connect again")
+        connect.tap()
+        XCTAssertTrue(apple.waitForExistence(timeout: 10))
+        apple.tap()
+        XCTAssertTrue(connected.waitForExistence(timeout: 15), "Apple signed in")
+        XCTAssertTrue(shows("privaterelay.appleid.com"), "Apple's private relay address shows as it is")
+        record("connected with Apple", screenshot: app.screenshot())
+    }
+
+    /// A Debug build (`.debug`) can't sign in with Apple: the sheet says so where Apple's button would be, above Google.
+    func testADebugBuildsSheetSaysWhyAppleIsMissing() {
+        launch(tab: "settings", env: ["TOMO_ZENBU_STAND_IN": "1"])
+        let connect = app.buttons["zenbu.connect"]
+        XCTAssertTrue(connect.waitForExistence(timeout: 20))
+        connect.tap()
+        let note = app.staticTexts["zenbu.appleNote"], google = app.buttons["zenbu.google"]
+        XCTAssertTrue(note.waitForExistence(timeout: 10), "a note in Apple's place")
+        XCTAssertEqual(note.label, ui("zenbu.signIn.debugNote"))
+        XCTAssertFalse(app.buttons["zenbu.apple"].exists, "and no Apple button")
+        XCTAssertTrue(google.exists && note.frame.maxY <= google.frame.minY, "then Google")
+        record("the sign-in sheet in a Debug build", screenshot: app.screenshot())
+    }
+
     /// An account without sync (#294): the card says so plainly, with no price and nothing to buy, and Tomo is fine
     /// with it. Settings shows who's signed in, with nothing about syncing.
     func testAZenbuAccountWithoutSyncSaysSoPlainly() {
@@ -517,11 +578,12 @@ final class TomodachiUITests: XCTestCase {
         XCTAssertTrue(tomo.waitForExistence(timeout: 20))
         let report = try String(contentsOf: dir.appendingPathComponent("selftest.txt"), encoding: .utf8)
         let lines = report.split(separator: "\n")
-        XCTAssertEqual(lines.count, 6, report)
+        XCTAssertEqual(lines.count, 7, report)
         XCTAssertTrue(lines.allSatisfy { $0.hasPrefix("ok ") }, report)
         XCTAssertTrue(report.contains("group.com.zenbujapanese.tomo.debug")
                       && report.contains("com.zenbujapanese.tomo.debug.widgets")
-                      && report.contains("api-staging.zenbujapanese.com"), report)
+                      && report.contains("api-staging.zenbujapanese.com")
+                      && report.contains(".apps.googleusercontent.com"), report)
     }
 }
 

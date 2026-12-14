@@ -148,8 +148,11 @@ Set these in the app's environment (run the binary in `Tomodachi.app/Contents/Ma
   the app, never the real one, with its token in memory ([zenbu-account.md](zenbu-account.md)). Words,
   comma-separated: `1` starts signed out, and the code 123456 signs in (any other is wrong); `signedIn` starts
   signed in as learner@example.com; `nosync`, the account doesn't include sync; `ended`, signed out by Zenbu;
-  `offline`, no connection. An address starting `linked` signs in another way. `TOMO_ZENBU_OPEN=<sheet>` opens the sign-in
-  sheet at a step (`signIn`, `code`, `codeError` with a wrong code, `checking`) or asks to sign out (`signOut`), with
+  `offline`, no connection; `apple`, the sheet a Release build shows (Apple's button on the iPhone, the Mac's note).
+  Google and Apple are stood in too, never their real sheets: Google signs in as learner@example.com, Apple as a
+  private relay address. An address starting `linked` signs in another way. `TOMO_ZENBU_OPEN=<sheet>` opens the sign-in
+  sheet at a step (`signIn`, `code`, `codeError` with a wrong code, `checking`, `checkingGoogle`, `googleError` with
+  Zenbu refusing Google's account) or asks to sign out (`signOut`), with
   `TOMO_OPEN_WINDOW=settings` and `TOMO_SNAPSHOT_DIR` for screenshots. `TOMO_ZENBU_SERVICE_URL=<url>` points a Debug
   build at another service; signing in to a real one needs a person, never a test run.
 

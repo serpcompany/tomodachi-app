@@ -9,7 +9,7 @@ and Zenbu's side is the account API in `zenbujapanese-monorepo` (`docs/api/accou
 
 ## How it works
 
-Three files in TomoCore, so both apps get the same account:
+Four files in TomoCore, so both apps get the same account:
 
 - `TomoZenbuAPI.swift`: the service (`TomoZenbuService`, from Info.plist's `TomoZenbuServiceURL`)
   and its routes. Every request says `X-Zenbu-Client: tomodachi` and the learner's language; an
@@ -17,8 +17,12 @@ Three files in TomoCore, so both apps get the same account:
   isn't JSON counts as no connection.
 - `TomoZenbuAccount.swift`: the account on this device, what the card shows (`Card`), the sign-in
   flow (`Flow`) and what Tomo just reacted to (`Moment`). Its header lists the rules below.
+- `TomoZenbuGoogle.swift`: Google's OAuth for an iOS client, with PKCE and no SDK: the page's
+  address, and its return checked and exchanged for Google's ID token.
 - `TomoZenbuCard.swift`: draws them. The card is the first section of `TomoSettingsScreen`, and
-  `tomoZenbuSheets()` adds the sign-in sheet and the sign-out question.
+  `tomoZenbuSheets()` adds the sign-in sheet and the sign-out question. It hands the account the
+  system's sheets: `ASWebAuthenticationSession` for Google's page, `ASAuthorizationController` for
+  Apple.
 
 The card has four states: signed out (Tomo asks いっしょに？ and Connect opens the sheet), connected
 (the email and when it last checked with Zenbu, "Checked just now": until
@@ -28,11 +32,23 @@ includes it), no sync (the account doesn't include it), and signed out by Zenbu 
 own Tomo, drawn live. Once signed in, the account's rows sit under the card: who, how, Sync now
 (when sync is included) and Sign out.
 
-Signing in today is an emailed code: the email, then the 6-digit code, then "Signing in…" until
-Zenbu has said whether the account includes sync. A wrong code says so and counts; after five, or
-when Zenbu stops the code, the code field locks until a new code is sent. An address that signs in
-with Google or Apple is told so. Google and Apple themselves are
-[#312](https://github.com/serpcompany/tomodachi-app/issues/312); deleting the account is
+The sign-in sheet offers three ways in, in the mockups' order: Apple (or a note in its place),
+Google, then an emailed code. Each ends in "Signing in…" until Zenbu has said whether the account
+includes sync.
+
+- **Apple** (the iPhone only): Apple's own button, which the system draws in the device's language
+  (not always Tomodachi's). Zenbu's nonce (`/v1/auth/sign-in/nonce`), its SHA-256 to Apple,
+  then Apple's identity token to `/v1/auth/sign-in/social` with the nonce itself, and the learner's
+  name when Apple gives it (the first sign-in only). A private relay address is the account's email,
+  shown as it is.
+- **Google** (iPhone and Mac): Zenbu's nonce, Google's page in the system's web sign-in sheet (PKCE,
+  the nonce, a fresh state), its code exchanged for Google's ID token, and that token to Zenbu.
+- **An emailed code**: the email, then the 6-digit code. A wrong code says so and counts; after
+  five, or when Zenbu stops the code, the code field locks until a new code is sent. An address that
+  signs in another way is told so.
+
+Backing out of Apple's or Google's sheet goes back to the sheet without a word; Zenbu refusing says
+what to do (try again, an unverified email, or update the app). Deleting the account is
 [#313](https://github.com/serpcompany/tomodachi-app/issues/313).
 
 ## Invariants
@@ -47,10 +63,25 @@ with Google or Apple is told so. Google and Apple themselves are
   build setting (`TOMO_ZENBU_SERVICE_URL` in each `project.yml`), written into Info.plist;
   `TomoZenbuAccountTests` reads both Xcode projects, and the self-test checks which one a build has
   (`TomoIdentity`). A Debug build may point elsewhere with the environment.
+- **Apple's button only where Apple signs in.** Sign in with Apple needs the product's bundle ID
+  (`com.zenbujapanese.tomo`, the one Zenbu accepts from Tomodachi) and its entitlement, which
+  only the iPhone has (`com.apple.developer.applesignin`). A `.debug` build shows the mockups' note
+  in its place, and the Mac, a Developer ID build, its own note until
+  [#108](https://github.com/serpcompany/tomodachi-app/issues/108) (`TomoZenbuAccount.Apple`).
+- **Each build signs in with Google through its own client.** One Google iOS client per bundle ID,
+  Release's and Debug's, both in staging's `GOOGLE_CLIENT_IDS` (production has Release's): the
+  build setting `TOMO_GOOGLE_CLIENT_ID` in each `project.yml`, written into Info.plist. Google
+  returns only to the client's reversed scheme, which the web sign-in sheet catches, so no URL
+  scheme is registered. `TomoZenbuAccountTests` reads both Xcode projects; the self-test checks the
+  build has one.
+- **A nonce is used once, and an answer belongs to its sheet.** Each sign-in asks Zenbu for a new
+  nonce. Only one way in runs at a time, and an answer that comes after the sheet was closed (or
+  closed and opened again) is dropped: Google's code isn't exchanged, and nothing reaches Zenbu.
 - **The session token is a secret.** It's kept in the Keychain under `zenbu-session`, in this
   build's own Keychain service (its bundle ID); a run on another data folder (`TOMO_DATA_DIR`) gets
   an item of its own, so it never drops the build's session. Readable after the first unlock and on this device only (on the Mac, in the
-  data protection keychain), sent only to `/v1/auth`, and never logged or printed. The 15-minute
+  data protection keychain), sent only to `/v1/auth`, and never logged or printed. Nor are the nonce,
+  Google's code, verifier and tokens, or Apple's token: they live in memory for one sign-in. The 15-minute
   access token it buys stays in memory, used only while its session is the one signed in (one that
   arrives after signing out, or after another account signed in, is dropped), and is asked for again
   a minute before it expires, or once after a 401.
@@ -74,9 +105,13 @@ with Google or Apple is told so. Google and Apple themselves are
 
 The stand-in service (`TomoZenbuStandIn`, Debug only) answers on a host that can't resolve, inside
 the app, so a test never reaches Zenbu: `TOMO_ZENBU_STAND_IN` and `TOMO_ZENBU_OPEN`
-([debug-flags.md](debug-flags.md)). Its code is 123456. TomoCore's `TomoZenbuAccountTests` replay
-recorded answers through it, and the iPhone's journeys sign in with a code and sign out. Signing in
-to the real service (staging included) needs a person.
+([debug-flags.md](debug-flags.md)). Its code is 123456. It stands in for Apple and Google too:
+Google's page and token endpoint, and Apple's sheet, each checking what the real one does (the
+client and its scheme, PKCE, the nonce in the token). TomoCore's `TomoZenbuAccountTests` replay
+recorded answers through it, and the iPhone's journeys sign in with a code, with Google and with
+Apple. Signing in to the real service (staging included), and Google's and Apple's real sheets,
+need a person: Google on a Debug build on staging, Apple on a TestFlight build
+([#297](https://github.com/serpcompany/tomodachi-app/issues/297)).
 
 ## Planned
 

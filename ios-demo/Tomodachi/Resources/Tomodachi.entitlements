@@ -18,5 +18,12 @@
 	</array>
 	<key>aps-environment</key>
 	<string>development</string>
+	<!-- Sign in with Apple, to Zenbu (#312): the iPhone only (the Mac's Developer ID build can't have it, #108).
+	     Debug builds carry it too, so a device build registers it on the .debug App ID; their sheet shows a note in
+	     Apple's place all the same (TomoZenbuAccount.Apple). -->
+	<key>com.apple.developer.applesignin</key>
+	<array>
+		<string>Default</string>
+	</array>
 </dict>
 </plist>

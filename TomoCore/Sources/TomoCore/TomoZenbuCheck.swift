@@ -4,7 +4,8 @@ import Foundation
 //
 // The rules in TomoZenbuAccount.swift that need no service: how an answer is read, what's kept and how it's made to
 // agree with the Keychain at launch, whose sync state it is, what the card shows and Tomo says, when the card is
-// offered, what each refusal tells the learner, and that every word of it is in every interface pack. Run by the Mac's
+// offered, where Sign in with Apple is, what Apple and Google are sent, what each refusal tells the learner, and that
+// every word of it is in every interface pack. Run by the Mac's
 // self-test and by TomoCore's tests (TomoZenbuAccountTests, which also play whole sign-ins against recorded answers).
 
 extension TomoZenbuAccount {
@@ -13,17 +14,21 @@ extension TomoZenbuAccount {
         "zenbu.section", "zenbu.card.signedOut.title", "zenbu.card.signedOut.body", "zenbu.card.connect",
         "zenbu.card.connected.title", "zenbu.card.noSync.title", "zenbu.card.noSync.body", "zenbu.card.ended.title",
         "zenbu.card.ended.body", "zenbu.signInAgain", "zenbu.signedInAs", "zenbu.signedInWith", "zenbu.with.email",
+        "zenbu.with.apple", "zenbu.with.google",
         "zenbu.synced.now", "zenbu.synced.minutes", "zenbu.synced.earlier", "zenbu.syncing", "zenbu.syncNow",
         "zenbu.promise", "zenbu.signOut", "zenbu.signOut.more", "zenbu.signOut.title", "zenbu.signOut.body",
-        "zenbu.cancel", "zenbu.signIn.title", "zenbu.email.label", "zenbu.email.placeholder", "zenbu.email.send",
+        "zenbu.cancel", "zenbu.signIn.title", "zenbu.signIn.apple", "zenbu.signIn.google", "zenbu.signIn.or",
+        "zenbu.signIn.debugNote", "zenbu.signIn.macNote", "zenbu.email.label", "zenbu.email.placeholder", "zenbu.email.send",
         "zenbu.code.title", "zenbu.code.sent", "zenbu.code.label", "zenbu.code.submit", "zenbu.code.resend",
         "zenbu.code.resent", "zenbu.code.otherEmail", "zenbu.signingIn", "zenbu.error.wrongCode",
         "zenbu.error.codeExpired", "zenbu.error.tooManyTries", "zenbu.error.wait", "zenbu.error.badEmail",
-        "zenbu.error.offline", "zenbu.error.noEmail", "zenbu.error.otherWay", "zenbu.error.other",
+        "zenbu.error.offline", "zenbu.error.noEmail", "zenbu.error.otherWay", "zenbu.error.tryAgain",
+        "zenbu.error.unverified", "zenbu.error.update", "zenbu.error.other",
     ]
 
     public static func selfTest(_ check: (Bool, String) -> Void) {
         answers(check)
+        providers(check)
         keeping(check)
         showing(check)
         words(check)
@@ -58,17 +63,57 @@ extension TomoZenbuAccount {
             ("account_not_linked", 403, "zenbu.error.otherWay"), ("oauth_link_error", 401, "zenbu.error.otherWay"),
             ("invalid_email", 400, "zenbu.error.badEmail"), ("validation_error", 400, "zenbu.error.badEmail"),
             ("http_429", 429, "zenbu.error.wait"), ("internal", 500, "zenbu.error.other"),
-            ("unknown_client", 400, "zenbu.error.other"),
+            ("unknown_client", 400, "zenbu.error.update"), ("too_many_requests", 429, "zenbu.error.wait"),
         ]
-        let wrong = refusals.filter {
-            message(for: TomoZenbuAPI.Failure.refused(status: $0.1, code: $0.0)) != $0.2
-        }
+        // Apple's and Google's: a stale nonce or token asks to try again; an app the service doesn't take, to update.
+        let social: [(String, Int, String)] = [
+            ("invalid_nonce", 401, "zenbu.error.tryAgain"), ("invalid_token", 401, "zenbu.error.tryAgain"),
+            ("email_not_verified", 403, "zenbu.error.unverified"), ("client_mismatch", 403, "zenbu.error.update"),
+            ("oauth_link_error", 401, "zenbu.error.otherWay"), ("validation_error", 400, "zenbu.error.update"),
+            ("nonce_required", 400, "zenbu.error.update"), ("http_429", 429, "zenbu.error.wait"),
+        ]
+        let wrong = refusals.filter { message(for: TomoZenbuAPI.Failure.refused(status: $0.1, code: $0.0)) != $0.2 }
+            + social.filter { message(for: TomoZenbuAPI.Failure.refused(status: $0.1, code: $0.0), method: .google) != $0.2 }
         check(wrong.isEmpty && message(for: TomoZenbuAPI.Failure.unreachable) == "zenbu.error.offline"
-              && message(for: TomoZenbuAPI.Failure.unreadable) == "zenbu.error.other",
+              && message(for: TomoZenbuAPI.Failure.unreadable) == "zenbu.error.other"
+              && message(for: TomoZenbuGoogle.Failure.refused("token_exchange_failed"), method: .google) == "zenbu.error.tryAgain"
+              && message(for: TomoZenbuAPI.Failure.unreachable, method: .apple) == "zenbu.error.offline",
               "each refusal tells the learner what to do: \(wrong.map(\.0).joined(separator: ", "))")
         check(isEmail("learner@example.com") && isEmail(" a@b.jp ") && !isEmail("learner@example")
               && !isEmail("learner example.com") && !isEmail("@example.com") && !isEmail(""),
               "a code is sent only to something that looks like an email address")
+    }
+
+    /// Where Sign in with Apple is, and what Apple and Google are sent: Google's PKCE page, Apple's hashed nonce.
+    private static func providers(_ check: (Bool, String) -> Void) {
+        check(Apple.here(bundleID: "com.zenbujapanese.tomo.debug") == .debugNote
+              && Apple.here(bundleID: "com.zenbujapanese.tomo") == Apple.release,
+              "Sign in with Apple's button is only in a build with the product's bundle ID, on the iPhone (\(Apple.release))")
+        let google = TomoZenbuGoogle(clientID: "123-abc.apps.googleusercontent.com", session: .shared)
+        let attempt = google.attempt(nonce: "n-1")
+        let query = Dictionary(uniqueKeysWithValues: (URLComponents(url: attempt.url, resolvingAgainstBaseURL: false)?
+            .queryItems ?? []).map { ($0.name, $0.value ?? "") })
+        check(google.scheme == "com.googleusercontent.apps.123-abc"
+              && query["redirect_uri"] == "com.googleusercontent.apps.123-abc:/oauthredirect"
+              && query["code_challenge"] == TomoZenbuGoogle.challenge(for: attempt.verifier)
+              && query["code_challenge_method"] == "S256" && query["nonce"] == "n-1" && query["state"] == attempt.state
+              && query["scope"] == "openid email" && attempt.verifier.count == 43
+              && attempt.state != google.attempt(nonce: "n-1").state,
+              "Google's page is asked with PKCE (S256), Zenbu's nonce and a fresh state, back to the client's own scheme")
+        // RFC 7636's own example, and SHA-256 of "abc" in hex.
+        check(TomoZenbuGoogle.challenge(for: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
+                == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+              && hashed("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+              "PKCE's challenge is the verifier's SHA-256 in base64url; Apple gets the nonce's SHA-256 in hex")
+        check(TomoZenbuGoogle.clientID("881343714137-x.apps.googleusercontent.com") != nil
+              && TomoZenbuGoogle.clientID("") == nil && TomoZenbuGoogle.clientID("$(TOMO_GOOGLE_CLIENT_ID)") == nil,
+              "a Google client ID is one, or there's no Google button")
+        let full = name(PersonNameComponents(givenName: "Ada", familyName: "Lovelace"))
+        check(full == .init(firstName: "Ada", lastName: "Lovelace") && name(nil) == nil
+              && name(PersonNameComponents(givenName: " ", familyName: "")) == nil,
+              "the learner's name goes to Zenbu only when Apple gave one")
+        check(isCancel(CancellationError()) && !isCancel(TomoZenbuAPI.Failure.unreachable),
+              "backing out of Apple's or Google's sheet is a cancel, not an error")
     }
 
     /// What's kept, at launch and as accounts come and go.
