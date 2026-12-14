@@ -263,11 +263,17 @@ public final class TomoZenbuAccount: ObservableObject {
         #else
         let standIn = false
         #endif
-        guard TomoZenbuService.url != nil || standIn else { return }
-        shared.wireProgress()
-        Task {
-            await shared.finishSigningOut()
-            await shared.reachedKnowsIt()
+        launched(shared, hasService: TomoZenbuService.url != nil || standIn)
+    }
+
+    /// `launched` for an account (the app's, or a test's): its work, returned to wait on, when the build has a service.
+    @discardableResult
+    static func launched(_ account: TomoZenbuAccount, hasService: Bool) -> Task<Void, Never>? {
+        guard hasService else { return nil }
+        account.wireProgress()
+        return Task {
+            await account.finishSigningOut()
+            await account.reachedKnowsIt()
         }
     }
 

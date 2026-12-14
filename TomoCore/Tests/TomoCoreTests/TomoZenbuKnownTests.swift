@@ -115,6 +115,33 @@ final class TomoZenbuKnownTests: TomoCheckCase {
         XCTAssertEqual(sentMarks().count, 0, "a word Known in Zenbu needs no mark")
     }
 
+    /// Launching wires Tomo's progress to this account, and only in a build with a service: rule 1 asks it, and a word
+    /// reaching "knows it" syncs it.
+    func testLaunchingWiresTomosProgressToTheAccount() async throws {
+        let account = signedIn()
+        let known = Self.words[0]
+        TomoZenbuStandIn.setWord(known.zenbuId!, .init(state: "known", version: 3, stateChangedAt: "2026-12-01T00:00:00Z"))
+        await account.syncNow()
+        TomoProgress.knownInZenbu = nil
+        TomoProgress.reachedKnowsIt = nil
+
+        XCTAssertNil(TomoZenbuAccount.launched(account, hasService: false))
+        XCTAssertNil(TomoProgress.knownInZenbu, "no service: nothing wired")
+        XCTAssertNil(TomoProgress.reachedKnowsIt)
+
+        await TomoZenbuAccount.launched(account, hasService: true)?.value
+        let knownInZenbu = try XCTUnwrap(TomoProgress.knownInZenbu, "rule 1 asks the account")
+        XCTAssertTrue(knownInZenbu(known.zenbuId!), "this account's Known word")
+        XCTAssertFalse(knownInZenbu(Self.words[1].zenbuId!))
+        let reached = try XCTUnwrap(TomoProgress.reachedKnowsIt, "a word reaching knows it tells the account")
+        let before = TomoZenbuStandIn.requests.filter { $0.route == sync }.count
+        account.known.words = { [self.word(1, at: self.linked.addingTimeInterval(60))] }
+        reached()
+        try await waitFor(syncs: before + 1, "the account's sync")
+        try await waitFor(marks: 1)
+        XCTAssertEqual(sentMarks().first?["entityId"] as? String, Self.words[1].zenbuId)
+    }
+
     /// Rule 1 takes any Win, as Tomodachi counts one: after a wrong try or the hint too. Practice (a right answer that
     /// doesn't count) moves nothing, as for any word.
     func testRule1TakesAnyWin() async throws {
@@ -624,6 +651,15 @@ final class TomoZenbuKnownTests: TomoCheckCase {
         TomoProgress.knownInZenbu = nil
         TomoProgress.reachedKnowsIt = nil
         try? FileManager.default.removeItem(at: folder)
+    }
+
+    /// Waits until `marks` marks have been sent.
+    private func waitFor(marks: Int) async throws {
+        let deadline = Date().addingTimeInterval(10)
+        while sentMarks().count < marks {
+            guard Date() < deadline else { return XCTFail("\(marks) marks never went") }
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
     }
 
     /// Waits until the stand-in has seen `syncs` sync requests.
