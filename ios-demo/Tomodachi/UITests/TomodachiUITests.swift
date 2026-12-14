@@ -4,10 +4,11 @@ import TomoCore
 // MARK: - The iPhone's key journeys, without a human (#55)
 //
 // Each test launches the app on a fresh data folder of its own (TOMO_DATA_DIR, in the test runner's temporary folder,
-// never a learner's data), silent (TOMO_HEADLESS), in English, with the first run skipped (TOMO_ONBOARDING=0). Saved
-// progress a journey needs is written into that folder through TomoCore's own store before launch (`TomoSeed`). Text is
-// read from the interface pack, so a test checks what a learner sees. Run headless: `xcodebuild test` with the Pull
-// Request test plan on a simulator of your own (docs/verification.md).
+// never a learner's data), silent (TOMO_HEADLESS), in English, with the first run skipped (TOMO_ONBOARDING=0) but for
+// the first run's own journey (`launchFirstRun`). Saved progress a journey needs is written into that folder through
+// TomoCore's own store before launch (`TomoSeed`). Text is read from the interface pack, so a test checks what a
+// learner sees. Run headless: `xcodebuild test` with the Pull Request test plan on a simulator of your own
+// (docs/verification.md).
 
 @MainActor
 final class TomodachiUITests: XCTestCase {
@@ -204,6 +205,82 @@ final class TomodachiUITests: XCTestCase {
         expectWordsAtLevel(154)
         let onWords = try wider(sideways: ["words.stages"])
         XCTAssertNil(onWords, "on Words at Lv 154, nothing is wider than the phone (0…\(Int(window.maxX))): \(onWords ?? "")")
+    }
+
+    /// The first run at the largest text (AX5, #246): at every step nothing is wider than the phone, and the step's
+    /// button grew with the text and is whole on the screen, under text that grows with the learner's and scrolls
+    /// above it when it doesn't fit. Two walks, each by the steps' own buttons: from the egg to its first word, then from the result to the
+    /// end, saying "Not now" where a step offers it, so no system prompt shows. Each label that stays on one line, in
+    /// every pack, is `TomoLargeTextCheck`'s; this is the steps' own layout.
+    func testTheFirstRunFitsTheLargestText() throws {
+        let walks: [(start: String, steps: [(heading: String?, button: String)])] = [
+            ("hatch", [(ui("onboarding.hatch.title"), "onboarding.hatch.button"),
+                       (ui("onboarding.hello.title"), "onboarding.hello.button"),
+                       (nil, "onboarding.continue")]),     // the round: its button waits for the right answer
+            ("result", [(ui("onboarding.result.title", ["language": TomoSeed.pack.name("en")]), "onboarding.result.button"),
+                        (ui("onboarding.visits.title"), "onboarding.continue"),
+                        (ui("onboarding.rhythm.title"), "onboarding.continue"),
+                        (ui("onboarding.quiet.title"), "onboarding.continue"),
+                        (ui("onboarding.notify.title"), "onboarding.notify.later"),
+                        (ui("onboarding.widget.title"), "onboarding.widget.later"),
+                        (ui("onboarding.lock.title"), "onboarding.lock.no"),
+                        (ui("onboarding.ready.title"), "onboarding.ready.go")]),
+        ]
+        let quietButtons: Set = ["onboarding.notify.later", "onboarding.widget.later", "onboarding.lock.no"]
+        let cap = TomoOnboardingView.textGrowth.upperBound
+        for walk in walks {
+            launchFirstRun(at: walk.start, showing: walk.steps[0].heading ?? "", arguments: largestText)
+            let window = app.windows.firstMatch.frame
+            for (i, step) in walk.steps.enumerated() {
+                let at = step.heading.map { "at \"\($0)\"" } ?? "at the round"
+                if let heading = step.heading {
+                    XCTAssertTrue(app.staticTexts[heading].waitForExistence(timeout: 20), "the first run reaches \(at)")
+                } else {
+                    let previous = walk.steps[i - 1].heading ?? ""
+                    XCTAssertTrue(app.staticTexts[previous].waitForNonExistence(timeout: 20), "the first run reaches \(at)")
+                }
+                let button = app.buttons[ui(step.button)]
+                XCTAssertTrue(button.waitForExistence(timeout: 20), "\(at), its button shows")
+                XCTAssertTrue(window.contains(button.frame),
+                              "\(at), its button is whole on the screen: \(button.frame) in \(window)")
+                // Its title's line grew with the text as far as the first run's text grows (the size of AX1) and no
+                // further: as tall as that button is at the cap, never its default height, nor taller past the cap.
+                let quiet = quietButtons.contains(step.button)
+                let capped = TomoOnboardingView.buttonHeight(quiet: quiet, scale: cap)
+                let plain = TomoOnboardingView.buttonHeight(quiet: quiet, scale: 1)
+                XCTAssertEqual(button.frame.height, capped, accuracy: 1,
+                               "\(at), its button grew with the text to the first run's cap: " + String(format:
+                               "%.1f pt (%.0f at the default size)", capped, plain))
+                let wide = try wider()
+                XCTAssertNil(wide, "\(at), nothing is wider than the phone (0…\(Int(window.maxX))): \(wide ?? "")")
+                if step.heading == nil { break }
+                XCTAssertTrue(button.isHittable, "\(at), its button can be tapped")
+                button.tap()
+            }
+            app.terminate()
+        }
+    }
+
+    /// Launches the app in its first run at `step` (TOMO_ONBOARDING) on a fresh folder, with launch `arguments`, and
+    /// returns once it shows `heading`: the sign it came up with this test's settings. As `launch`, a wrong start is
+    /// launched again once, and recorded.
+    private func launchFirstRun(at step: String, showing heading: String, arguments: [String] = []) {
+        for attempt in 1...2 {
+            app = XCUIApplication()
+            app.launchArguments = arguments
+            app.launchEnvironment = ["TOMO_DATA_DIR": TomoSeed.folder().path, "TOMO_HEADLESS": "1", "TOMO_LEARNER": "en",
+                                     "TOMO_TARGET": "ja", "TOMO_ONBOARDING": step]
+            app.launch()
+            if app.wait(for: .runningForeground, timeout: 60), app.staticTexts[heading].waitForExistence(timeout: 30) {
+                return
+            }
+            if attempt == 2 {
+                XCTFail("the app opens its first run at \(step), showing \"\(heading)\": twice it didn't")
+                return
+            }
+            record("relaunched: the first run didn't open at \(step)", screenshot: app.screenshot())
+            app.terminate()
+        }
     }
 
     /// Words opens at Tomo's level (#193): the level's header and its first word show under the stage chips. The rows
