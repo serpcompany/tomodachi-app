@@ -339,6 +339,58 @@ final class TomoZenbuAccountTests: TomoCheckCase {
         XCTAssertNil(id["user"], "no name when Apple gives none")
     }
 
+    /// Apple gives the name only the first time: when Zenbu refuses that sign-in, or the sheet closes as Apple answers,
+    /// the next try still sends it, and once Zenbu has it, it's sent no more.
+    func testApplesNameOutlivesASignInZenbuRefusedOrASheetClosed() async throws {
+        let name: NSDictionary = ["name": ["firstName": "Stand-in", "lastName": "Learner"]]
+        func users() -> [NSDictionary?] {
+            TomoZenbuStandIn.requests.filter { route($0) == social }.map {
+                ($0.json["idToken"] as? [String: Any])?["user"] as? NSDictionary
+            }
+        }
+        let account = make(apple: .button)
+        let nameless: TomoZenbuAccount.Authorize = { hashed in (try await TomoZenbuStandIn.apple(hashed).token, nil) }
+
+        TomoZenbuStandIn.record(social, TomoZenbuStandIn.refusal(500, "internal"))
+        account.connect()
+        await account.signInWithApple(authorize: TomoZenbuStandIn.apple)
+        XCTAssertEqual(account.flow, .init(error: "zenbu.error.other"))
+        await account.signInWithApple(authorize: nameless)
+        XCTAssertEqual(account.card, .connected)
+        XCTAssertEqual(users(), [name, name], "the try after a refusal still carries the name Apple gave")
+
+        await account.signOut()
+        TomoZenbuStandIn.reset()
+        account.connect()
+        await account.signInWithApple(authorize: nameless)
+        XCTAssertEqual(users(), [nil], "Zenbu has the name: it isn't sent again")
+
+        await account.signOut()
+        TomoZenbuStandIn.reset()
+        account.connect()
+        await account.signInWithApple { hashed in
+            account.cancel()
+            return try await TomoZenbuStandIn.apple(hashed)
+        }
+        XCTAssertNil(account.flow, "an answer for a closed sheet is dropped")
+        account.connect()
+        await account.signInWithApple(authorize: nameless)
+        XCTAssertEqual(account.card, .connected)
+        XCTAssertEqual(users(), [name], "but the name it gave is kept for the next try")
+    }
+
+    /// Sign in with Apple's button is the iPhone's, in a build with the product's bundle ID; the Mac's (Developer ID)
+    /// shows its note, and a Debug build its own.
+    func testApplesButtonIsOnlyOnTheIPhonesProductBuild() {
+        #if os(iOS)
+        XCTAssertEqual(TomoZenbuAccount.Apple.release, .button)
+        #else
+        XCTAssertEqual(TomoZenbuAccount.Apple.release, .macNote)
+        #endif
+        XCTAssertEqual(TomoZenbuAccount.Apple.here(bundleID: "com.zenbujapanese.tomo"), .release)
+        XCTAssertEqual(TomoZenbuAccount.Apple.here(bundleID: "com.zenbujapanese.tomo.debug"), .debugNote)
+    }
+
     /// A token for the raw nonce (Apple's would have its hash) is refused, as Zenbu refuses it.
     func testAnAppleTokenForTheWrongNonceIsRefused() async {
         let account = make(apple: .button)

@@ -404,8 +404,17 @@ public final class TomoZenbuAccount: ObservableObject {
         #if DEBUG
         if standInProviders { authorize = TomoZenbuStandIn.apple }
         #endif
-        await signIn(with: .apple) { nonce, _ in try await authorize(Self.hashed(nonce)) }
+        await signIn(with: .apple) { [weak self] nonce, _ in
+            let given = try await authorize(Self.hashed(nonce))
+            // Kept before the sheet is checked, so an answer dropped for a closed sheet keeps it too.
+            if let name = given.name { self?.applesName = name }
+            return (given.token, given.name ?? self?.applesName)
+        }
     }
+
+    /// The name Apple gave, which it gives only on the learner's first sign-in to the app: kept in memory, never on
+    /// disk, until Zenbu has taken an Apple sign-in, so a refused or interrupted one doesn't lose it for good.
+    private var applesName: TomoZenbuAPI.Name?
 
     /// Apple's nonce: the SHA-256 of Zenbu's, in lower-case hex, which Apple puts in its token for Zenbu to check.
     public nonisolated static func hashed(_ nonce: String) -> String {
@@ -449,8 +458,9 @@ public final class TomoZenbuAccount: ObservableObject {
             guard current() else { return }
             let given = try await token(nonce, checking)
             try checking()
-            await finish(try await api.signIn(provider: provider, idToken: given.token, nonce: nonce, name: given.name),
-                         method: method)
+            let answer = try await api.signIn(provider: provider, idToken: given.token, nonce: nonce, name: given.name)
+            if method == .apple { applesName = nil }
+            await finish(answer, method: method)
         } catch {
             guard current() else { return }
             var back = Flow(email: f.email)
@@ -483,6 +493,7 @@ public final class TomoZenbuAccount: ObservableObject {
             case "too_many_attempts": return "zenbu.error.tooManyTries"
             case "email_unavailable": return "zenbu.error.noEmail"
             case "account_not_linked", "oauth_link_error": return "zenbu.error.otherWay"
+            case "provider_not_found" where method != .email: return "zenbu.error.otherWay"
             case "invalid_email": return "zenbu.error.badEmail"
             case "validation_error": return method == .email ? "zenbu.error.badEmail" : "zenbu.error.update"
             case "invalid_nonce", "invalid_token": return "zenbu.error.tryAgain"

@@ -71,6 +71,7 @@ extension TomoZenbuAccount {
             ("email_not_verified", 403, "zenbu.error.unverified"), ("client_mismatch", 403, "zenbu.error.update"),
             ("oauth_link_error", 401, "zenbu.error.otherWay"), ("validation_error", 400, "zenbu.error.update"),
             ("nonce_required", 400, "zenbu.error.update"), ("http_429", 429, "zenbu.error.wait"),
+            ("provider_not_found", 404, "zenbu.error.otherWay"),
         ]
         let wrong = refusals.filter { message(for: TomoZenbuAPI.Failure.refused(status: $0.1, code: $0.0)) != $0.2 }
             + social.filter { message(for: TomoZenbuAPI.Failure.refused(status: $0.1, code: $0.0), method: .google) != $0.2 }
@@ -86,9 +87,15 @@ extension TomoZenbuAccount {
 
     /// Where Sign in with Apple is, and what Apple and Google are sent: Google's PKCE page, Apple's hashed nonce.
     private static func providers(_ check: (Bool, String) -> Void) {
+        #if os(iOS)
+        let product = Apple.button
+        #else
+        let product = Apple.macNote
+        #endif
         check(Apple.here(bundleID: "com.zenbujapanese.tomo.debug") == .debugNote
-              && Apple.here(bundleID: "com.zenbujapanese.tomo") == Apple.release,
-              "Sign in with Apple's button is only in a build with the product's bundle ID, on the iPhone (\(Apple.release))")
+              && Apple.here(bundleID: "com.zenbujapanese.tomo") == product && Apple.release == product,
+              "Sign in with Apple's button is only in a build with the product's bundle ID, on the iPhone; the Mac's "
+                + "shows its note (\(Apple.release))")
         let google = TomoZenbuGoogle(clientID: "123-abc.apps.googleusercontent.com", session: .shared)
         let attempt = google.attempt(nonce: "n-1")
         let query = Dictionary(uniqueKeysWithValues: (URLComponents(url: attempt.url, resolvingAgainstBaseURL: false)?

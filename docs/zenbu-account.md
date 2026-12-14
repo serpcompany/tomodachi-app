@@ -39,8 +39,9 @@ includes sync.
 - **Apple** (the iPhone only): Apple's own button, which the system draws in the device's language
   (not always Tomodachi's). Zenbu's nonce (`/v1/auth/sign-in/nonce`), its SHA-256 to Apple,
   then Apple's identity token to `/v1/auth/sign-in/social` with the nonce itself, and the learner's
-  name when Apple gives it (the first sign-in only). A private relay address is the account's email,
-  shown as it is.
+  name when Apple gives it (the first sign-in only). That name is kept in memory, never on disk,
+  until Zenbu takes an Apple sign-in, so a refused or interrupted one doesn't lose it. A private
+  relay address is the account's email, shown as it is.
 - **Google** (iPhone and Mac): Zenbu's nonce, Google's page in the system's web sign-in sheet (PKCE,
   the nonce, a fresh state), its code exchanged for Google's ID token, and that token to Zenbu.
 - **An emailed code**: the email, then the 6-digit code. A wrong code says so and counts; after
@@ -48,7 +49,7 @@ includes sync.
   signs in another way is told so.
 
 Backing out of Apple's or Google's sheet goes back to the sheet without a word; Zenbu refusing says
-what to do (try again, an unverified email, or update the app). Deleting the account is
+what to do (try again, an unverified email, sign in another way, or update the app). Deleting the account is
 [#313](https://github.com/serpcompany/tomodachi-app/issues/313).
 
 ## Invariants
@@ -111,8 +112,10 @@ Google's page and token endpoint, and Apple's sheet, each checking what the real
 client and its scheme, PKCE, the nonce in the token). TomoCore's `TomoZenbuAccountTests` replay
 recorded answers through it, and the iPhone's journeys sign in with a code, with Google and with
 Apple. Signing in to the real service (staging included), and Google's and Apple's real sheets,
-need a person: Google on a Debug build on staging, Apple on a TestFlight build
-([#297](https://github.com/serpcompany/tomodachi-app/issues/297)).
+need a person: Google on a Debug build on staging, Apple on a TestFlight test build from
+`testflight.sh --zenbu-staging` ([ios-demo/README.md](../ios-demo/README.md)), which is on staging
+too. The store builds get production in
+[#297](https://github.com/serpcompany/tomodachi-app/issues/297).
 
 ## Planned
 
