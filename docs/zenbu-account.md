@@ -136,8 +136,8 @@ never logged, only a refusal's code.
   Tomodachi in Japanese never sees the card.
 - **Release builds sign in to Zenbu's production service, Debug builds to staging.** A Release
   build (TestFlight, the App Store, the Mac's betas and the owner's copy) uses
-  `https://api.zenbujapanese.com` from 1.2, the first App Store version
-  ([#297](https://github.com/serpcompany/tomodachi-app/issues/297)); a Debug build uses staging, so
+  `https://api.zenbujapanese.com` (the iPhone's first with it is 1.2, the first App Store version;
+  [#297](https://github.com/serpcompany/tomodachi-app/issues/297)); a Debug build uses staging, so
   a test build never touches a real account. The one exception is a test-only TestFlight build from
   `testflight.sh --zenbu-staging` ([ios-demo/README.md](../ios-demo/README.md)), on staging and
   never for App Review. The URL is a build setting (`TOMO_ZENBU_SERVICE_URL` in each `project.yml`), written into
@@ -208,8 +208,8 @@ conflicts and cursor play out as Zenbu's would. TomoCore's `TomoZenbuAccountTest
 replay recorded answers through it, and the iPhone's journeys sign in with a code, with Google and
 with Apple, and delete an account. Signing in to the real service (staging included), deleting there,
 and Google's and Apple's real sheets need a person: Google, and deleting an email-code account, on a
-Debug build on staging; Apple on a TestFlight test build from `testflight.sh --zenbu-staging`
-([ios-demo/README.md](../ios-demo/README.md)), which is on staging too. The store builds and the Mac's betas
+Debug build on staging; Apple on a TestFlight build, either a store build on production or a test build
+from `testflight.sh --zenbu-staging` on staging ([ios-demo/README.md](../ios-demo/README.md)). The store builds and the Mac's betas
 sign in to production; checking them there end to end, with the owner's own account, is
 [#297](https://github.com/serpcompany/tomodachi-app/issues/297)'s.
 
