@@ -23,6 +23,7 @@ SHOTS = [
     ("4-tomo.png",           "Watch it\ngrow up",             "A new shape at every birthday"),
     ("5-words.png",          "Every word\nin one place",      "What Tomo knows, and when it comes back"),
     ("6-comes-to-you.png",   "Tomo comes\nto you",            "A reminder when words are ready, quiet at night"),
+    ("7-together.png",       "Grow a garden\nof words",       "And a postcard from Tomo every Monday"),
 ]
 
 def gradient():

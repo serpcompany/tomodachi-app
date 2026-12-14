@@ -47,8 +47,9 @@ App Store Connect asks for 6.9" (1320 × 2868) and 6.3" (1206 × 2622). Both com
 `python3 ios-demo/scripts/make-screenshots.py <raw dir> ios-demo/metadata/screenshots` puts each under its
 headline on the icon's sky blue and writes both sizes. The headlines are in the script's `SHOTS`.
 
-The set is honest about the early game: Tomo at Lv 1–3, and one later age, as "watch it grow". There's no Home
-Screen widget shot: a headless simulator can't add widgets, and a mock-up would be a fake.
+The set is honest about the early game: Tomo at Lv 1–3, its garden three weeks in, and one later age, as "watch it
+grow". There's no Home Screen widget shot: a headless simulator can't add widgets, and a mock-up would be a fake.
+Together's garden and postcard don't fit on one screen, so the garden has the shot and the postcard the subline.
 
 | Raw file | Shows | Seed (`mac-demo/scripts/seed-progress.py <dir> …`) and flags |
 |---|---|---|
@@ -58,10 +59,14 @@ Screen widget shot: a headless simulator can't add widgets, and a mock-up would 
 | `4-tomo.png` | The Tomo tab, 2さい Lv 24, day 171 | `--level 24 --through-level 23 --stage 6 --due 200 --days 170 ja:hashi=5=150 ja:iru2=5=160 ja:jitensya=5=140 ja:mame=4=20 ja:nori2=3=6 ja:omoi=2=3 ja:onaji=1=1.5 ja:oshigoto=1=2`, `TOMO_OPEN_WINDOW=tomo` |
 | `5-words.png` | The Words tab at Lv 3 | `--level 3 --through-level 1 --stage 5 --due 100 ja:hai=4=20 ja:wanwan=4=10 ja:banana=3=5 ja:dakko=3=6 ja:nenne=4=15 ja:nyannyan=2=3 ja:oichii=3=7 ja:te=2=2 ja:arigatou=3=4 ja:booru=4=12 ja:gohan=1=1 ja:kutsu=1=1.5 ja:ocha=1=1.8`, `TOMO_OPEN_WINDOW=words` |
 | `6-comes-to-you.png` | The first run's "Tomo comes to you" | A fresh data folder, `TOMO_ONBOARDING=visits` |
+| `7-together.png` | The Together tab: today's answers and this week's garden, at Lv 6 three weeks in | `--through-level 6 --days 24 --history`; play a round with `TOMO_TIME_TRAVEL=24 TOMO_AUTOPLAY=right` for 20 seconds, then launch again with `TOMO_TIME_TRAVEL=24 TOMO_OPEN_WINDOW=together`. Tomo's day mustn't be a Monday (travel 48 hours on a Sunday): on Mondays the postcard comes first and pushes the garden off the screen |
 
-Every run also gets `TOMO_SEED=variety-1` (the same blue Tomo in every shot) and `TZ=` a zone where it's mid-morning
-(`America/Denver` while it's night in Japan), so no time on screen falls in quiet hours. Capture on an iPhone 17 Pro
-Max simulator of your own, headless ([debug-flags.md](debug-flags.md)):
+Every run also gets `TOMO_SEED=variety-1` (the same blue Tomo in every shot), `TZ=` a zone where it's mid-morning
+(`America/Denver` while it's night in Japan), so no time on screen falls in quiet hours, and
+`TOMO_NOTIFY_PROVISIONAL=1`, so the hatch run's autoplay never raises the notification prompt, which would stay over
+every later shot. Seed with Python 3.12 or later (older ones reject the items after the options), under the same
+`TZ`, since `--history` dates its logs in the Mac's zone. Capture on an iPhone 17 Pro Max simulator of your own,
+headless ([debug-flags.md](debug-flags.md)):
 
 ```bash
 shots="$(ios-demo/scripts/simulator.sh scope)-shots"   # your scope, kept apart from your test simulator
@@ -73,7 +78,8 @@ xcrun simctl status_bar "$sim" override --time 9:41 --batteryState discharging -
 xcrun simctl install "$sim" ios-demo/build/Build/Products/Debug-iphonesimulator/Tomodachi.app
 xcrun simctl spawn "$sim" defaults write com.zenbujapanese.tomo.debug soundEnabled -bool false
 SIMCTL_CHILD_TOMO_DATA_DIR=<dir> SIMCTL_CHILD_TOMO_SEED=variety-1 SIMCTL_CHILD_TZ=America/Denver \
-  SIMCTL_CHILD_TOMO_OPEN_WINDOW=tomo xcrun simctl launch --terminate-running-process "$sim" com.zenbujapanese.tomo.debug
+  SIMCTL_CHILD_TOMO_NOTIFY_PROVISIONAL=1 SIMCTL_CHILD_TOMO_OPEN_WINDOW=tomo \
+  xcrun simctl launch --terminate-running-process "$sim" com.zenbujapanese.tomo.debug
 xcrun simctl io "$sim" screenshot <raw dir>/4-tomo.png
 ```
 
