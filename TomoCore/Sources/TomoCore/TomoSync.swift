@@ -283,6 +283,13 @@ public final class TomoSync {
         }
     }
 
+    /// Whether iCloud refusing this record means it refuses `knowsAt`: a record carrying the field, refused for a
+    /// reason of its own (not a batch failing with another record's). Most likely a schema without it (Production before
+    /// #297): this run sends words without it.
+    static func refusesKnowsAt(_ record: CKRecord, _ code: CKError.Code) -> Bool {
+        record["knowsAt"] != nil && code != .batchRequestFailed
+    }
+
     private var knowsAtHeldURL: URL { directory.appendingPathComponent("cloud-knows-at-held") }
 
     /// One word with a moment, sent with it, to see whether iCloud takes the field yet.
@@ -440,8 +447,7 @@ public final class TomoSync {
             case .networkFailure, .networkUnavailable, .zoneBusy, .serviceUnavailable, .requestRateLimited,
                  .notAuthenticated, .accountTemporarilyUnavailable, .operationCancelled:
                 break                       // the engine tries again by itself
-            case _ where failure.record["knowsAt"] != nil && failure.error.code != .batchRequestFailed:
-                // Most likely a schema without `knowsAt` (Production before #297): this run sends words without it.
+            case _ where Self.refusesKnowsAt(failure.record, failure.error.code):
                 knowsAt.refused()
                 FileManager.default.createFile(atPath: knowsAtHeldURL.path, contents: nil)
                 retry.append(.saveRecord(id))
@@ -518,6 +524,11 @@ public final class TomoSync {
               "a word's record leaves knowsAt out where the schema hasn't got it, and reads back without one")
         write(knew, into: record, knowsAt: true)
         check(itemRow(record)?.knowsAt == day(-1), "a word's record carries knowsAt where the schema has it")
+        let without = CKRecord(recordType: "Item", recordID: itemID(pair0, "ja:inu"))
+        check(refusesKnowsAt(record, .invalidArguments) && refusesKnowsAt(record, .serverRejectedRequest),
+              "a word record carrying knowsAt that iCloud refuses: knowsAt is refused")
+        check(!refusesKnowsAt(without, .invalidArguments) && !refusesKnowsAt(record, .batchRequestFailed),
+              "a record without it, or one failing with another's batch, says nothing about knowsAt")
         var field = KnowsAtField(heldBack: false)
         check(field.sends && !field.accepted(), "every launch sends knowsAt; taken with nothing held back, nothing more goes")
         field.refused()

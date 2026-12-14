@@ -123,7 +123,8 @@ a 500 twice running (it's sent once more first, as it may have applied); a mark 
 held, kept behind the others for the next sync, never dropped; `unknown_entity` waits for the next
 sync; a sync makes 16 requests at most (the monorepo's `docs/agents/account-clients.md`).
 A word Unknown in Zenbu with no time (`stateChangedAt` null) counts as Unknown since always, and
-rounds that share a Zenbu ID know it since the earliest of them now at "knows it". Each request goes
+rounds that share a Zenbu ID know it since the earliest of them now at "knows it" (one there with no
+moment makes it an earlier word: asked about, never marked by itself). Each request goes
 with the session the sync started with: a sync that outlives its account (a 401's retry too) stops.
 It's kept in `zenbu-known.json`: the account synced, with each account's link and answer; words are
 never logged, only a refusal's code.

@@ -456,17 +456,22 @@ public final class TomoZenbuKnown: ObservableObject {
 
     /// The pack's words Tomo has met, one per Zenbu ID: rounds that share one (a word taught twice) count as one, at
     /// the higher stage, and since the earliest moment among the rounds at "knows it" now: the word has known it since
-    /// then, so a second round reaching it later is no new moment.
+    /// then, so a second round reaching it later is no new moment. One of them there with no moment (from before
+    /// Tomodachi kept it) leaves the word with none: an earlier word, asked about (rule 3), never marked by itself.
     nonisolated static func words(pack: TargetPack, items: [String: TomoStore.ItemRow]) -> [Word] {
-        var byID: [String: Word] = [:]
+        var byID: [String: Word] = [:], undated: Set<String> = []
         for round in pack.levels.flatMap({ $0.rounds ?? [] }) {
             guard let id = round.zenbuId, let headword = round.zenbuHeadword, let item = items[round.id] else { continue }
             var word = byID[id] ?? Word(zenbuID: id, headword: headword, reading: round.zenbuReading ?? "", stage: 0,
                                         knowsAt: nil)
             word.stage = max(word.stage, item.stage)
-            if item.stage >= TomoSRS.knows { word.knowsAt = [word.knowsAt, item.knowsAt].compactMap { $0 }.min() }
+            if item.stage >= TomoSRS.knows {
+                if item.knowsAt == nil { undated.insert(id) }
+                word.knowsAt = [word.knowsAt, item.knowsAt].compactMap { $0 }.min()
+            }
             byID[id] = word
         }
+        for id in undated { byID[id]?.knowsAt = nil }
         return byID.values.sorted { $0.zenbuID < $1.zenbuID }
     }
 

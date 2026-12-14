@@ -397,6 +397,12 @@ final class TomoZenbuKnownTests: TomoCheckCase {
                                                                 pair[1].id: item(pair[1], TomoSRS.knows, second)])
         XCTAssertEqual(one.map(\.knowsAt), [second], "a round that has slipped below knows it gives no moment")
 
+        let undated = TomoZenbuKnown.words(pack: Self.pack, items: [pair[0].id: item(pair[0], TomoSRS.knows, nil),
+                                                                    pair[1].id: item(pair[1], TomoSRS.knows, second)])
+        XCTAssertEqual(undated.map(\.knowsAt), [nil], "a round there with no moment: an earlier word")
+        XCTAssertEqual(TomoZenbuKnown.earlier(undated, in: .init(userID: "u", linkedAt: linked)).count, 1, "asked about")
+        XCTAssertTrue(TomoZenbuKnown.owed(undated, in: .init(userID: "u", linkedAt: linked)).isEmpty, "never marked by itself")
+
         var s = TomoZenbuKnown.Saved(userID: "u", linkedAt: linked)
         s.settled[pair[0].zenbuId!] = first
         s.zenbu[pair[0].zenbuId!] = .init(version: 2, state: .unknown, changedAt: linked.addingTimeInterval(300))
