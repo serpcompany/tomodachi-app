@@ -3713,28 +3713,30 @@ extension TomoBlob {
     /// For `count` frames, the highest point drawn in the top `depth` points of a canvas of `size` (y down), or nil
     /// where nothing is drawn that high; `draw(i, context, size)` readies frame i and draws it, once each, in order.
     /// A render holds many frames, a strip each (images up to 8000 pixels tall): a render apiece made the iPhone's
-    /// checks too slow (`phoneSelfTest`).
+    /// checks too slow (`phoneSelfTest`). Two empty pixel rows part the strips: a shape crossing a strip's clipped
+    /// bottom edge can leave a faint row under it, which would read as the next frame's top.
     static func drawnTops(count: Int, size: CGSize, depth: CGFloat, scale: CGFloat = 1,
                           _ draw: @escaping (Int, GraphicsContext, CGSize) -> Void) -> [CGFloat?] {
         let each = Int((depth * scale).rounded(.up)), strip = CGFloat(each) / scale    // whole pixels, so no row is shared
-        let batch = max(1, 8000 / each)
+        let pitch = each + 2, step = CGFloat(pitch) / scale
+        let batch = max(1, 8000 / pitch)
         return stride(from: 0, to: count, by: batch).flatMap { first in
             let frames = first..<min(first + batch, count)
             var passes = 0
-            let tall = CGSize(width: size.width, height: strip * CGFloat(frames.count))
+            let tall = CGSize(width: size.width, height: step * CGFloat(frames.count))
             let rows = drawnRows(size: tall, scale: scale) { ctx, _ in
                 passes += 1
                 guard passes == 1 else { return }      // the frames move on as they're drawn, so only once
                 for (k, i) in frames.enumerated() {
                     var c = ctx
-                    c.clip(to: Path(CGRect(x: 0, y: strip * CGFloat(k), width: size.width, height: strip)))
-                    c.translateBy(x: 0, y: strip * CGFloat(k))
+                    c.clip(to: Path(CGRect(x: 0, y: step * CGFloat(k), width: size.width, height: strip)))
+                    c.translateBy(x: 0, y: step * CGFloat(k))
                     draw(i, c, size)
                 }
             }
             return (0..<frames.count).map { k -> CGFloat? in
-                guard let rows, let row = (k * each..<(k + 1) * each).first(where: { rows[$0] != nil }) else { return nil }
-                return CGFloat(row - k * each) / scale
+                guard let rows, let row = (k * pitch..<k * pitch + each).first(where: { rows[$0] != nil }) else { return nil }
+                return CGFloat(row - k * pitch) / scale
             }
         }
     }
